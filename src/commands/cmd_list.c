@@ -117,7 +117,10 @@ static MmResult cmd_list_profile(const char *p) {
             }
             display_puts(buf);
             q = llist(b, q);
-            char *marker = strstr(b, "'|");                         // the loader's file and line note
+            // The loader's file and line note ends the line: the last "'|", as one
+            // may also stand in a string constant.
+            char *marker = NULL;
+            for (char *m = strstr(b, "'|"); m; m = strstr(m + 1, "'|")) marker = m;
             if (marker) *marker = '\0';
             display_puts(b);
             ON_FAILURE_RETURN(display_flush());

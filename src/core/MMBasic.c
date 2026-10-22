@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // the expression execution engine and other useful functions.
 
 #include <assert.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <math.h>
 #include <stdlib.h>
@@ -215,11 +216,24 @@ void ExecuteProgram(const char *p) {
                 display_puts("[");
                 memcpy(buf, p, STRINGSIZE);
                 char *ename, *cpos = NULL;
-                i = 0;
-                while (!(buf[i] == 0 && buf[i + 1] == 0)) i++;
-                while (i > 0) {
-                    if (buf[i] == '|') cpos = &buf[i];
-                    i--;
+                // fixed in PicoMite 6aa8870
+                // The loader's note "'|line" is the first '|' outside a string constant;
+                // one inside a string is not the note. A line number and a label are
+                // binary and stepped over, as a byte of them may be a '"'.
+                bool in_quotes = false;
+                for (i = 0; i < STRINGSIZE - 1 && !(buf[i] == 0 && buf[i + 1] == 0); i++) {
+                    if (buf[i] == 0) {
+                        in_quotes = false;                              // a string ends with its element
+                    } else if (!in_quotes && buf[i] == T_LINENBR) {
+                        i += 2;
+                    } else if (!in_quotes && buf[i] == T_LABEL) {
+                        i += (unsigned char) buf[i + 1] + 1;
+                    } else if (buf[i] == '"') {
+                        in_quotes = !in_quotes;
+                    } else if (buf[i] == '|' && !in_quotes) {
+                        cpos = &buf[i];
+                        break;
+                    }
                 }
                 if (cpos != NULL) {
                     if ((ename = strchr(cpos, ',')) != NULL) {
@@ -658,6 +672,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 
     if(gosubindex >= MAXGOSUB) error("Too many nested SUB/FUN");
     errorstack[gosubindex] = caller_state.line_ptr;
+    // fixed in PicoMite b0f448e
     substack[gosubindex] = SubLinePtr;
     gosubstack[gosubindex++] = isfun ? NULL : nextstmt;             // NULL signifies that this is returned to by ending ExecuteProgram()
     if (mmb_profiling) profile_sub_enter(index, gosubindex);
@@ -825,6 +840,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
             if (args->convention[i] == kParamConventionByRef) error("BYREF requires same types: $", args->v1[i]);
             if((TypeMask(vartbl[VarIndex].type) & T_STR) || (TypeMask(args->type[i]) & T_STR))
                 error("Incompatible type: $", args->v1[i]);
+            // fixed in PicoMite ee680d4
             // make this into an ordinary argument; args->val[i].s already points
             // to the data, an array's element or a pointer variable's target
             args->val[i].i = *(MMINTEGER *)args->val[i].s;
@@ -1345,7 +1361,13 @@ MMINTEGER getinteger(const char *p) {
 // this will correctly round the number if it is a fraction of an integer
 MMINTEGER getint(const char *p, MMINTEGER min, MMINTEGER max) {
     MMINTEGER i = getinteger(p);
-    if (i < min || i > max) error("% is invalid (valid is % to %)", i, min, max);
+    if (i < min || i > max) {
+        // fixed in PicoMite 6aa8870
+        // '%' in error() takes an int, so the 64-bit values are printed here.
+        char buf[STRINGSIZE];
+        sprintf(buf, "%" PRId64 " is invalid (valid is %" PRId64 " to %" PRId64 ")", i, min, max);
+        error("$", buf);
+    }
     return i;
 }
 
@@ -2003,6 +2025,10 @@ void *findvar(const char *p, int action) {
                    // -1 : empty array used in fun/sub calls
                    //  0 : scalar.
     DIMTYPE dim[MAXDIM] = {0};
+    // fixed in PicoMite 6aa8870
+    // An index below OPTION BASE where a caller accepts "not found" is only an
+    // error once an array of that name exists: SX(-24) may be a FUNCTION call.
+    bool dim_error_deferred = false;
     if (*p == '(') {
         const char *pp = p + 1;
         skipspace(pp);
@@ -2037,8 +2063,13 @@ void *findvar(const char *p, int action) {
                 }
                 dim[i / 2] = in;
                 if (dim[i / 2] < mmb_options.base) {
-                    error_throw(kInvalidArrayDimensions);
-                    return NULL;
+                    // fixed in PicoMite 6aa8870
+                    if (action & V_NOFIND_NULL) {
+                        dim_error_deferred = true;
+                    } else {
+                        error_throw(kInvalidArrayDimensions);
+                        return NULL;
+                    }
                 }
             }
         }
@@ -2118,6 +2149,11 @@ void *findvar(const char *p, int action) {
 
         // if we reached this point it must be a reference to an existing array
         // check that we are not using DIM and that all parameters are within the dimensions
+        // fixed in PicoMite 6aa8870
+        if (dim_error_deferred) {
+            error_throw(kInvalidArrayDimensions);
+            return NULL;
+        }
         if (action & V_DIM_VAR) {
             // THW 15-Aug-2022: I do not think there is any code-path to reach
             // this that does not throw "$ already declared" first.
@@ -2163,6 +2199,12 @@ void *findvar(const char *p, int action) {
             vtype = (action & (T_NBR | T_INT | T_STR));
         else
             vtype = mmb_options.default_type;
+        if (vtype == T_NOTYPE) {
+            // OPTION DEFAULT NONE and no type given. The variable table marks a
+            // free slot with type 0, so a variable without a type must not be made.
+            error("Variable type not specified");
+            return NULL;
+        }
     }
 
     // Check the sub/fun table to make sure that there is not a sub/fun with the same name.
@@ -2505,6 +2547,7 @@ void FloatToStr(char *p, MMFLOAT f, int m, int n, unsigned char ch) {
     MMFLOAT rounding;
     char *pp;
 
+    // fixed in PicoMite a40112b
     if(isinf(f) || isnan(f)) {
         strcpy(p, isnan(f) ? "NAN" : (f > 0 ? "INF" : "-INF"));
         return;
@@ -2720,8 +2763,10 @@ int32_t FloatToInt32(MMFLOAT x) {
 }
 
 int64_t FloatToInt64(MMFLOAT x) {
+    // fixed in PicoMite a40112b
     if (isnan(x) || x < -9223372036854775808.0 || x >= 9223372036854775808.0)
         error("Number too large");
+    // fixed in PicoMite ee680d4
     // Rounded half away from zero at any size; round() is exact for every
     // double, and from 2^52 on every double is a whole number already.
     return (int64_t) round(x);

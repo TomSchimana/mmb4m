@@ -55,6 +55,7 @@ void fun_lgetstr(void) {
     getargs(&ep, 5, DELIM_COMMA);
     if (argc != 5) ERROR_ARGUMENT_COUNT;
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
+    ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
@@ -66,6 +67,7 @@ void fun_lgetstr(void) {
     nbr = getinteger(argv[4]);
     if (nbr < 1 || nbr > MAXSTRLEN) ERROR_NUMBER_OUT_OF_BOUNDS;
     if (start + nbr > src[0]) nbr = src[0] - start + 1;
+    // fixed in PicoMite ee680d4
     if (nbr < 0) nbr = 0;  // start is beyond the end of the long string: return an empty string
     sret = GetTempStrMemory();  // this will last for the life of the command
     s += (start - 1);
@@ -85,6 +87,7 @@ void fun_linput(void) {
     getargs(&ep, 5, DELIM_COMMA);
     if (argc != 5) ERROR_ARGUMENT_COUNT;
     void *ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
+    ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (!(vartbl[VarIndex].type & T_INT)) ERROR_ARG_NOT_INTEGER_ARRAY(1);
     if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
     if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);

@@ -151,6 +151,7 @@ char console_putc(char c) {
                     self.x = 0;
                     break;
                 case '\t':
+                    // fixed in PicoMite ee680d4
                     // The terminal moves to its next tab stop, every 8 columns,
                     // and stops at the last column.
                     if (self.x < self.width) {

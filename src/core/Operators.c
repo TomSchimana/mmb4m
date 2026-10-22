@@ -88,6 +88,7 @@ void op_exp(void) {
             targ = T_NBR;
             fret = (MMFLOAT)pow((MMFLOAT)iarg1, (MMFLOAT)iarg2);
         } else {
+            // fixed in PicoMite ee680d4
             // By squaring, at most 64 steps; one multiplication per unit of the
             // exponent took minutes for a large one. Unsigned, so the result
             // wraps past 64 bits exactly as the repeated multiplication did.
@@ -242,16 +243,19 @@ void op_equal(void) {
 
 
 void op_shiftleft(void) {
+    if (iarg2 < 0) error_throw_legacy("Negative shift");  // fixed in CMM2 0bb9911
     iret = (long long int)((unsigned long long int)iarg1 << (long long int)iarg2);
 }
 
 
 void op_shiftright(void) {
+    if (iarg2 < 0) error_throw_legacy("Negative shift");  // fixed in CMM2 0bb9911
     iret = (long long int)((unsigned long long int)iarg1 >> (long long int)iarg2);
 }
 
 // >>> shifts right keeping the sign, as on the Colour Maximite 2; >> does not.
 void op_shiftright_signed(void) {
+    if (iarg2 < 0) error_throw_legacy("Negative shift");  // fixed in CMM2 0bb9911
     iret = (long long int)iarg1 >> (long long int)iarg2;
 }
 

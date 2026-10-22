@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.2, 2026-10-22
+
+Fixes defects that the PicoMite, the Colour Maximite 2 or MMBasic for Windows no longer have, and some of MMB4M's own. Five of them ended the program (`FORMAT$` with a wide field or `%ls`, `CIRCLE`'s array form with a width over 100, a long `OPTION F12`, an undeclared variable under `OPTION DEFAULT NONE`), one emptied a file (`COPY` from a folder), and one stopped a game that ran on 0.1 (`MEMORY COPY` with `PEEK()` as its first argument).
+
+- `MEMORY COPY` and `MEMORY SET` without a type take a function such as `PEEK()` as their first argument again. Since MMB4M 0.2.0 they said `PEEK is not declared` or ended the program. Found in MMB4M 0.2.1
+- A FUNCTION called with a negative argument inside the arguments of `CIRCLE` and the other graphics commands, such as `CIRCLE SX(-24), 100, 10`, is called instead of stopping with `Dimensions`. From Colour Maximite 2 V6.00.00b14
+- `#DEFINE` replaces whole names only and leaves string constants alone: `#DEFINE "MAX", "10"` no longer turns `MAXIMUM` into `10IMUM`. From Colour Maximite 2 V6.00.00b14
+- `READ` finds `DATA` after a line such as `x = 0 : WHILE x < 1 : x = x + 1 : WEND`. From Colour Maximite 2 V6.00.00b14
+- Range errors show 64-bit values in full: `CHR$(4294967297)` says `4294967297 is invalid` instead of `1 is invalid`. The baud rate of `OPEN "COM..."`, `SORT` of a variable that is no array and `POLYGON`'s colour range show the right numbers too. From PicoMite, commit 6aa8870
+- The array forms of `BOX`, `RBOX`, `CIRCLE`, `PIXEL`, `LINE` and `TRIANGLE` stop with an error on a colour or a width out of range. `LINE`'s array form draws nothing for a width of 0, where it drew 2 pixels. From PicoMite, commit 6aa8870
+- `MATH(LOG10)` of 0 or of a negative number stops with `Divide by zero` or `Negative argument`, as `LOG()` does, instead of giving `-INF` or `NAN`. From PicoMite, commit 6aa8870
+- `STATIC s$ LENGTH 10 = "abc"` works. It stopped with `Incompatible types in expression`. From PicoMite, commit 74ed383
+- `MATH(CROSSING)` returns the index as the array numbers it, so it counts from 1 under `OPTION BASE 1`. From PicoMite, commit ec27921
+- `FORMAT$` takes a width of at most 250 and a precision of at most 30, and reads `%ls` and `%ln` as `%f`. From PicoMite, commit 6aa8870
+- `TRACE` and `TRACE LIST` show the right line number for a line whose string holds a `|`, and `LIST PROFILE` lists such a line whole. Found in MMB4M 0.2.1
+- `COPY` from a folder stops with `Is a directory` and leaves the destination file as it was. From PicoMite, commit 6aa8870
+- The `LONGSTRING` commands, `LLEN`, `LGETBYTE`, `LGETSTR$`, `LINSTR` and `LCOMPARE` stop with `Syntax` for an element of an array, such as `a%(4)`, instead of working on memory from that element on. From PicoMite, commit 6aa8870
+- A shift by a negative count, such as `1 << -1`, stops with `Negative shift`. From Colour Maximite 2 V6.00.00b14
+- `MATH INTERPOLATE` takes integer and float arrays in any mix. It said `Arrays must be different`. From MMBasic for Windows, commit b1a0586
+- `OPEN`, `COPY`, `KILL` and the other commands that take a file name evaluate its expression once. From PicoMite, commit 6aa8870
+- `LOC` and `LOF` give positions and sizes past 4 GB in full. From Colour Maximite 2 V6.00.00b14
+- `SEEK` takes a position past 4 GB as it is, where it cut it to 32 bits and landed somewhere else. Found in MMB4M 0.2.1
+- A file name with `%` or `$` in an error message is shown as it is: `RUN "a%b"` showed `a0b.bas`. From PicoMite, commit 6aa8870
+- `OPTION F1` to `F12` take at most 64 characters and say `String too long` for more. A longer text overwrote the next key. From PicoMite, commit 6aa8870
+- Under `OPTION DEFAULT NONE` a variable used without `DIM`, as in `a = 1`, stops with `Variable type not specified`, the message `DIM` gives there. It ended the program. Found in MMB4M 0.2.0
+- `MATH SCALE` from an integer array into an integer array cuts the fraction off, as the PicoMite and the Colour Maximite 2 do: a scale of 0.5 makes 31 into 15, where it gave 16. From PicoMite, commit 6aa8870
+
 ## 0.2.1, 2026-10-03
 
 Fixes defects that the PicoMite, the Colour Maximite 2 or MMBasic for Windows no longer have, and defects that only a Mac shows. Three of them ended the program (`LGETSTR$` past the end, `MATH C_DIV` by 0 on an Intel Mac, `MATH V_PRINT` of very large numbers), one emptied a file (`COPY` onto itself), and one changed the letters of a string when a program was loaded (`PRINT "Grüße"` printed `GrC<C e`).
