@@ -53,7 +53,9 @@ void cmd_loop(void) {
     int i;
 
     // search the do table looking for an entry with the same program position as this LOOP statement
-    for(i = 0; i < doindex ;i++) {
+    // fixed in PicoMite 74f8f23
+    // The most recent first: in a recursive SUB or FUNCTION that is the current call's.
+    for(i = doindex - 1; i >= 0; i--) {
         p = dostack[i].loopptr + sizeof(CommandToken);
         skipspace(p);
         if(p == cmdline) {

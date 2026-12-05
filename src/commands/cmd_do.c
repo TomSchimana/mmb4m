@@ -76,8 +76,11 @@ void cmd_do(void) {
     // Check if this loop is already in the stack and remove it if it is
     // this is necessary as the program can jump out of the loop without hitting
     // the LOOP or WEND stmt and this will eventually result in a stack overflow.
+    // fixed in PicoMite 74f8f23
+    // Only an entry of this SUB level: a recursive call reaches the same DO
+    // while its caller's loop is still running.
     for(i = 0; i < doindex ;i++) {
-        if(dostack[i].doptr == nextstmt) {
+        if(dostack[i].doptr == nextstmt && dostack[i].level == LocalIndex) {
             while(i < doindex - 1) {
                 dostack[i].evalptr = dostack[i+1].evalptr;
                 dostack[i].loopptr = dostack[i+1].loopptr;
