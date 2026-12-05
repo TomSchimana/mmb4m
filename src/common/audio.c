@@ -612,6 +612,10 @@ MmResult audio_play_next() {
                 display_puts("Last track is playing\r\n");
             } else {
                 result = audio_play_next_track();
+                // fixed in PicoMite 1da5d48
+                // A track refused (more than two channels) stops the play, as
+                // at the end of a track: the refusal freed its decoder.
+                if (FAILED(result)) (void)audio_stop();
             }
             break;
         default:
@@ -684,6 +688,9 @@ MmResult audio_play_previous() {
             } else {
                 audio_track_current -= 2;
                 result = audio_play_next_track();
+                // fixed in PicoMite 1da5d48
+                // As in audio_play_next().
+                if (FAILED(result)) (void)audio_stop();
             }
             break;
         default:
@@ -743,6 +750,15 @@ static MmResult audio_play_effect_internal(const char *filename) {
             result = kAudioWavInitialisationFailed;
     }
 
+    // fixed in PicoMite 1da5d48
+    // The buffers hold mono or stereo: WAV_BUFFER_SIZE / 2 frames of more
+    // channels overrun them.
+    if (SUCCEEDED(result) && audio_effect_struct.channels > 2) {
+        (void)drwav_uninit(&audio_effect_struct);
+        (void)audio_close_file();
+        result = mmresult_ex(kAudioWavInitialisationFailed, "Not a mono or stereo WAV file");
+    }
+
     if (SUCCEEDED(result) && audio_effect_struct.sampleRate != audio_mod_sample_rate) {
         result = kAudioSampleRateMismatch;
     }
@@ -800,6 +816,12 @@ static MmResult audio_play_modfile_internal(const char *filename) {
         hxcmod_init(&audio_mod_context);
         hxcmod_setcfg(&audio_mod_context, audio_mod_sample_rate, 1, 1);
         hxcmod_load(&audio_mod_context, (void *)audio_mod_buf, size);
+        // fixed in PicoMite 1da5d48
+        // A file hxcmod_load() refuses is reported, not played as silence.
+        if (!audio_mod_context.mod_loaded) result = mmresult_ex(kError, "Load failed");
+    }
+
+    if (SUCCEEDED(result)) {
         (void)hxcmod_fillbuffer(&audio_mod_context, (msample *)audio_buf[0].data,
                                 WAV_BUFFER_SIZE / 4, NULL, audio_mod_loop ? 0 : 1);
         audio_buf[0].byte_count = WAV_BUFFER_SIZE / 2;
@@ -828,6 +850,16 @@ static MmResult audio_play_flac_internal(const char *filename) {
             drflac_open((drflac_read_proc)audio_on_read, (drflac_seek_proc)audio_on_seek,
                         &audio_dummy_data, &allocationCallbacks);
         if (!audio_flac_struct) result = kAudioFlacInitialisationFailed;
+    }
+
+    // fixed in PicoMite 1da5d48
+    // The buffers hold mono or stereo: WAV_BUFFER_SIZE / 2 frames of more
+    // channels overrun them.
+    if (SUCCEEDED(result) && audio_flac_struct->channels > 2) {
+        (void)drflac_close(audio_flac_struct);
+        audio_flac_struct = NULL;
+        (void)audio_close_file();
+        result = mmresult_ex(kAudioFlacInitialisationFailed, "Not a mono or stereo FLAC file");
     }
 
     if (SUCCEEDED(result)) {
@@ -895,6 +927,15 @@ static MmResult audio_play_wav_internal(const char *filename) {
         if (drwav_init(&audio_wav_struct, (drwav_read_proc)audio_on_read,
                        (drwav_seek_proc)audio_on_seek, NULL, &allocationCallbacks) == DRWAV_FALSE)
             result = kAudioWavInitialisationFailed;
+    }
+
+    // fixed in PicoMite 1da5d48
+    // The buffers hold mono or stereo: WAV_BUFFER_SIZE / 2 frames of more
+    // channels overrun them.
+    if (SUCCEEDED(result) && audio_wav_struct.channels > 2) {
+        (void)drwav_uninit(&audio_wav_struct);
+        (void)audio_close_file();
+        result = mmresult_ex(kAudioWavInitialisationFailed, "Not a mono or stereo WAV file");
     }
 
     if (SUCCEEDED(result)) {
