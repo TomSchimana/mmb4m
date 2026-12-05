@@ -293,6 +293,14 @@ void longjmp_handler(int jmp_state) {
     // if (mmb_state.exiting) return;
 
     ContinuePoint = nextstmt;  // In case the user wants to use the continue command
+    // fixed in PicoMite fabae0a
+    // And its level: a break in a SUB goes on in it (the prompt runs at 0).
+    // A stop inside a FUNCTION or an EXECUTE, deeper than RUN started the
+    // program, cannot go on: the ExecuteProgram() that ran its body is
+    // gone, and its END FUNCTION would end the prompt's run without a word.
+    ContinueLocalIndex = LocalIndex;
+    if (ExecDepth > RunDepth) ContinuePoint = NULL;
+    RunDepth = 1;
     // fixed in PicoMite 74f8f23
     // Every way a program ends comes here (running off its end too, through the
     // END the loader appends), so its ON ERROR IGNORE or SKIP does not stay in
@@ -549,7 +557,13 @@ int main(int argc, char *argv[]) {
         static bool error_in_prompt = false;
         if (mmb_args.show_prompt && !error_in_prompt && FindSubFun("MM.PROMPT", kSub) >= 0) {
             error_in_prompt = true;
+            // fixed in PicoMite fabae0a
+            // MM.PROMPT runs above the level of a SUB stopped by a break, so
+            // its call does not clear that SUB's locals and CONTINUE can still
+            // go back into it.
+            LocalIndex = ContinuePoint ? ContinueLocalIndex : 0;
             ExecuteProgram("MM.PROMPT\0");
+            LocalIndex = 0;
             display_flush();
         } else if (mmb_args.show_prompt) {
             display_puts("> ");  // print the prompt

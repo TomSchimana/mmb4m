@@ -66,5 +66,9 @@ void cmd_continue(void) {
     // with it.
     mmb_normal_error_state.skip = ContinueErrorSkip;
     mmb_normal_error_state.skip_depth = ContinueErrorSkipDepth;
+    // fixed in PicoMite fabae0a
+    // A break in a SUB: its locals, and its END SUB clears its level, not
+    // level 0 (every variable).
+    LocalIndex = ContinueLocalIndex;
     nextstmt = ContinuePoint;
 }

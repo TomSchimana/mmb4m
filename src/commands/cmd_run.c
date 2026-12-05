@@ -250,6 +250,7 @@ void cmd_run(void) {
     ON_FAILURE_ERROR(PrepareProgram(true));
     if (*ProgMemory != T_NEWLINE) return;  // no program to run
     nextstmt = ProgMemory;
+    RunDepth = ExecDepth;  // 1 from the prompt, 2 from AUTOSAVE's F2
 
     RETURN_VOID();
 }

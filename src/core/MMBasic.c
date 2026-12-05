@@ -144,6 +144,8 @@ const char *cmdline;                                                // Command l
 const char *nextstmt;                                               // Pointer to the next statement to be executed.
 const char *CurrentLinePtr;                                         // Pointer to the current line (used in error reporting)
 const char *ContinuePoint;                                          // Where to continue from if using the continue statement
+int ContinueLocalIndex;                                             // and the SUB/FUNCTION level it was at (fixed in PicoMite fabae0a)
+int RunDepth = 1;                                                   // the ExecuteProgram() depth RUN started the program at
 
 const DelimType DELIM_COMMA[] = { ',', 0 };
 const DelimType DELIM_BRA_COMMA[] = { '(', ',', 0 };
@@ -826,6 +828,15 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 
     // now we step through the parameters in the definition of the sub/fun
     // for each one we create the local variable and compare its type to that supplied in the callers list
+    // fixed in PicoMite b98e203
+    // A call typed at the prompt runs at level 1, over the locals an error
+    // or a break left in a SUB or FUNCTION ("already declared"): that call
+    // is over, so its locals and loops go, and CONTINUE cannot go back into
+    // it. Not at the prompt itself: CONTINUE after a break needs them.
+    if (caller_state.line_ptr == NULL && LocalIndex == 0) {
+        ClearVars(1);
+        if (ContinueLocalIndex > 0) ContinuePoint = NULL;
+    }
     LocalIndex++;
     char *tp2;                                                      // temporary non-const char *
                                                                     // it will be pointing into the items of args->v2[] which we know
@@ -2744,6 +2755,7 @@ MmResult ClearRuntime(void) {
     ClearVars(0);
     CurrentLinePtr = NULL;
     ContinuePoint = NULL;
+    ContinueLocalIndex = 0;
     ON_FAILURE_RETURN(funtbl_clear());
     TraceOn = false;
     if (mmb_profiling) profile_reset();

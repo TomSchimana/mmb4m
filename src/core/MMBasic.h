@@ -145,6 +145,8 @@ extern int NextData;                            // used to track the next item t
 extern const char *NextDataLine;                // used to track the next line to read in DATA & READ stmts
 extern const char *CurrentLinePtr;              // pointer to the current line being executed
 extern const char *ContinuePoint;               // Where to continue from if using the continue statement
+extern int ContinueLocalIndex;                  // and the SUB/FUNCTION level it was at
+extern int RunDepth;                            // the ExecuteProgram() depth RUN started the program at
 
 extern char inpbuf[];                           // used to store user keystrokes until we have a line
 extern char tknbuf[];                           // used to store the tokenised representation of the users input line
