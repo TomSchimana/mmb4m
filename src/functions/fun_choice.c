@@ -52,7 +52,9 @@ void fun_choice(void) {
     int t = T_NOTYPE;
     getargs(&ep, 5, DELIM_COMMA);
     if (argc != 5) ERROR_SYNTAX;
-    int which = getnumber(argv[0]);
+    // fixed in PicoMite 0fc20e2
+    // Any value but 0 is true, 0.5 too; an int took it as 0.
+    int which = (getnumber(argv[0]) != 0);
     if (which) {
         evaluate(argv[2], &f, &i64, &s, &t, false);
     } else {
