@@ -3242,13 +3242,23 @@ void DumpVarTbl(void) {
 }
 #endif
 
+// fixed in PicoMite 4848185
+// Whether p starts with the name of a user FUNCTION.
+static bool getargaddress_is_function(const char *p) {
+    char name[MAXVARLEN + 1];
+    int fun_idx = -1;
+    return SUCCEEDED(parse_name(&p, name)) && funtbl_find(name, kFunction, &fun_idx) == kOk;
+}
+
 void getargaddress(char *p, MMINTEGER **ip, MMFLOAT **fp, int *n) {
     unsigned char *ptr = NULL;
     *fp = NULL;
     *ip = NULL;
     char pp[STRINGSIZE] = {0};
     strcpy(pp, (char *)p);
-    if (!isnamestart(pp[0])) {  // found a literal
+    // A user FUNCTION's call is an expression, like a literal: findvar()
+    // would evaluate its arguments as indices (fixed in PicoMite 4848185).
+    if (!isnamestart(pp[0]) || getargaddress_is_function(pp)) {  // found a literal
         *n = 1;
         return;
     }
