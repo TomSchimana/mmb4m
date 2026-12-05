@@ -197,7 +197,9 @@ long long int compare(void) {
     }
   else
         if(targ & T_INT)
-            r = iarg1 - iarg2;
+            // fixed in PicoMite 4d42516
+            // By their order: the difference overflows for values far apart.
+            r = (iarg1 > iarg2) - (iarg1 < iarg2);
         else
             r = Mstrcmp(sarg1, sarg2);
      targ = T_INT;                                                  // always return an float, even if the args are string
