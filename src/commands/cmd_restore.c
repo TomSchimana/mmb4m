@@ -43,10 +43,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include <ctype.h>
+#include <string.h>
 
 #include "../common/mmb4l.h"
 #include "../core/tokentbl.h"
 #include "../common/error.h"
+
+/** The line of the label named at p, or NULL when there is no such label. */
+static const char *restore_label_or_null(const char *p) {
+    char name[MAXVARLEN + 1];
+    int fun_idx = -1;
+    if (FAILED(parse_name(&p, name))) return NULL;
+    if (FAILED(funtbl_find(name, kLabel, &fun_idx))) return NULL;
+    return funtbl[fun_idx].addr;
+}
 
 /**
  * RESTORE label
@@ -76,24 +86,39 @@ void cmd_restore(void) {
             NextData = 0;
         }
         else {
-            void *ptr = findvar(cmdline, V_NOFIND_NULL);
-            if (ptr) {
-                // Restore target starts with a variable.
-                if (vartbl[VarIndex].type & T_NBR) {
-                    if (vartbl[VarIndex].dims[0] > 0) ERROR_SYNTAX;  // must be scalar
-                    NextDataLine = findline(getinteger(cmdline), true);
-                }
-                else if (vartbl[VarIndex].type & T_INT) {
-                    if (vartbl[VarIndex].dims[0] > 0) ERROR_SYNTAX;  // must be scalar
-                    NextDataLine = findline(getinteger(cmdline), true);
+            // fixed in PicoMite 30b1503
+            // A bare name (no brackets or suffix, nothing after it but a
+            // comment) is the label of that name when there is one, else a
+            // variable, else "Label not found"; anything else is evaluated
+            // once: a string is a label, a number a line. findvar() cannot
+            // probe the rest: it raises on a function's token, takes a user
+            // FUNCTION's call for an array, and an array element for the
+            // array.
+            const char *e = skipvar(cmdline, true), *q = e;
+            skipspace(q);
+            const bool bare = isnamestart(*cmdline) && isnamechar(e[-1]) && (*q == 0 || *q == '\'');
+            const char *label = bare ? restore_label_or_null(cmdline) : NULL;
+            if (label) {
+                NextDataLine = label;
+            }
+            else if (bare && findvar(cmdline, V_NOFIND_NULL) == NULL) {
+                NextDataLine = findlabel(cmdline);  // neither: "Label not found"
+            }
+            else {
+                MMFLOAT f = 0;
+                MMINTEGER i64 = 0;
+                char *s = NULL;
+                int t = T_NOTYPE;
+                evaluate(cmdline, &f, &i64, &s, &t, false);
+                if (t & T_STR) {
+                    char name[MAXSTRLEN + 1];
+                    memcpy(name, s + 1, (unsigned char) s[0]);
+                    name[(unsigned char) s[0]] = '\0';
+                    NextDataLine = findlabel(name);
                 }
                 else {
-                    NextDataLine = findlabel(getCstring(cmdline));
+                    NextDataLine = findline((t & T_NBR) ? FloatToInt64(f) : i64, true);
                 }
-            }
-            else if (isnamestart(*cmdline)) {
-                // Restore target is a label.
-                NextDataLine = findlabel(cmdline);
             }
             NextData = 0;
         }
