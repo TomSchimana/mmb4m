@@ -3248,7 +3248,7 @@ static MMFLOAT sensorfusion_seconds(void) {
 }
 
 void cmd_SensorFusion(char *passcmdline){
-    char *p;
+    const char *p;
     if((p = checkstring( passcmdline,  "MADGWICK")) != NULL) {
     getargs(&p, 25, DELIM_COMMA);
     if(argc < 23) error_throw_legacy("Incorrect number of parameters");

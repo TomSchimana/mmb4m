@@ -130,7 +130,7 @@ MmResult vartbl_add(
                 heap_sz *= (dims[ii] + 1 - mmb_options.base);
                 // With int bounds the product can pass what size_t holds;
                 // anything beyond the heap cannot be allocated anyway.
-                if (heap_sz > HEAP_SIZE) return kOutOfMemory;
+                if (heap_sz > memory_get_heap_size()) return kOutOfMemory;
             }
         } else {
             // "Empty" array used for fun/sub parameter lists.

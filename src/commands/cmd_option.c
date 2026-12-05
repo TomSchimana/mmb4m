@@ -271,7 +271,7 @@ void cmd_option(void) {
         // other options; ENABLE and DISABLE as well as ON and OFF. The
         // PicoMite's editor splits lines too; this one does not.
         const char *q;
-        int value;
+        int value = 0;
         if ((q = checkstring(p, "ON")) || (q = checkstring(p, "ENABLE"))) {
             value = 1;
         } else if ((q = checkstring(p, "OFF")) || (q = checkstring(p, "DISABLE"))) {

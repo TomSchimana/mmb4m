@@ -53,9 +53,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define FLOAT_ROUNDING_LIMIT 0x7fffff               // used to limit rounding for large numbers in FloatToInt64()
 
 // these 3 represent most of the RAM used
-#define PROG_FLASH_SIZE     (1024 * 1024)           // size of the program memory (in bytes)
-// #define HEAP_SIZE        (512 * 1024)            // size of the heap memory (in bytes)
-#define HEAP_SIZE           (128 * 1024 * 1024)     // size of the heap memory (in bytes)
+#define PROG_FLASH_SIZE     (1024 * 1024)           // 1 MB program (in bytes)
+#define MEMORY_MAX_HEAP_SIZE     (2047 * 1024 * 1024) // 2047 MB heap (in bytes)
+#define MEMORY_DEFAULT_HEAP_SIZE (128 * 1024 * 1024) // 128 MB heap (in bytes)
 #define MAXVARS             2048                    // 8 + MAXVARLEN + MAXDIM * 2  (ie, 56 bytes) - these do not incl array members
 #define VARS_HASHMAP_SIZE   2731                    // Size of the variables hash table
                                                     //  - first prime number at least 1/3 greater than MAXVARS.
