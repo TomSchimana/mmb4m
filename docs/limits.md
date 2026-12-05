@@ -4,6 +4,8 @@
 
 A program gets 128 MB for variables, arrays and strings and 1 MB for its code, the figures of MMBasic for Windows. These are MMBasic's limits, not the Mac's.
 
+The environment variable `MMB4L_HEAP_SIZE` sets the memory for variables, arrays and strings in KB, up to 2047 MB: `MMB4L_HEAP_SIZE=524288 mmbasic` starts MMB4M with 512 MB.
+
 | | MMB4M |
 | --- | --- |
 | variables, arrays and strings | 128 MB |
