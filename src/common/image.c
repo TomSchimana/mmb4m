@@ -722,19 +722,38 @@ MmResult image_load_png(MmSurface *surface, char *filename, int x, int y, int tr
 
     upng_t *upng = upng_new_from_file(_filename);
     // routinechecks(1);
-    upng_header(upng);
-    const int w = upng_get_width(upng);
-    const int h = upng_get_height(upng);
-    if (x + w > surface->width || y + h > surface->height) {
+    // fixed in PicoMite 1da5d48
+    // A file upng refuses is not drawn: its width and height are 0 or not
+    // read, and its buffer is NULL. The size is checked before it becomes an
+    // int, where 2^31 or more turned negative and passed; and upng's buffer
+    // sizes, 32-bit products of width, height and bits, must not wrap small,
+    // which an x or y below 0 still allowed.
+    const upng_error header = upng_header(upng);
+    if ((int64_t)x + upng_get_width(upng) > surface->width
+            || (int64_t)y + upng_get_height(upng) > surface->height) {
         upng_free(upng);
         return kImageTooLarge;
     }
+    if (header != UPNG_EOK) {
+        upng_free(upng);
+        return kImageInvalidFormat;
+    }
+    const int w = upng_get_width(upng);
+    const int h = upng_get_height(upng);
     if (!(upng_get_format(upng)==1 || upng_get_format(upng)==3)){
         upng_free(upng);
         return kImageInvalidFormat;
     }
+    if ((uint64_t)upng_get_width(upng) * ((uint64_t)upng_get_height(upng) * upng_get_bpp(upng) + 7)
+            > UINT32_MAX) {
+        upng_free(upng);
+        return kImageTooLarge;
+    }
     // routinechecks(1);
-    upng_decode(upng);
+    if (upng_decode(upng) != UPNG_EOK) {
+        upng_free(upng);
+        return kImageInvalidFormat;
+    }
     // routinechecks(1);
     const unsigned char *buffer = upng_get_buffer(upng);
     // int savey = optiony;
