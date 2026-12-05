@@ -234,4 +234,18 @@ MmResult streamio_ungetc(int fnbr, int ch);
  */
 size_t streamio_write(int fnbr, const char *buf, size_t sz);
 
+/**
+ * The file number PRINT writes to while it evaluates its items, so that TAB()
+ * counts from that file's column; 0 for the console and outside PRINT.
+ */
+extern int streamio_print_fnbr;
+
+/**
+ * Gets the column, from 0, where the next character written to a file or
+ * serial port goes; 0 for a file number that is not valid.
+ *
+ * @param[in]  fnbr  File number, 1 to MAXOPENFILES.
+ */
+int streamio_column(int fnbr);
+
 #endif // #if !defined(MMB4L_STREAMIO_H)

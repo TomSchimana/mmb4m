@@ -55,6 +55,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mmb4l.h"
 #include "path.h"
 #include "program.h"
+#include "streamio.h"
 #include "utility.h"
 
 extern jmp_buf ErrNext;
@@ -171,6 +172,7 @@ static void verror(MmResult error, const char *msg, va_list argp) {
     }
 
     vartbl_owner = 0;  // an error inside STATIC must not leave its owner set
+    streamio_print_fnbr = 0;  // nor one inside PRINT #n the file TAB() counts from
 
     if (mmb_error_state_ptr->skip) {
         *mmb_error_state_ptr->file = '\0';

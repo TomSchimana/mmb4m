@@ -73,6 +73,12 @@ void cmd_print(void) {
         i = 0;
     }
 
+    // fixed in PicoMite 753ace5
+    // TAB() in the items counts from the column of what is printed to. It is
+    // set again for each item: a FUNCTION called by an item may PRINT, or end
+    // in an error that verror() answers by setting it to 0.
+    const int outer_fnbr = streamio_print_fnbr;
+
     for (; i < argc; i++) {                                         // step through the arguments
         if (*argv[i] == ',') {
             streamio_write(fnbr, "\t", 1);                          // print a tab for a comma
@@ -83,6 +89,7 @@ void cmd_print(void) {
         }
         else {                                                      // we have a normal expression
             const char *p = argv[i];
+            streamio_print_fnbr = fnbr;
             while (*p) {
                 int t = T_NOTYPE;
                 MMFLOAT f = 0.0;
@@ -112,6 +119,8 @@ void cmd_print(void) {
 
     if (docrlf) streamio_write(fnbr, "\r\n", 2);                    // print the terminating cr/lf unless it has been suppressed
     ON_FAILURE_ERROR(streamio_flush(fnbr));
+    // A PRINT inside a FUNCTION called by another PRINT hands that one's target back.
+    streamio_print_fnbr = outer_fnbr;
 
     RETURN_VOID();
 }

@@ -524,6 +524,7 @@ int main(int argc, char *argv[]) {
         SDL_AtomicSet(&MMAbort, false);
         LocalIndex = 0;     // this should not be needed but it ensures that all
                             // space will be cleared
+        streamio_print_fnbr = 0;  // a break or an END inside PRINT #n leaves it set
         ClearTempMemory();  // clear temp string space (might have been used by
                             // the prompt)
         CurrentLinePtr = NULL;  // do not use the line number in error reporting

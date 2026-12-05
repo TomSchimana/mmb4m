@@ -57,6 +57,32 @@ MmResult (*streamio_0_flush_fn)() = NULL;
 MmResult (*streamio_0_putc_fn)(char c) = NULL;
 MmResult (*streamio_0_write_fn)(const char *buf, size_t *sz) = NULL;
 
+// fixed in PicoMite 753ace5
+// A file or a serial port has a column of its own, which TAB() in PRINT #n
+// counts from; it used the console's cursor.
+int streamio_print_fnbr = 0;
+
+/** Moves the column of a file or serial port past what was written to it. */
+static void streamio_advance_column(int fnbr, const char *buf, size_t sz) {
+    int column = file_table[fnbr].column;
+    for (size_t i = 0; i < sz; i++) {
+        const unsigned char ch = (unsigned char) buf[i];
+        if (ch == '\r' || ch == '\n') {
+            column = 0;
+        } else if (ch == '\t') {
+            column = (column / 8 + 1) * 8;  // the next tab stop, as a terminal shows it
+        } else if ((ch & 0xC0) != 0x80) {   // not the continuation of a UTF-8 character
+            column++;
+        }
+    }
+    file_table[fnbr].column = column;
+}
+
+int streamio_column(int fnbr) {
+    if (FAILED(file_validate_fnbr(fnbr))) return 0;
+    return file_table[fnbr].column;
+}
+
 MmResult streamio_init(MmResult (*flush_fn)(), MmResult (*putc_fn)(char), MmResult (*write_fn)(const char *, size_t *)) {
     streamio_0_flush_fn = flush_fn;
     streamio_0_putc_fn = putc_fn;
@@ -66,6 +92,7 @@ MmResult streamio_init(MmResult (*flush_fn)(), MmResult (*putc_fn)(char), MmResu
 
 MmResult streamio_close(int fnbr) {
     ON_FAILURE_RETURN(file_validate_fnbr(fnbr));
+    file_table[fnbr].column = 0;  // the next file opened as fnbr starts in column 0
 
     switch (file_table[fnbr].type) {
         case fet_closed:
@@ -247,9 +274,11 @@ int streamio_putc(int fnbr, int ch) {
             THROW_ERROR(kFileNotOpen, -1);
 
         case fet_file:
+            streamio_advance_column(fnbr, &(char){ (char) ch }, 1);
             RETURN_INT(file_putc(fnbr, (char)ch));
 
         case fet_serial:
+            streamio_advance_column(fnbr, &(char){ (char) ch }, 1);
             RETURN_INT(serial_putc(fnbr, ch));
 
         default:
@@ -394,9 +423,11 @@ size_t streamio_write(int fnbr, const char *buf, size_t buf_sz) {
             THROW_ERROR(kFileNotOpen, 0);
 
         case fet_file:
+            streamio_advance_column(fnbr, buf, buf_sz);
             RETURN_INT(file_write(fnbr, buf, buf_sz));
 
         case fet_serial:
+            streamio_advance_column(fnbr, buf, buf_sz);
             RETURN_INT(serial_write(fnbr, buf, buf_sz));
 
         default:

@@ -62,6 +62,7 @@ typedef struct {
     };
     char mode[8];
     RxBuf rx_buf;
+    int column;  // where the next character written goes, from 0, for TAB() in PRINT #n
 } FileEntry;
 
 extern FileEntry file_table[MAXOPENFILES + 1];

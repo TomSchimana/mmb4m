@@ -55,6 +55,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/keybuf.h"
 #include "../common/memory.h"
+#include "../common/streamio.h"
 #include "../common/options.h"
 
 /********************************************************************************************************************************************
@@ -409,7 +410,10 @@ void fun_tab(void) {
     sret = GetTempStrMemory();
     char *p = sret;
     int x = -1, y = -1;
-    ON_FAILURE_ERROR(display_get_cursor_pos(false, &x, &y));
+    // fixed in PicoMite 753ace5
+    // PRINT #n: count from that file's column, not from the console's cursor.
+    if (streamio_print_fnbr > 0) x = streamio_column(streamio_print_fnbr);
+    else ON_FAILURE_ERROR(display_get_cursor_pos(false, &x, &y));
     // fixed in PicoMite ee680d4
     // x counts from 0 and the column asked for from 1, so the next character
     // is printed in column x + 1.
