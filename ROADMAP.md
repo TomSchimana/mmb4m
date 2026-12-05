@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap brings MMB4M up to date with where MMBasic is today: the PicoMite, the Colour Maximite 2 and MMBasic for Windows. On the Mac, MMB4M does what suits a Mac best; started with `-s`, it runs a program written for one of those machines as that machine would.
+This roadmap brings MMB4M up to date with the current MMBasic developments by Peter Mather, now version 8 of the PicoMite and the Colour Maximite 2. As they move on, the roadmap follows.
 
 It is preliminary and can change as the work goes on.
 
@@ -25,59 +25,83 @@ Programs written for a current PicoMite use language features MMB4M does not hav
 - [x] Encryption and base64. ([0.2.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.2.0))
 - [x] Saving and loading data, and more information about the running program. ([0.2.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.2.0))
 
-## 0.2.1: fixes
+## 0.2.1 to 0.2.3: fixes
 
-- [x] Three ways to end a program, a copy that emptied a file, and letters such as `ä` or `é` that a string lost when a program was loaded. ([0.2.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.2.1))
-- [x] Loops that could pair with the wrong end, and static variables that two subroutines could share. ([0.2.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.2.1))
-- [x] Numbers above 8388607 cut instead of rounded when they become whole numbers. ([0.2.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.2.1))
-- [x] Wrong results from several `MATH` commands, from `TAB()`, `JSON$` and `EPOCH()`. ([0.2.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.2.1))
+- [x] Defects the PicoMite, the Colour Maximite 2 or MMBasic for Windows no longer have, and defects only a Mac shows. ([0.2.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.2.1))
+- [x] More of those defects, among them five that ended the program. ([0.2.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.2.2))
+- [ ] The defects the PicoMite has fixed since, and more than 128 MB of memory for a program.
 
-## 0.3: mouse, images and controls
+## 0.3: version 8 programs start
+
+A program written for version 8 should run, or say clearly why it cannot, instead of stopping at its first line.
+
+- [ ] The language behaves as in version 8 where it changed, for example how a minus sign and a power go together, and where `PRINT`'s comma moves to.
+- [ ] The options a version 8 program sets are accepted, the compiler's among them.
+- [ ] Commands for hardware a Mac does not have, such as pins, buses, sensors and the board itself, and programs in the machines' own machine code, are recognised and report that they are not supported here, instead of being unknown.
+- [ ] `REDIM PRESERVE`, to resize an array and keep its contents.
+- [ ] More information about the running program and its memory, and a time zone.
+- [ ] The interpreter as fast as it can be.
+
+## 0.4: mouse, images and controls
 
 Programs can be operated with the mouse.
 
 - [ ] The mouse in the graphics window.
-- [ ] Loading images straight into sprites, rotating and resizing images, flood fill and curves.
+- [ ] Loading images straight into sprites, rotating and resizing images, flood fill and curves, and the Mandelbrot set.
 - [ ] Buttons, sliders, lists, text boxes and the other GUI controls.
 
-## 0.4: text screens, turtle graphics and sound
+## 0.5: text screens, turtle graphics and sound
 
 - [ ] Text screens with windows and panels, in the terminal and in the graphics window.
 - [ ] Turtle graphics.
 - [ ] The BBC Micro's sound commands, and playing samples.
+- [ ] Sound effects that loop and change while they play, such as an engine that follows its revs.
 
-## 0.5: 3D graphics and libraries
+## 0.6: 3D graphics and libraries
 
 - [ ] The 3D engine, for programs that draw and move solid objects.
 - [ ] Libraries: a program loads its own library of subroutines before it starts, as Peter Mather's recent games do.
 
-## 0.6: PicoMite and Colour Maximite 2 programs
-
-Programs written for these machines run unchanged.
+## 0.7: tile maps, the raycaster and framebuffer effects
 
 - [ ] Tile maps and the raycaster.
-- [ ] The PicoMite's flash memory slots.
-- [ ] Colour palettes.
-- [ ] The Colour Maximite 2's pages, its transparent colour and its framebuffer larger than the screen.
+- [ ] Program and memory slots, kept in files.
+- [ ] Framebuffer effects: rows and columns shifted each on its own, a picture turned and zoomed, a floor in perspective.
 
-## 0.7: larger language features
+## 0.8: larger language features
 
 - [ ] User-defined types.
-- [ ] Starting another program with the variables kept.
+- [ ] Starting another program with the variables kept, and saving variables to restore them later.
 - [ ] Regular expressions in string searches.
 - [ ] Arrays with a single element, and functions that return arrays.
+- [ ] Astronomy: where the sun, the moon and the planets are.
 
-## 0.8: tools and the Mac
+## 0.9: threads and databases
+
+- [ ] Subroutines that run as threads alongside the main program.
+- [ ] SQL databases.
+
+## 0.10: programs for one machine
+
+Programs written for a particular machine run unchanged.
+
+- [ ] Colour palettes.
+- [ ] The Colour Maximite 2's pages, its transparent colour and its framebuffer larger than the screen.
+- [ ] Game controllers such as the Nunchuk.
+
+## 0.11: tools and the Mac
 
 - [ ] The editor's newer features, online help and a file manager.
-- [ ] Network connections and serial ports.
+- [ ] Network connections and serial ports, with file transfer over them.
+- [ ] Saving the screen as a picture.
 
 ## Under consideration
 
 Ideas that are not decided yet.
 
-- [ ] With `-s`, the limits of a chosen PicoMite model, so a program written for it runs into the same limits on the Mac.
+- [ ] Limits of a chosen PicoMite model, so a program written for it runs into the same limits on the Mac.
+- [ ] A compiler, if it makes programs faster than the interpreter at its fastest.
 
 ## Not planned
 
-Commands for hardware a Mac does not have, such as pins, buses, sensors, displays, cameras and the board itself. Machine code routines written for the PicoMite's processor do not run on a Mac.
+Hardware a Mac does not have cannot do its work here, and machine code written for the machines' processors does not run on a Mac. From 0.3 their commands say so.
