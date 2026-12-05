@@ -101,13 +101,20 @@ void cmd_dim(void) {
         for(i = 0; i < argc; i += 2) {
             p = (char *) skipvar(argv[i], false);                   // point to after the variable
             FunctionToken funtok = INVALID_TOKEN;
+            // fixed in PicoMite c016053
+            // Only an AS or '=' outside brackets ends the LENGTH expression:
+            // LENGTH CHOICE(wide = 1, 80, 40) has a comparison inside one. A
+            // function token opens a bracket.
+            int depth = 0;
             while (*p != 0 && *p != '\'') {                         // skip over a LENGTH keyword if there and see if we can find "AS"
                 if (*p == '"') {                                    // a string's bytes are not tokens
                     tokentbl_read_text((const char **) &p);
                     continue;
                 }
                 funtok = tokentbl_peek(p);
-                if (funtok == tokenAS || funtok == tokenEQUAL) break;
+                if (depth == 0 && (funtok == tokenAS || funtok == tokenEQUAL)) break;
+                if (funtok == '(' || (tokentype(funtok) & T_FUN)) depth++;
+                else if (funtok == ')' && depth > 0) depth--;
                 p += tokensize(funtok);
             }
             chSave = *p; chPosit = p; *p = 0;                       // save the char then terminate the string so that LENGTH is evaluated correctly
@@ -166,9 +173,13 @@ void cmd_dim(void) {
                     v = vartbl[VarIndex].val.s;
                 }
                 FunctionToken funtok = INVALID_TOKEN;
-                while (*p != 0 && *p != '\'' && funtok != tokenEQUAL) {  // search through the line looking for the equals sign
+                int depth = 0;                                      // the '=' outside brackets (fixed in PicoMite c016053)
+                while (*p != 0 && *p != '\'' && !(funtok == tokenEQUAL && depth == 0)) {  // search through the line looking for the equals sign
                     funtok = tokentbl_read_text((const char **) &p);  // a string's bytes are not tokens
+                    if (funtok == '(' || (tokentype(funtok) & T_FUN)) depth++;
+                    else if (funtok == ')' && depth > 0) depth--;
                 }
+                if (depth != 0) funtok = INVALID_TOKEN;
                 if (funtok == tokenEQUAL) {
                     skipspace(p);
                     if(vartbl[VarIndex].dims[0] > 0 && *p == '(') {
