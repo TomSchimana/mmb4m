@@ -81,7 +81,9 @@ void fun_trim(void) {
         } else if (checkstring(argv[4], "B")) {
             where = 'B';
         } else {
-            where = *getCstring(argv[4]);
+            // fixed in PicoMite 1ee2feb
+            // "r" as well as "R", as the bare letters are matched.
+            where = toupper(*getCstring(argv[4]));
             if (where != 'L' && where != 'R' && where != 'B') ERROR_SYNTAX;
         }
     }
