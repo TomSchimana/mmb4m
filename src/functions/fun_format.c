@@ -49,7 +49,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/error.h"
 
-#define ERROR_ONLY_ONE_FORMAT_SPECIFIER_ALLOWED  error_throw_ex(kError, "Only one format specifier (%) allowed")
+// fixed in PicoMite 4502031
+// The % in the message is escaped: error_throw_ex() would read an int for it.
+#define ERROR_ONLY_ONE_FORMAT_SPECIFIER_ALLOWED  error_throw_ex(kError, "Only one format specifier (\\%) allowed")
 #define ERROR_ILLEGAL_CHARACTER_IN_FORMAT        error_throw_ex(kError, "Illegal character in format specification")
 #define ERROR_FORMAT_SPECIFICATION_NOT_FOUND     error_throw_ex(kError, "Format specification not found")
 
