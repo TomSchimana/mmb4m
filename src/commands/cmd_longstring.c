@@ -204,7 +204,7 @@ static void longstring_left(const char *tp) {
         src = (int64_t *)ptr2;
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
-    nbr = i = getinteger(argv[4]);
+    nbr = i = getint(argv[4], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
     if (nbr > src[0]) nbr = i = src[0];
     if (j * 8 < i) ERROR_DST_ARRAY_TOO_SMALL;
     while (i--) *q++ = *p++;
@@ -219,8 +219,9 @@ static void longstring_load(const char *tp) {
     int i, j;
     getargs(&tp, 5, DELIM_COMMA);
     if (argc != 5) ERROR_ARGUMENT_COUNT;
-    int64_t nbr = getinteger(argv[2]);
-    i = nbr;
+    // fixed in PicoMite 8d44510
+    // A count is 0 to 2147483647: a negative one ran while (i--) away.
+    int64_t nbr = getint(argv[2], 0, 0x7FFFFFFF);
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -233,6 +234,9 @@ static void longstring_load(const char *tp) {
     j = (vartbl[VarIndex].dims[0] - mmb_options.base);
     p = getstring(argv[4]);
     if (nbr > *p) nbr = *p;
+    // fixed in PicoMite 8d44510
+    // Copy the count cut to the string's length, not the one given.
+    i = nbr;
     p++;
     if (j * 8 < dest[0] + nbr) ERROR_INTEGER_ARRAY_TOO_SMALL;
     while (i--) *q++ = *p++;
@@ -267,9 +271,9 @@ static void longstring_mid(const char *tp) {
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
     start = getint(argv[4], 1, src[0]);
-    nbr = getinteger(argv[6]);
+    nbr = getint(argv[6], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
     p += start - 1;
-    if (nbr + start > src[0]) {
+    if (nbr > src[0] - start + 1) {  // nbr + start could overflow
         nbr = src[0] - start + 1;
     }
     i = nbr;
@@ -403,7 +407,7 @@ static void longstring_right(const char *tp) {
         src = (int64_t *)ptr2;
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
-    nbr = i = getinteger(argv[4]);
+    nbr = i = getint(argv[4], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
     if (nbr > src[0]) {
         nbr = i = src[0];
     } else
