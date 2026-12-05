@@ -634,16 +634,24 @@ MmResult parse_pin_num(const char **p, uint8_t *pin_num, bool *is_gp) {
     return result;
 }
 
+// fixed in PicoMite de2bde3
+// A bare buffer letter (FRAMEBUFFER WRITE F) is the whole argument, perhaps
+// with a comment: checkstring() alone takes l$ or f(1) for the letter,
+// whatever they hold; those belong to the string form.
+static inline bool parse_page_letter(const char *p, const char *letter) {
+    const char *tp = checkstring(p, letter);
+    return tp && parse_is_end(tp);
+}
+
 static inline MmResult parse_picomite_page(const char *p, MmSurfaceId *page_id) {
     *page_id = -1;
-    const char *tp;
-    if ((tp = checkstring(p, "N"))) {
+    if (parse_page_letter(p, "N")) {
         *page_id = GRAPHICS_SURFACE_N;
-    } else if ((tp = checkstring(p, "F"))) {
+    } else if (parse_page_letter(p, "F")) {
         *page_id = GRAPHICS_SURFACE_F;
-    } else if ((tp = checkstring(p, "L"))) {
+    } else if (parse_page_letter(p, "L")) {
         *page_id = GRAPHICS_SURFACE_L;
-    } else if ((tp = checkstring(p, "2"))) {
+    } else if (parse_page_letter(p, "2")) {
         *page_id = GRAPHICS_SURFACE_F2;
     } else { // Allow string expression.
         const char *s = getCstring(p);

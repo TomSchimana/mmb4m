@@ -184,6 +184,17 @@ static MmResult cmd_play_resume(const char *p) {
     return audio_resume();
 }
 
+/**
+ * fixed in PicoMite de2bde3
+ * A bare letter (PLAY SOUND 1, L, S, 440) is the whole argument:
+ * checkstring() alone takes l$ or s(1) for the letter, whatever they hold;
+ * those belong to the string form.
+ */
+static bool cmd_play_letter(const char *p, const char *letter) {
+    const char *tp = checkstring(p, letter);
+    return tp && parse_is_end(tp);
+}
+
 /** PLAY SOUND sound_no, channel_no, type [, frequency] [, volume] */
 static MmResult cmd_play_sound(const char *p) {
     getargs(&p, 9, DELIM_COMMA);
@@ -192,11 +203,11 @@ static MmResult cmd_play_sound(const char *p) {
     int sound_no = getint(argv[0], 1, MAXSOUNDS) - 1;
 
     Channel channel = kChannelBoth;
-    if (checkstring(argv[2], "L")) {
+    if (cmd_play_letter(argv[2], "L")) {
         channel = kChannelLeft;
-    } else if (checkstring(argv[2], "R")) {
+    } else if (cmd_play_letter(argv[2], "R")) {
         channel = kChannelRight;
-    } else if (checkstring(argv[2], "B")) {
+    } else if (cmd_play_letter(argv[2], "B")) {
         channel = kChannelBoth;
     } else {
         char *s = getCstring(argv[2]);
@@ -213,19 +224,19 @@ static MmResult cmd_play_sound(const char *p) {
     }
 
     SoundType type = kSoundTypeNull;
-    if (checkstring(argv[4], "N")) {
+    if (cmd_play_letter(argv[4], "N")) {
         type = kSoundTypeWhiteNoise;
-    } else if (checkstring(argv[4], "O")) {
+    } else if (cmd_play_letter(argv[4], "O")) {
         type = kSoundTypeNull;
-    } else if (checkstring(argv[4], "P")) {
+    } else if (cmd_play_letter(argv[4], "P")) {
         type = kSoundTypePeriodicNoise;
-    } else if (checkstring(argv[4], "Q")) {
+    } else if (cmd_play_letter(argv[4], "Q")) {
         type = kSoundTypeSquare;
-    } else if (checkstring(argv[4], "S")) {
+    } else if (cmd_play_letter(argv[4], "S")) {
         type = kSoundTypeSine;
-    } else if (checkstring(argv[4], "T")) {
+    } else if (cmd_play_letter(argv[4], "T")) {
         type = kSoundTypeTriangular;
-    } else if (checkstring(argv[4], "W")) {
+    } else if (cmd_play_letter(argv[4], "W")) {
         type = kSoundTypeSawTooth;
     } else {
         char *s = getCstring(argv[4]);
