@@ -65,6 +65,9 @@ void fun_str2bin(void) {
     char *p;
     p = (char *)getstring(argv[2]);
     int len = p[0];
+    // fixed in PicoMite 748fdc4
+    // map holds 8 bytes and no type takes more: check before copying.
+    if (len > 8) ERROR_STRING_LENGTH;
     map.l = 0;
     for (j = 0; j < len; j++) map.c[j] = p[j + 1];
     if (argc == 5) {  // big endian so swap byte order
