@@ -128,6 +128,16 @@ void cmd_for(void) {
             p = GetNextCommand(p, &tp, "No matching NEXT");
             const CommandToken cmd = commandtbl_decode(p);
             if (cmd == cmdFOR) t++;                                 // count the FOR
+            // fixed in PicoMite 953a4f4
+            // And a FOR right after a single-line IF's THEN or ELSE. Not a NEXT
+            // there (IF c THEN NEXT i): that is a second way to the end of a
+            // loop whose own NEXT follows, and counting it would pair the
+            // wrong NEXT.
+            if (cmd == cmdIF) {
+                for (const char *q = IfInlineCommand(p); q; q = IfInlineCommand(q)) {
+                    if (commandtbl_decode(q) == cmdFOR) t++;
+                }
+            }
             if (cmd == cmdNEXT) {                                   // is it NEXT
                 // fixed in PicoMite ee680d4
                 // Scan the NEXT's whole argument list for our variable as a whole

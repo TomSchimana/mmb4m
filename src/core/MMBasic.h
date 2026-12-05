@@ -230,6 +230,7 @@ const char *findlabel(const char *labelptr);
 const char *skipvar(const char *p, int noerror);
 const char *skipexpression(const char *p);
 const char *GetNextCommand(const char *p, const char **CLine, const char *EOFMsg);
+const char *IfInlineCommand(const char *p);
 int FunctionType(char *p);
 const char *getclosebracket(const char *p);
 const char *GetAssignedValue(const char *p);

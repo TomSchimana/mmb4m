@@ -107,6 +107,13 @@ void cmd_do(void) {
         p = GetNextCommand(p, &tp, looptoken == cmdWEND ? "No matching WEND" : "No matching LOOP");
         const CommandToken cmd = commandtbl_decode(p);
         if (cmd == cmdtoken) i++;                                   // entered a nested DO or WHILE loop
+        // fixed in PicoMite 953a4f4
+        // And a DO (or WHILE) right after a single-line IF's THEN or ELSE.
+        if (cmd == cmdIF) {
+            for (const char *q = IfInlineCommand(p); q; q = IfInlineCommand(q)) {
+                if (commandtbl_decode(q) == cmdtoken) i++;
+            }
+        }
         if (cmd == looptoken) i--;                                  // exited a nested loop
         if(i == 0) {                                                // found our matching LOOP or WEND stmt
             dostack[doindex].loopptr = p;

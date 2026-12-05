@@ -2976,6 +2976,27 @@ const char *GetNextCommand(const char *p, const char **CLine, const char *EOFMsg
 }
 
 
+// fixed in PicoMite 953a4f4
+// The command right after the next THEN or ELSE of a single-line IF,
+// searching its element from p (the IF's command token, or a command this
+// returned), or NULL when there is none before the element's end or a
+// comment. The tokeniser does not end an element at THEN or ELSE, so
+// GetNextCommand() never stops at a command there: the searches for a
+// FOR's NEXT and a DO's LOOP ask this for the FOR or DO in
+// IF c THEN FOR ...: ...: NEXT, whose NEXT (or LOOP) they do see.
+const char *IfInlineCommand(const char *p) {
+    if (p[0] >= C_BASETOKEN && p[1] >= C_BASETOKEN) p += sizeof(CommandToken);  // its bytes can look like THEN
+    while (*p && *p != '\'') {
+        const FunctionToken tok = tokentbl_read_text(&p);
+        if (tok == tokenTHEN || tok == tokenELSE) {
+            skipspace(p);
+            if (p[0] >= C_BASETOKEN && p[1] >= C_BASETOKEN) return p;  // a command, not THEN 100
+        }
+    }
+    return NULL;
+}
+
+
 // scans text looking for the matching closing bracket
 // it will handle nested strings, brackets and functions
 // it expects to be called pointing at the opening bracket or a function token
