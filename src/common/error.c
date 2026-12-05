@@ -178,7 +178,11 @@ static void verror(MmResult error, const char *msg, va_list argp) {
     if (mmb_error_state_ptr->skip) {
         *mmb_error_state_ptr->file = '\0';
         mmb_error_state_ptr->line = -1;
+#if defined(__APPLE__)
+        _longjmp(ErrNext, 1);  // ExecuteProgram() set it with _setjmp()
+#else
         longjmp(ErrNext, 1);
+#endif
     } else {
         longjmp(mark, JMP_ERROR);
     }

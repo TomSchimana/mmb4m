@@ -288,7 +288,16 @@ void ExecuteProgram(const char *p) {
             if(*p && *p != '\'') {                                  // ignore a comment line
                 SaveLocalIndex = LocalIndex;                        // save this if we need to cleanup after an error
 
+#if defined(__APPLE__)
+                // macOS's setjmp() also saves the signal mask, with two system
+                // calls (sigprocmask and sigaltstack) on every statement; _setjmp()
+                // does not, as glibc's setjmp() does not. Nothing jumps to ErrNext
+                // from a signal handler, so there is no mask to restore. error.c
+                // jumps back with the matching _longjmp().
+                if (_setjmp(ErrNext) == 0) {                        // return to the else leg of this if error and OPTION ERROR SKIP/IGNORE is in effect
+#else
                 if (setjmp(ErrNext) == 0) {                         // return to the else leg of this if error and OPTION ERROR SKIP/IGNORE is in effect
+#endif
                     if (p[0] >= C_BASETOKEN && p[1] >= C_BASETOKEN) {
                         cmdtoken = commandtbl_decode(p);
                         targ = T_CMD;
