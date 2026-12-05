@@ -66,6 +66,7 @@ MmResult error_init(ErrorState *error_state) {
     error_state->line = -1;
     *error_state->message = '\0';
     error_state->skip = 0;
+    error_state->skip_depth = 0;
     error_state->override_line = false;
     error_state->callback = NULL;
     error_state->callback_data = NULL;

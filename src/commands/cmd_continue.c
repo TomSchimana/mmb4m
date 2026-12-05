@@ -61,5 +61,10 @@ void cmd_continue(void) {
     checkend(cmdline);
     if(CurrentLinePtr) error_throw_legacy("Invalid in a program");
     if(ContinuePoint == NULL) error_throw_legacy("Cannot continue");
+    // fixed in PicoMite 74f8f23
+    // The program's ON ERROR IGNORE or SKIP, cleared at the prompt, goes on
+    // with it.
+    mmb_normal_error_state.skip = ContinueErrorSkip;
+    mmb_normal_error_state.skip_depth = ContinueErrorSkipDepth;
     nextstmt = ContinuePoint;
 }

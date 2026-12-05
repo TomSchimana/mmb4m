@@ -67,6 +67,8 @@ typedef struct {
                               //   0 = abort
                               //  -1 = ignore
                               //  >0 = skip errors from this many statements
+   int skip_depth;            // The ExecuteProgram() depth whose statements use up
+                              // the count of ON ERROR SKIP.
    bool override_line;        // Set to override automatic determination of line/file.
    void (*callback)(void *);  // Callback function to call before longjmp.
    void *callback_data;       // Data to pass to callback function.

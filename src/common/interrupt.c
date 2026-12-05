@@ -346,7 +346,11 @@ void interrupt_return(void) {
     *CurrentInterruptName = 0;
     interrupt_return_stmt = NULL;
     mmb_error_state_ptr = &mmb_normal_error_state; // swap back to the normal error state
-    if (mmb_error_state_ptr->skip > 0) mmb_error_state_ptr->skip++;
+    // fixed in PicoMite 74f8f23
+    // + 1 for IRETURN itself only where its statement is counted: at the
+    // end of a FUNCTION's statement, deeper than the SKIP, it is not.
+    if (mmb_error_state_ptr->skip > 0 && ExecDepth <= mmb_error_state_ptr->skip_depth)
+        mmb_error_state_ptr->skip++;
 }
 
 void interrupt_disable_any_key() {

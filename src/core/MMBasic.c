@@ -188,12 +188,22 @@ MmResult InitBasic(void) {
 // this will continuously execute a program until the end (marked by TWO zero chars)
 // the argument p must point to the first line to be executed
 // We need to suppress a spurious(?) warning about 'p' being clobbered by setjmp().
+// fixed in PicoMite 74f8f23
+// ON ERROR SKIP's count is used up by the statements of the ExecuteProgram
+// that ran it, not by those of a FUNCTION one of them calls: a FUNCTION's body
+// runs in an ExecuteProgram of its own, one deeper. A SUB's body runs in its
+// caller's loop, so its statements count, as before. ExecDepth is the current
+// depth (0 at the prompt), ErrorState.skip_depth the depth the count is used
+// up at.
+int ExecDepth = 0;
+int ContinueErrorSkip = 0, ContinueErrorSkipDepth = 0;  // the program's ON ERROR, kept for CONTINUE
 DIAGNOSTIC_IGNORE_CLOBBERED
 void ExecuteProgram(const char *p) {
     // LOG_FN_ENTRY("p=%p", p);
 
     int i;
     int SaveLocalIndex = 0;
+    int MyDepth = ++ExecDepth;
     jmp_buf SaveErrNext;                                            // we call ExecuteProgram() recursively so we need
     memcpy(SaveErrNext, ErrNext, sizeof(jmp_buf));                  // to store/restore old jump buffer between calls
     skipspace(p);                                                   // just in case, skip any whitespace
@@ -294,10 +304,15 @@ void ExecuteProgram(const char *p) {
                     }
                 } else {
                     LocalIndex = SaveLocalIndex;                    // restore so that we can clean up any memory leaks
+                    ExecDepth = MyDepth;                            // the error may have come from a deeper call
                     ClearTempMemory();
                 }
 
-                if (mmb_error_state_ptr->skip > 0) mmb_error_state_ptr->skip--;  // if OPTION ERROR SKIP decrement the count - we do not error if it is greater than zero
+                // if OPTION ERROR SKIP decrement the count - we do not error if it is greater than zero
+                if (mmb_error_state_ptr->skip > 0 && ExecDepth <= mmb_error_state_ptr->skip_depth) {
+                    mmb_error_state_ptr->skip--;
+                    mmb_error_state_ptr->skip_depth = ExecDepth;    // a count a FUNCTION leaves goes on in its caller
+                }
                 if (TempMemoryIsChanged) ClearTempMemory();          // at the end of each command we need to clear any temporary string vars
                 perform_background_tasks();
                 interrupt_check();                                  // check for an MMBasic interrupt and handle it
@@ -311,6 +326,7 @@ void ExecuteProgram(const char *p) {
     }
 
     memcpy(ErrNext, SaveErrNext, sizeof(jmp_buf));                  // restore jump buffer
+    ExecDepth = MyDepth - 1;
 
     RETURN_VOID();
 }

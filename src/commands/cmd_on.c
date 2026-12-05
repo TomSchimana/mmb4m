@@ -73,6 +73,7 @@ static MmResult on_error_ignore(const char *p) {
 static MmResult on_error_skip(const char *p) {
     ON_FAILURE_RETURN(error_init(mmb_error_state_ptr));
     mmb_error_state_ptr->skip = (*p == 0 || *p == '\'') ? 2 : getint(p, 1, 10000) + 1;
+    mmb_error_state_ptr->skip_depth = ExecDepth;  // fixed in PicoMite 74f8f23
     return kOk;
 }
 

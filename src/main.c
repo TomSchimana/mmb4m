@@ -293,6 +293,16 @@ void longjmp_handler(int jmp_state) {
     // if (mmb_state.exiting) return;
 
     ContinuePoint = nextstmt;  // In case the user wants to use the continue command
+    // fixed in PicoMite 74f8f23
+    // Every way a program ends comes here (running off its end too, through the
+    // END the loader appends), so its ON ERROR IGNORE or SKIP does not stay in
+    // force at the prompt, nor one an interrupt routine set; CONTINUE gives the
+    // program's back. And a jump out of a FUNCTION leaves no depth behind.
+    ContinueErrorSkip = mmb_normal_error_state.skip;
+    ContinueErrorSkipDepth = mmb_normal_error_state.skip_depth;
+    mmb_normal_error_state.skip = 0;
+    mmb_error_state_ptr->skip = 0;
+    ExecDepth = 0;
     *tknbuf = 0;               // we do not want to run whatever is in the token buffer
     memset(inpbuf, 0, INPBUF_SIZE);
 
