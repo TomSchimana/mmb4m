@@ -2986,6 +2986,32 @@ const char *getclosebracket(const char *p) {
 }
 
 
+// fixed in PicoMite ad5caaf
+// For an assignment written NAME(args) = value whose command token carries
+// the '(' (MID$(, LMID(, BYTE(, BIT(, FLAG(): p is just after that '('. Steps
+// over the arguments to the ')' that closes them (a string is stepped over,
+// a function token opens a bracket, as in getclosebracket()) and returns the
+// value's text after the '=' that must follow it. The first '=' in the
+// statement is no use: a comparison inside the brackets is the same token.
+const char *GetAssignedValue(const char *p) {
+    int depth = 1;
+    while (depth) {
+        if (*p == 0) ERROR_SYNTAX;
+        const FunctionToken funtok = tokentbl_read_text(&p);
+        if (funtok == ')') {
+            depth--;
+        } else if (funtok == '(' || (tokentype(funtok) & T_FUN)) {
+            depth++;
+        }
+    }
+    skipspace(p);
+    if (tokentbl_read(&p) != tokenEQUAL) ERROR_SYNTAX;
+    skipspace(p);
+    if (!*p) ERROR_SYNTAX;
+    return p;
+}
+
+
 // check that there is no excess text following an element
 // will skip spaces and abort if a zero char is not found
 void checkend(const char *p) {

@@ -53,9 +53,6 @@ void cmd_flag(void) {
     if (argc != 1) ERROR_ARGUMENT_COUNT;
     const uint64_t bit = (uint64_t) 1 << getint(argv[0], 0, 63);
 
-    // Find and consume '=' token.
-    while (*cmdline && tokentbl_read_text(&cmdline) != tokenEQUAL) { }
-    skipspace(cmdline);
-    if (!*cmdline) ERROR_SYNTAX;
+    cmdline = GetAssignedValue(cmdline);  // the '=' after the closing bracket, fixed in PicoMite ad5caaf
     if (getint(cmdline, 0, 1)) mmb_flags |= bit; else mmb_flags &= ~bit;
 }

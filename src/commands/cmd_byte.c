@@ -59,9 +59,6 @@ void cmd_byte(void) {
     unsigned char *s = (unsigned char *) getstring(argv[0]);
     const int pos = getint(argv[2], 1, s[0]);
 
-    // Find and consume '=' token.
-    while (*cmdline && tokentbl_read_text(&cmdline) != tokenEQUAL) { }
-    skipspace(cmdline);
-    if (!*cmdline) ERROR_SYNTAX;
+    cmdline = GetAssignedValue(cmdline);  // the '=' after the closing bracket, fixed in PicoMite ad5caaf
     s[pos] = getint(cmdline, 0, 255);
 }

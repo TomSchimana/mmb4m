@@ -230,6 +230,7 @@ const char *skipexpression(const char *p);
 const char *GetNextCommand(const char *p, const char **CLine, const char *EOFMsg);
 int FunctionType(char *p);
 const char *getclosebracket(const char *p);
+const char *GetAssignedValue(const char *p);
 void makeupper(char *p);
 void checkend(const char *p);
 const char *GetIntAddress(const char *p);

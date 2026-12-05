@@ -95,18 +95,21 @@ void cmd_let(void) {
     MMINTEGER i64 = 0;
     char *s = NULL;
 
-    const char *p1 = cmdline;
-
-    // search through the line looking for the equals sign
-    while (*p1 && tokentbl_read_text(&p1) != tokenEQUAL) { }
-    if(!*p1) error_throw_legacy("Unknown command");
-
-    p1 -= tokensize(tokenEQUAL);
-
-    // check that we have a straight forward variable
-    const char *p2 = skipvar(cmdline, false);
-    skipspace(p2);
-    if (p1 != p2) ERROR_SYNTAX;
+    // fixed in PicoMite ad5caaf
+    // The equals sign must follow the variable: skipvar() steps over its
+    // indices. A comparison inside them is the same token, so the first '='
+    // in the line is no use. When it does not, the old scan gives the same
+    // errors as before: no '=' at all is an unknown command, then skipvar()'s
+    // own, then a syntax error.
+    const char *p1 = skipvar(cmdline, true);
+    skipspace(p1);
+    if (tokentbl_peek(p1) != tokenEQUAL) {
+        p1 = cmdline;
+        while (*p1 && tokentbl_read_text(&p1) != tokenEQUAL) { }
+        if(!*p1) error_throw_legacy("Unknown command");
+        skipvar(cmdline, false);
+        ERROR_SYNTAX;
+    }
 
     if (let_is_whole_array(cmdline, p1)) {
         let_array(cmdline, p1 + tokensize(tokenEQUAL));

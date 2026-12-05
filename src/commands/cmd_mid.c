@@ -62,8 +62,7 @@ void cmd_mid(void) {
     int num = (argc == 5) ? getint(argv[4], 0, sourcestring[0]) : -1;
     if (start + (num < 0 ? 0 : num - 1) > sourcestring[0]) ERROR_SELECTION_EXCEEDS_LENGTH;
 
-    // Find and consume '=' token.
-    while (*cmdline && tokentbl_read_text(&cmdline) != tokenEQUAL) { }
+    cmdline = GetAssignedValue(cmdline);  // the '=' after the closing bracket, fixed in PicoMite ad5caaf
 
     // Right hand side of expression.
     skipspace(cmdline);
@@ -110,8 +109,7 @@ void cmd_lmid(void) {
     int num = (argc == 5) ? getint(argv[4], 0, length) : -1;
     if (num > 0 && start + num > length) ERROR_SELECTION_EXCEEDS_LENGTH;
 
-    // Find and consume '=' token.
-    while (*cmdline && tokentbl_read_text(&cmdline) != tokenEQUAL) { }
+    cmdline = GetAssignedValue(cmdline);  // the '=' after the closing bracket, fixed in PicoMite ad5caaf
     skipspace(cmdline);
     if (!*cmdline) ERROR_SYNTAX;
     char *value = getstring(cmdline);
