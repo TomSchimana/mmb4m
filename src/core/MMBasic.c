@@ -686,6 +686,17 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 
     // from now on we have a user defined sub or function (not a C routine)
 
+    // fixed in PicoMite 54c2de4
+    // A SUB called with its arguments in brackets, MySub(a, b): nothing may
+    // follow the closing bracket. MySub (a - b) \ 8 - 1 passed a - b and
+    // dropped the rest without a word, as MySub (a), b dropped b. A
+    // FUNCTION's bracket is followed by the rest of its expression.
+    if (!isfun && *tp == '(') {
+        CurrentLinePtr = caller_state.line_ptr;                     // the error is the caller's
+        checkend(getclosebracket(tp) + 1);
+        CurrentLinePtr = SubLinePtr;
+    }
+
     if(gosubindex >= MAXGOSUB) error("Too many nested SUB/FUN");
     errorstack[gosubindex] = caller_state.line_ptr;
     // fixed in PicoMite b0f448e
