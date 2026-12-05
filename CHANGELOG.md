@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.2.3
+
+Built from MMBasic for Linux 0.8 alpha 2, branch `main`, commit `b304db9`. Fixes defects that the PicoMite no longer has and some of MMB4M's own; five of them ended the program. Programs run up to six times as fast on a Mac with Apple Silicon and can be given more than 128 MB of memory.
+
+- The environment variable `MMB4L_HEAP_SIZE` sets the memory for variables, arrays and strings in KB, up to 2047 MB: `MMB4L_HEAP_SIZE=524288 mmbasic` gives a program 512 MB. The default stays 128 MB. From MMBasic for Linux 0.8 alpha 2
+- `ERROR "50% done"` shows its text as written; `%`, `$`, `@`, `|` and `&` in it are no longer read as placeholders. From MMBasic for Linux 0.8 alpha 2
+- `LOG` of a string variable no longer changes the variable. From MMBasic for Linux 0.8 alpha 2
+- Text printed into a graphics window under `OPTION CONSOLE SCREEN` or `BOTH` stays inside it: it scrolls at the bottom edge, and a cursor position outside the window moves to its edge. From MMBasic for Linux 0.8 alpha 2
+- A key typed into a graphics window follows the active keyboard layout instead of a British one. `ä`, `ö` and `ü` become `a`, `o` and `u`; other characters beyond ASCII are left out. From MMBasic for Linux 0.8 alpha 2
+- Under `-s GameMite`, `PRINT` reaches the terminal as well as the window, as under the other simulated devices. Found in MMB4M 0.2.2
+- `GRAPHICS WINDOW` for a surface that exists, such as surface 0 under `-s CMM2`, stops with `Graphics surface already exists`. Found in MMB4M 0.2.2
+- `LGETSTR$` of 255 characters no longer overwrites the byte after its result, which could belong to another array. From PicoMite, commit 3654b6e
+- `MEMORY` shows the right percentage above 43 MB in use. Found in MMB4M 0.2.2
+- `MATH SLICE` and `MATH INSERT` between a float and an integer array convert each value as `LET` does, and stop with `One index must be omitted` when no index is left out. From PicoMite, commits ce4a6d6 and 9749c83
+- `MATH ADD`, `MATH POWER` and `MATH WINDOW` round correctly into an integer array. `MATH WINDOW` maps values that are all equal to the lower end instead of giving `NAN`, and refuses a constant as its min or max variable. From PicoMite, commits 9749c83 and d4deef9
+- `MATH(C_ADD ...)` and the other complex functions stop with `Argument count` when an argument is missing, and so does `MATH FFT MAGNITUDE` with one array. `MATH FFT` and `MATH FFT INVERSE` take only a complex array of 2 x n. From PicoMite, commits c1a5645 and 9749c83
+- `MATH RANDOMIZE 0` seeds the generator, `MATH RANDOMIZE` without a seed no longer stops with `Number out of bounds`, and seeds go up to 4294967295. A seed gives the standard Mersenne Twister sequence, which differs from earlier versions. From PicoMite, commits 4861a1a, 9749c83 and 2643d10
+- `MATH(CRC8)` and `MATH(CRC32)` apply the end mask after reflecting, as `CRC12` and `CRC16` do. From PicoMite, commit 51f0927
+- `MATH AES128` and `MATH(BASE64)` stop with an error when the result does not fit the output string's `LENGTH`, instead of writing over the next elements of a string array. From PicoMite, commit 51a1a57
+- `MATH SHIFT` stops with `Syntax` for a fourth argument other than `U`, and `MATH SINC` stops with fewer than 2 points. From PicoMite, commit d4deef9
+- `JSON$` finds a path that starts or ends with an index, such as `b.c[1]` or `[0]`. A key or index too long stops with `Invalid JSON path`, a string value over 255 characters with `String too long`. From PicoMite, commit 9749c83
+- `TRIM$(s$, " ", "r")` accepts the side in lower case. From PicoMite, commit 1ee2feb
+- `STR2BIN` of a string longer than 8 characters stops with `String length`. From PicoMite, commit 748fdc4
+- `FORMAT$` with more than one `%`, such as `"%g%g"`, stops with `Only one format specifier (%) allowed`. From PicoMite, commit 4502031
+- `LONGSTRING LOAD` copies no more than its string instead of writing over the arrays after it, and a negative count in `LONGSTRING LEFT`, `RIGHT`, `MID` or `LOAD` stops with an error. `LONGSTRING MID` with a very large count takes the rest of the string. From PicoMite, commit 8d44510
+- `TAB()` in `PRINT #n` counts the columns of that file or serial port, not the terminal's. From PicoMite, commit 753ace5
+- `ON ERROR SKIP` counts only the statements of its own level, so a FUNCTION called on the next line no longer uses it up. After a program that ended with `ON ERROR IGNORE`, errors at the prompt are shown again. From PicoMite, commit 74f8f23
+- A `DO` loop in a recursive SUB or FUNCTION no longer stops with `LOOP without a matching DO`. From PicoMite, commit 74f8f23
+- An assignment with a comparison inside its brackets, such as `a(CHOICE(k = 1, 1, 2)) = 5`, works, also with `MID$()`, `LMID()`, `BYTE()`, `BIT()` and `FLAG()` on the left. From PicoMite, commit ad5caaf
+- A SUB called with its arguments in brackets ends at the closing bracket: text after it, as in `Two (1), 2` or `sub(args);`, stops with `Unexpected text` instead of being dropped. From PicoMite, commit 54c2de4
+- `RESTORE` takes an expression, such as `RESTORE ln%(1)` or a FUNCTION, as a line number or a label. A label now wins over a variable of the same name without a suffix, and text after a label is an error. From PicoMite, commit 30b1503
+- After a program stopped inside a SUB or FUNCTION, a call typed at the prompt starts afresh instead of failing with `already declared`, and `CONTINUE` after CTRL-C in a SUB goes on with the SUB's own variables. From PicoMite, commits b98e203 and fabae0a
+- A `FOR` or `DO` after the `THEN` or `ELSE` of a single-line `IF` no longer breaks the loop around it. From PicoMite, commit 953a4f4
+- `CHOICE()` treats any condition other than 0, such as 0.5, as true. From PicoMite, commit 0fc20e2
+- Integers far apart compare correctly, such as `&H7FFFFFFFFFFFFFFF > -1`. From PicoMite, commit 4d42516
+- A FUNCTION call as a coordinate of `CIRCLE`, `BOX`, `RBOX`, `LINE`, `PIXEL`, `TRIANGLE` or `POLYGON`, such as `CIRCLE mean(xs()), 50, 10`, works. From PicoMite, commit 4848185
+- `DIM ... LENGTH` takes a comparison inside its brackets, such as `LENGTH CHOICE(wide = 1, 8, 4)`. From PicoMite, commit c016053
+- `LINE PLOT` stops at the end of its array instead of drawing from the memory after it. From PicoMite, commit 49ca0ac
+- `BLIT RESIZE` and `IMAGE RESIZE_FAST` put every pixel in its place; at most scales the block edges were one pixel off. From PicoMite, commit f9fc53c
+- `PLAY SOUND` reads a string variable such as `l$` or `o$` as its value, not as the letter `L` or `O`, and under the PicoMite simulations so do `FRAMEBUFFER` and `BLIT` with `l$` and `f$`. From PicoMite, commit de2bde3
+- `PLAY WAV`, `PLAY FLAC` and `PLAY EFFECT` refuse a file of more than two channels, and `PLAY MODFILE` refuses a damaged MOD with `Load failed`. From PicoMite, commit 1da5d48
+- `LOAD PNG` stops with `Invalid image format` or `Image too large` for a file that is not a PNG or is too wide. From PicoMite, commit 1da5d48
+- Programs run up to six times as fast on a Mac with Apple Silicon. Found in MMB4M 0.2.2
+
 ## 0.2.2, 2026-10-22
 
 Fixes defects that the PicoMite, the Colour Maximite 2 or MMBasic for Windows no longer have, and some of MMB4M's own. Five of them ended the program (`FORMAT$` with a wide field or `%ls`, `CIRCLE`'s array form with a width over 100, a long `OPTION F12`, an undeclared variable under `OPTION DEFAULT NONE`), one emptied a file (`COPY` from a folder), and one stopped a game that ran on 0.1 (`MEMORY COPY` with `PEEK()` as its first argument).
