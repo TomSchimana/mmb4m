@@ -118,6 +118,9 @@ static MmResult cmd_line_plot(const char *p) {
     MmResult result = kOk;
     for (int i = 0; SUCCEEDED(result) && i < nc - 1; i += xinc) {
         int y = ys + yinc * (i / xinc);
+        // fixed in PicoMite 49ca0ac
+        // y indexes the array: the point and the next one must lie inside it.
+        if (y + yinc >= n) break;
         int x1 = xs + i;
         int y1 = (y1fptr == NULL ? y1ptr[y] : (int)y1fptr[y]);
         if (y1 < 0) y1 = 0;
