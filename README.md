@@ -1,6 +1,6 @@
 # MMBasic for MacOS (MMB4M)
 
-MMBasic is Geoff Graham's and Peter Mather's BASIC for the Colour Maximite and the PicoMite. Thomas Hugo Williams ported it to Linux as [MMBasic for Linux](https://github.com/thwill1000/mmb4l). MMB4M takes that port, builds it for the Mac and adds commands from the current PicoMite.
+MMBasic is Geoff Graham's and Peter Mather's BASIC for the Colour Maximite and the PicoMite. Thomas Hugo Williams ported it to Linux as [MMBasic for Linux](https://github.com/thwill1000/mmb4l). MMB4M takes that port, builds it for the Mac and adds commands from the current PicoMite. MMB4M aims to come as close as it can to the current versions of MMBasic on the PicoMite and the Colour Maximite 2.
 
 The [documentation](docs/README.md) covers running, editing and building MMB4M, what works differently on a Mac, and where to find the MMBasic manuals.
 
@@ -15,8 +15,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.2.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.2.0-intel.zip` for an Intel Mac
+- `mmb4m-0.2.3-silicon.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.2.3-intel.zip` for an Intel Mac
 
 Each holds the single file `mmbasic`.
 
@@ -51,7 +51,7 @@ mmbasic -s "Colour Maximite 2" prog.bas
 
 [Colour Maximite 2 programs](docs/cmm2.md) says what comes back and what does not.
 
-MMB4M is not the CMM2 firmware. It is MMBasic for Linux 0.8, an alpha from its development branch, and its language follows MMBasic 6.0 for the PicoMite. The Colour Maximite 2 mode simulates the device name, `MODE`, `PAGE` and the controllers. That is enough to write and test a CMM2 program's logic at a desk; graphics, sound and timing are close, not identical.
+MMB4M is not the CMM2 firmware. It is built on MMBasic for Linux 0.8 alpha 2, and its language follows MMBasic 6.0 for the PicoMite. The Colour Maximite 2 mode simulates the device name, `MODE`, `PAGE` and the controllers. That is enough to write and test a CMM2 program's logic at a desk; graphics, sound and timing are close, not identical.
 
 ## Mac specifics
 
@@ -76,8 +76,8 @@ The language is MMBasic 6, and each machine's page carries its current user manu
 | `SETPIN`, `PIN`, `PULSE`, `FLASH` | A Mac has no microcontroller pins, so there is nothing to switch to | [Differences](docs/differences.md) |
 | Serial | Nothing above 230400 baud; macOS defines no higher rate, and setting one fails. Ports are named `/dev/cu.*`, which `ls /dev/cu.*` lists | [Differences](docs/differences.md) |
 | Timing | macOS is not a real-time system, so `PAUSE` and `SETTICK` drift more than on a microcontroller. `SETTICK` works, `SETTICK FAST` does not | [Differences](docs/differences.md) |
-| Limits | 128 MB for variables, arrays and strings, 1 MB of program, 2048 variables and 128 open files, the figures of MMBasic for Windows | [Limits](docs/limits.md) |
-| This version | 0.2.2, three known defects, among them pasting into the editor, and a list of what has been tried on a Mac and what has not | [Known problems](docs/known-issues.md) |
+| Limits | 128 MB for variables, arrays and strings, more with `MMB4L_HEAP_SIZE`, 1 MB of program, 2048 variables and 128 open files, the figures of MMBasic for Windows | [Limits](docs/limits.md) |
+| This version | 0.2.3, three known defects, among them pasting into the editor, and a list of what has been tried on a Mac and what has not | [Known problems](docs/known-issues.md) |
 | Building it | One `make`, with the Xcode Command Line Tools and cmake. SDL2 is compiled in, so the result is a single file | [Building MMB4M](docs/building.md) |
 
 ## This is not an official release
