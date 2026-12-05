@@ -71,43 +71,52 @@ static void fun_json_internal(void *varptr, int64_t capacity, char *key, int64_t
 
     const cJSON *root = parse;
     int len = strlen(key);
-    char field[32] = { 0 };
-    char num[6] = { 0 };
-    int i = 0, j = 0, k = 0, mode = 0;
-    while (i < len) {
-        if (key[i] == '[') {  // start of index
-            mode = 1;
-            field[j] = 0;
-            root = cJSON_GetObjectItemCaseSensitive(root, field);
-            memset(field, 0, 32);
-            j = 0;
-        }
-        if (key[i] == ']') {
-            num[k] = 0;
-            int index = atoi(num);
-            root = cJSON_GetArrayItem(root, index);
-            memset(num, 0, 6);
+    // fixed in PicoMite 9749c83
+    // Walk the path: keys separated by '.', each followed by any number of
+    // [index], so a path may start with an index (a document that is an array)
+    // or end with one, and the second index of a[1][2] is not lost. A key is
+    // matched exactly, except the last one, which is matched regardless of
+    // case, as it always was. A key or an index longer than its buffer is an
+    // error, not an overrun of it.
+    char field[64];
+    char num[8];
+    int i = 0, j, k;
+    while (i < len && root != NULL) {
+        if (key[i] == '[') {
             k = 0;
-        }
-        if (key[i] == '.') {  // new field separator
-            if (mode == 0) {
-                field[j] = 0;
-                root = cJSON_GetObjectItemCaseSensitive(root, field);
-                memset(field, 0, 32);
-                j = 0;
-            } else {  // step past the dot after a close bracket
-                mode = 0;
+            i++;
+            while (i < len && key[i] != ']') {
+                if (k >= (int) sizeof(num) - 1) {
+                    cJSON_Delete(parse);
+                    ERROR_INVALID("JSON path");
+                }
+                num[k++] = key[i++];
             }
+            if (i >= len || k == 0) {  // no ] or an empty []
+                cJSON_Delete(parse);
+                ERROR_INVALID("JSON path");
+            }
+            num[k] = 0;
+            i++;  // past the ]
+            root = cJSON_GetArrayItem(root, atoi(num));
         } else {
-            if (mode == 0)
-                field[j++] = key[i];
-            else if (key[i] != '[')
-                num[k++] = key[i];
+            if (key[i] == '.') i++;  // the separator before a key
+            j = 0;
+            while (i < len && key[i] != '.' && key[i] != '[') {
+                if (j >= (int) sizeof(field) - 1) {
+                    cJSON_Delete(parse);
+                    ERROR_INVALID("JSON path");
+                }
+                field[j++] = key[i++];
+            }
+            field[j] = 0;
+            if (j) {
+                root = (i >= len) ? cJSON_GetObjectItem(root, field)
+                                  : cJSON_GetObjectItemCaseSensitive(root, field);
+            }
         }
-        i++;
     }
 
-    root = cJSON_GetObjectItem(root, field);
     targ = T_STR;
     sret = GetTempStrMemory();
 
@@ -129,6 +138,12 @@ static void fun_json_internal(void *varptr, int64_t capacity, char *key, int64_t
         strcpy(sret, root->valueint ? "true" : "false");
         cJSON_Delete(parse);
     } else if (cJSON_IsString(root)) {
+        // fixed in PicoMite 9749c83
+        // A value longer than a string can hold is refused before it is copied.
+        if (strlen(root->valuestring) > MAXSTRLEN) {
+            cJSON_Delete(parse);
+            ERROR_STRING_TOO_LONG;
+        }
         strcpy(sret, root->valuestring);
         cJSON_Delete(parse);
     } else {
