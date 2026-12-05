@@ -1851,26 +1851,34 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
         }
     }
 
-    const int64_t x_step = ((int64_t)src_w << 16) / dst_w;
-    const int64_t y_step = ((int64_t)src_h << 16) / dst_h;
-    const int64_t x_fp0 = (((int64_t)(start_x - dst_x) * src_w) << 16) / dst_w;
-    int64_t y_fp = (((int64_t)(start_y - dst_y) * src_h) << 16) / dst_h;
+    // fixed in PicoMite f9fc53c
+    // Pixel k of the destination rectangle shows pixel k * src_w / dst_w of
+    // the source, rounded down (likewise down the rectangle). The place is
+    // kept exactly, as a whole part and a remainder out of dst_w that
+    // carries: a 16.16 step is itself rounded down, and the error added up
+    // until every block edge came a pixel late. It never leaves the source
+    // rectangle, so no clamp is needed.
+    const int x_whole = src_w / dst_w, y_whole = src_h / dst_h;
+    const int64_t x_rem = src_w % dst_w, y_rem = src_h % dst_h;
+    int64_t t = ((int64_t)start_x - dst_x) * src_w;
+    const int sx0 = (int)(t / dst_w);
+    const int64_t x_part0 = t % dst_w;
+    t = ((int64_t)start_y - dst_y) * src_h;
+    int sy = (int)(t / dst_h);
+    int64_t y_part = t % dst_h;
 
-    for (int y = start_y; y < end_y; y++, y_fp += y_step) {
-        int sy = (int)(y_fp >> 16);
-        if (sy < 0) {
-            sy = 0;
-        } else if (sy >= src_h) {
-            sy = src_h - 1;
+    for (int y = start_y; y < end_y; y++, sy += y_whole, y_part += y_rem) {
+        if (y_part >= dst_h) {
+            y_part -= dst_h;
+            sy++;
         }
 
-        int64_t x_fp = x_fp0;
-        for (int x = start_x; x < end_x; x++, x_fp += x_step) {
-            int sx = (int)(x_fp >> 16);
-            if (sx < 0) {
-                sx = 0;
-            } else if (sx >= src_w) {
-                sx = src_w - 1;
+        int sx = sx0;
+        int64_t x_part = x_part0;
+        for (int x = start_x; x < end_x; x++, sx += x_whole, x_part += x_rem) {
+            if (x_part >= dst_w) {
+                x_part -= dst_w;
+                sx++;
             }
 
             uint32_t pix = src_copy ? src_copy[sy * src_w + sx]
