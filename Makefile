@@ -35,7 +35,11 @@ else
 endif
 
 # Apple Silicon by default; `make ARCH=intel` builds x86_64. docs/building.md says how.
-ARCH ?= silicon
+ifeq ($(shell uname -s),Linux)
+    ARCH ?= linux
+else
+    ARCH ?= silicon
+endif
 
 # A comment after a := assignment lands inside the value, trailing spaces and
 # all, so the reasons go above the lines rather than beside them.
@@ -47,7 +51,7 @@ ifeq ($(ARCH),silicon)
 else ifeq ($(ARCH),intel)
     MACH := x86_64
     MACOS_MIN := 10.13
-else
+else ifneq ($(ARCH),linux)
     $(error ARCH must be silicon or intel, not '$(ARCH)')
 endif
 
@@ -63,6 +67,22 @@ SDL_DIR     := build/sdl2/$(ARCH)
 SDL_PREFIX  := $(SDL_DIR)/install
 SDL_CONFIG  := $(SDL_PREFIX)/bin/sdl2-config
 SDL_URL     := https://github.com/libsdl-org/SDL/releases/download/release-$(SDL_VERSION)/SDL2-$(SDL_VERSION).tar.gz
+
+ifeq ($(ARCH),linux)
+    CC_C      := gcc -std=gnu11
+    CC_CXX    := g++ -std=c++20
+    PLATFORM  := -D_FILE_OFFSET_BITS=64 -D_REENTRANT
+    SDL_FLAGS := $(shell sdl2-config --cflags)
+    LIBS      := $(shell sdl2-config --libs) -lm
+    SDL_DEP   :=
+else
+    CC_C      := clang
+    CC_CXX    := clang++
+    PLATFORM  := -arch $(MACH) -mmacosx-version-min=$(MACOS_MIN)
+    SDL_FLAGS := -I $(SDL_PREFIX)/include/SDL2 -I $(SDL_PREFIX)/include
+    LIBS      := -L $(SDL_PREFIX)/lib $$($(SDL_CONFIG) --static-libs)
+    SDL_DEP   := $(SDL_CONFIG)
+endif
 
 # --- What to compile ----------------------------------------------------------
 # Upstream's build picks the "_linux" variant of every platform-split file on any
@@ -84,8 +104,7 @@ DEPS    := $(OBJECTS:.o=.d)
 # -DNDEBUG is what makes this a release build, as upstream's own Release
 # configuration does: without it every assert() stays live and the interpreter
 # logs at Info level, writing mmb4l.log into the working directory on every run.
-COMMON_FLAGS := -arch $(MACH) -mmacosx-version-min=$(MACOS_MIN) \
-                -I src -I $(SDL_PREFIX)/include/SDL2 -I $(SDL_PREFIX)/include \
+COMMON_FLAGS := $(PLATFORM) -I src $(SDL_FLAGS) \
                 -funsigned-char -w -O2 -DNDEBUG -MMD -MP $(VERSION_FLAGS)
 
 .PHONY: all clean distclean help
@@ -96,22 +115,25 @@ all: $(BIN)
 $(BIN): $(OBJECTS)
 	@mkdir -p $(dir $@)
 	@echo "  LINK   $@"
-	$(Q)clang++ -o $@ $(OBJECTS) -arch $(MACH) -mmacosx-version-min=$(MACOS_MIN) \
-	    -L $(SDL_PREFIX)/lib $$($(SDL_CONFIG) --static-libs)
+	$(Q)$(CC_CXX) -o $@ $(OBJECTS) $(PLATFORM) $(LIBS)
+ifneq ($(ARCH),linux)
 	@# Ad-hoc signature. Without one macOS refuses to run the file at all on
 	@# Apple Silicon. It does not make the binary trusted, it makes it launchable.
 	@codesign -s - --force $@
 	@echo "built $@ for $(MACH), macOS $(MACOS_MIN) and later"
+else
+	@echo "built $@"
+endif
 
-$(BUILD)/%.c.o: %.c | $(SDL_CONFIG)
+$(BUILD)/%.c.o: %.c | $(SDL_DEP)
 	@mkdir -p $(dir $@)
 	@echo "  CC     $<"
-	$(Q)clang -c $< $(COMMON_FLAGS) -o $@
+	$(Q)$(CC_C) -c $< $(COMMON_FLAGS) -o $@
 
-$(BUILD)/%.cpp.o: %.cpp | $(SDL_CONFIG)
+$(BUILD)/%.cpp.o: %.cpp | $(SDL_DEP)
 	@mkdir -p $(dir $@)
 	@echo "  CXX    $<"
-	$(Q)clang++ -c $< $(COMMON_FLAGS) -o $@
+	$(Q)$(CC_CXX) -c $< $(COMMON_FLAGS) -o $@
 
 $(SDL_CONFIG):
 	@echo "=== building SDL2 $(SDL_VERSION) statically for $(MACH) ==="
@@ -132,7 +154,7 @@ $(SDL_CONFIG):
 	@echo "=== SDL2 ready ==="
 
 clean:
-	rm -rf build/silicon build/intel bin
+	rm -rf build/silicon build/intel build/linux bin
 
 distclean: clean
 	rm -rf build
