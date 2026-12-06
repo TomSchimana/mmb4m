@@ -2,7 +2,7 @@
 
 ## 0.3.0
 
-Programs written for version 8 of the PicoMite and the Colour Maximite 2 now run as far as their language goes. Hardware commands stop with `Not supported on this platform`. Programs run faster.
+This version brings the Mac a large step closer to MMBasic version 8 on the PicoMite and the Colour Maximite 2. Hardware commands stop with `Not supported on this platform`. Programs run faster.
 
 ### Changes that can affect your programs
 
