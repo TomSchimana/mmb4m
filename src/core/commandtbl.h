@@ -164,6 +164,7 @@ void cmd_quit(void);
 void cmd_randomize(void);
 void cmd_rbox(void);
 void cmd_read(void);
+void cmd_redim(void);
 void cmd_rename(void);
 void cmd_restore(void);
 void cmd_return(void);

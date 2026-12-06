@@ -162,6 +162,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Randomize",   T_CMD,              0, cmd_randomize},
     { "RBox",        T_CMD,              0, cmd_rbox     },
     { "Read",        T_CMD,              0, cmd_read     },
+    { "Redim",       T_CMD,              0, cmd_redim    },
     { "Rem",         T_CMD,              0, cmd_null,    },
     { "Rename",      T_CMD,              0, cmd_rename   },
     { "Restore",     T_CMD,              0, cmd_restore  },
