@@ -526,6 +526,26 @@ int main(int argc, char *argv[]) {
 
     run_flag = mmb_args.run_cmd[0] != '\0';
 
+    // OPTION AUTORUN ON, as on the CMM2 V8: started without a program,
+    // MMBasic runs AUTORUN.BAS from its own directory, as a board does at
+    // power-up, without echoing the command; the prompt follows its end.
+    bool autorun = false;
+    if (!run_flag && mmb_options.autorun) {
+        char path[PATH_MAX] = { '\0' };
+        FileInfo info;
+        if (SUCCEEDED(file_get_config_dir(path, sizeof(path)))
+                && SUCCEEDED(file_append_path(path, "AUTORUN.BAS", sizeof(path)))
+                && SUCCEEDED(file_info(path, &info)) && info.exists
+                && info.type == kFileTypeRegularFile
+                && !strchr(path, '"')  // a RUN "..." cannot name it
+                && snprintf(mmb_args.run_cmd, sizeof(mmb_args.run_cmd), "RUN \"%s\"", path)
+                        < (int) sizeof(mmb_args.run_cmd)) {
+            run_flag = autorun = true;
+        } else {
+            mmb_args.run_cmd[0] = '\0';
+        }
+    }
+
     if (mmb_args.show_prompt) {
         ON_FAILURE_EXIT(init_prompt());
     }
@@ -564,7 +584,9 @@ int main(int argc, char *argv[]) {
         // As on the CMM2: a SUB MM.PROMPT in the program prints the prompt
         // instead; if it fails, the next prompt is the plain one.
         static bool error_in_prompt = false;
-        if (mmb_args.show_prompt && !error_in_prompt && FindSubFun("MM.PROMPT", kSub) >= 0) {
+        if (run_flag && autorun) {
+            // No prompt ahead of AUTORUN.BAS, as on a board at power-up.
+        } else if (mmb_args.show_prompt && !error_in_prompt && FindSubFun("MM.PROMPT", kSub) >= 0) {
             error_in_prompt = true;
             // fixed in PicoMite fabae0a
             // MM.PROMPT runs above the level of a SUB stopped by a break, so
@@ -598,7 +620,7 @@ int main(int argc, char *argv[]) {
             *mmb_end_command = '\0';
             end_command = true;
         } else if (run_flag) {
-            if (mmb_args.show_prompt) {
+            if (mmb_args.show_prompt && !autorun) {
                 display_puts(mmb_args.run_cmd);
                 display_puts("\r\n");
             }

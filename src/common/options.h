@@ -68,6 +68,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 typedef enum {
     kOptionAngle = 0,
     kOptionAudio,
+    kOptionAutorun,
     kOptionAutoScale,
     kOptionBase,
     kOptionBreakKey,
@@ -186,7 +187,8 @@ uint32_t options_colour_rgb(int n);
 
 typedef struct {
     OptionsAngle angle;
-    int autorun;
+    int autorun;              // OPTION AUTORUN ON: AUTORUN.BAS runs when MMBasic starts without a program
+    bool autorun_noreset;     // Its NORESET, kept and listed; MMB4M has no restart after a fault
     bool audio;
     bool auto_scale;
     int base;

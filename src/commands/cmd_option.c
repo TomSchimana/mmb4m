@@ -296,6 +296,36 @@ static void cmd_option_default_colours(const char *p) {
     if (graphics_current) ON_FAILURE_ERROR(graphics_cls(graphics_current, graphics_bcolour));
 }
 
+// OPTION AUTORUN ON | OFF | n [, NORESET], as on the CMM2 V8: ON runs
+// AUTORUN.BAS from MMBasic's own directory when MMBasic starts without a
+// program, as a board does at power-up; n, a flash slot's program, needs the
+// slots MMB4M does not have yet; NORESET is kept and listed. Saved.
+static void cmd_option_autorun(const char *p) {
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc != 1 && argc != 3) ERROR_ARGUMENT_COUNT;
+    const char *svalue = NULL;
+    if (checkstring(argv[0], "ON")) {
+        svalue = "On";
+    } else if (checkstring(argv[0], "OFF")) {
+        svalue = "Off";
+    } else if (getint(argv[0], 0, 3) == 0) {  // the boards' three flash slots
+        svalue = "Off";
+    } else {
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
+    if (argc == 3) {
+        if (!checkstring(argv[2], "NORESET")) ERROR_SYNTAX;
+        if (strcmp(svalue, "On") == 0) svalue = "On, NoReset";
+    }
+    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionAutorun, svalue));
+    MmResult result = options_save(&mmb_options, options_filename);
+    if (FAILED(result)) {
+        display_puts("Warning: failed to save options: ");
+        display_puts(mmresult_to_string(result));
+        display_puts("\r\n");
+    }
+}
+
 // OPTION DEFAULT MODE n [, depth], the mode every program starts in, saved
 // for the -s device it is set on (each board keeps its own): on the CMM2 V8
 // one of its start modes, depth 8 or 16, at the prompt only; on the PicoMite
@@ -409,6 +439,8 @@ void cmd_option(void) {
         cmd_option_default_colours(p);
     } else if ((p = checkstring(cmdline, "DEFAULT MODE"))) {
         cmd_option_default_mode(p);
+    } else if ((p = checkstring(cmdline, "AUTORUN"))) {
+        cmd_option_autorun(p);
     } else if ((p = checkstring(cmdline, "TIMEZONE"))) {
         cmd_option_timezone(p);
     } else if ((p = checkstring(cmdline, "LOCAL VARIABLES"))) {

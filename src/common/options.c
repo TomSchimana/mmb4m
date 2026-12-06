@@ -221,6 +221,7 @@ const char *const options_boards[] = {
 OptionsDefinition options_definitions[] = {
     { "Angle",       kOptionAngle,        kOptionTypeString,  false, "Radians",                 options_angle_map },
     { "Audio",       kOptionAudio,        kOptionTypeBoolean, true,  "On",                      NULL },
+    { "Autorun",     kOptionAutorun,      kOptionTypeString,  true,  "Off",                     NULL },
     { "AutoScale",   kOptionAutoScale,    kOptionTypeBoolean, true,  "On",                      NULL },
     { "Base",        kOptionBase,         kOptionTypeInteger, false, "0",                       NULL },
     { "Break",       kOptionBreakKey,     kOptionTypeInteger, false, "3" /* Ctrl-C */,          NULL },
@@ -779,6 +780,10 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
                     svalue);
             break;
 
+        case kOptionAutorun:
+            strcpy(svalue, !options->autorun ? "Off" : options->autorun_noreset ? "On, NoReset" : "On");
+            break;
+
         case kOptionAudio:
         case kOptionAutoScale: {
             MMINTEGER ivalue;
@@ -1025,6 +1030,23 @@ static MmResult options_set_default_colours(Options *options, const char *svalue
     options->default_colours = true;
     options->default_fc = options_colour_rgbs[fc];
     options->default_bc = options_colour_rgbs[bc];
+    return kOk;
+}
+
+// "Off", "On" or "On, NoReset", as OPTION AUTORUN takes it.
+static MmResult options_set_autorun(Options *options, const char *svalue) {
+    if (cstring_casecmp(svalue, "Off") == 0) {
+        options->autorun = 0;
+        options->autorun_noreset = false;
+    } else if (cstring_casecmp(svalue, "On") == 0) {
+        options->autorun = 1;
+        options->autorun_noreset = false;
+    } else if (cstring_casecmp(svalue, "On, NoReset") == 0) {
+        options->autorun = 1;
+        options->autorun_noreset = true;
+    } else {
+        return kInvalidValue;
+    }
     return kOk;
 }
 
@@ -1293,6 +1315,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionConsole:      return options_set_console(options, svalue);
         case kOptionDefaultColours: return options_set_default_colours(options, svalue);
         case kOptionDefaultMode:  return options_set_default_mode(options, svalue);
+        case kOptionAutorun:      return options_set_autorun(options, svalue);
         case kOptionDefaultType:  return options_set_default_type(options, svalue);
         case kOptionEditor:       return options_set_editor(options, svalue);
         case kOptionExplicitType: return options_set_explicit_type(options, svalue);

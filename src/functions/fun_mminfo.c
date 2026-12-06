@@ -77,6 +77,15 @@ static void mminfo_architecture(const char *p) {
     CtoM(g_string_rtn);
 }
 
+/** MM.INFO(AUTORUN): On or Off, as the PicoMite answers it. */
+static void mminfo_autorun(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_string_rtn = GetTempStrMemory();
+    strcpy(g_string_rtn, mmb_options.autorun ? "On" : "Off");
+    CtoM(g_string_rtn);
+    g_rtn_type = T_STR;
+}
+
 static void mminfo_bcolour(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
     g_integer_rtn = graphics_bcolour;
@@ -449,7 +458,10 @@ static void mminfo_option(const char *p) {
         case kOptionTypeString:
             g_rtn_type = T_STR;
             g_string_rtn = GetTempStrMemory();
-            if (def->id == kOptionAngle) {
+            if (def->id == kOptionAutorun) {
+                // As the CMM2 V8 answers it; OPTION LIST adds NoReset.
+                strcpy(g_string_rtn, mmb_options.autorun ? "On" : "Off");
+            } else if (def->id == kOptionAngle) {
                 // As the PicoMite and the CMM2 V8 answer it; OPTION LIST keeps its own case.
                 strcpy(g_string_rtn, mmb_options.angle == kDegrees ? "DEGREES" : "RADIANS");
             } else {
@@ -911,6 +923,8 @@ void fun_mminfo(void) {
     const char *p;
     if ((p = checkstring(ep, "ARCH"))) {
         mminfo_architecture(p);
+    } else if ((p = checkstring(ep, "AUTORUN"))) {
+        mminfo_autorun(p);
     } else if ((p = checkstring(ep, "BCOLOUR"))) {
         mminfo_bcolour(p);
     } else if ((p = checkstring(ep, "BCOLOR"))) {
