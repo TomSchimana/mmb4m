@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include <string.h>
+#include <strings.h>
 
 #include "../common/cstring.h"
 #include "../common/error.h"
@@ -231,6 +232,15 @@ void cmd_run(void) {
 
     ON_FAILURE_ERROR(cmd_run_parse_args(cmdline, &simulate, filename, cmd_run_args));
 
+    // The V8 loader's programs, as the PicoMite and the CMM2 V8 tell them by
+    // name: a loadable program (.app) and, on the CMM2 V8, a C program (.bc)
+    // or its source (.c). Their machine code is for those boards.
+    const char *ext = strrchr(filename, '.');
+    if (ext && (strcasecmp(ext, ".app") == 0 || strcasecmp(ext, ".bc") == 0
+            || strcasecmp(ext, ".c") == 0)) {
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
+
     if (!*filename) {
         if (*CurrentFile != '\0') {
             strcpy(filename, CurrentFile);
@@ -239,13 +249,19 @@ void cmd_run(void) {
         }
     }
 
-    bool trace_on_bak = TraceOn;
-    ON_FAILURE_ERROR(program_load_file(filename));
-    ON_FAILURE_ERROR(ClearRuntime());
-    TraceOn = trace_on_bak;
 #if defined(__ANDROID__)
     simulate = kSimulatePicocalc;
 #endif
+
+    // The program is read with the keywords of the device it runs as: what
+    // one board alone has is a keyword only under its -s (keyword_on_device).
+    keyword_device = (simulate == kSimulateUnspecified) ? mmb_state.default_simulate : simulate;
+    bool trace_on_bak = TraceOn;
+    MmResult result = program_load_file(filename);
+    keyword_device = kSimulateUnspecified;
+    ON_FAILURE_ERROR(result);
+    ON_FAILURE_ERROR(ClearRuntime());
+    TraceOn = trace_on_bak;
     ON_FAILURE_ERROR(SwitchPlatform(simulate));
     ON_FAILURE_ERROR(PrepareProgram(true));
     if (*ProgMemory != T_NEWLINE) return;  // no program to run

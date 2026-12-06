@@ -54,7 +54,13 @@ struct s_tokentbl {      // structure of the command and token tables.
     char type;           // the type returned (T_NBR, T_STR, T_INT)
     char precedence;     // precedence used by operators only.  operators with equal precedence are processed left to right.
     void (*fptr)(void);  // pointer to the function that will interpret that token
+    unsigned char devices;  // 0: a keyword everywhere; else only under these -s devices (T_DEV_*)
 };
+
+// A keyword only one board has is read as one only under that board's -s;
+// elsewhere it is a name like any other (DECISIONS 2026-12-06).
+#define T_DEV_PICOMITE  0x01  // -s GameMite, PicoCalc, PicoMiteHDMI, PicoMiteVGA, PicoMiteVGAUSB
+#define T_DEV_CMM2      0x02  // -s CMM2
 
 #define C_BASETOKEN            ((CommandToken) 0x80)  // the base of the token numbers
 #define INVALID_COMMAND_TOKEN  ((CommandToken) 0xFFFF)
@@ -188,6 +194,7 @@ void cmd_trace(void);
 void cmd_triangle(void);
 void cmd_troff(void);
 void cmd_tron(void);
+void cmd_unsupported(void);
 void cmd_xmodem(void);
 
 void commandtbl_init();

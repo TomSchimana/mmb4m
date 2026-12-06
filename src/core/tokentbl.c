@@ -204,6 +204,27 @@ const struct s_tokentbl tokentbl[] = {
     { "MM.Pos",      T_FNA | T_INT,      0, fun_pos      },
     { "MM.Display",  T_FNA | T_INT,      0, fun_mmdisplay },
     { "MM.Persistent", T_FNA | T_INT,    0, fun_mmpersistent },
+    // Recognised, refused with "Not supported on this platform": the
+    // PicoMite's and the CMM2's hardware and loadable programs. What one
+    // board alone has is a keyword only under its -s.
+    { "Baudrate(",    T_FUN | T_INT, 0, fun_unsupported, T_DEV_CMM2 },
+    { "Distance(",    T_FUN | T_NBR, 0, fun_unsupported },
+    { "GPS(",         T_FUN | T_NBR | T_INT | T_STR, 0, fun_unsupported },
+    { "Pio(",         T_FUN | T_INT, 0, fun_unsupported, T_DEV_PICOMITE },
+    { "Pulsin(",      T_FUN | T_INT, 0, fun_unsupported },
+    { "SPI(",         T_FUN | T_INT, 0, fun_unsupported },
+    { "SPI2(",        T_FUN | T_INT, 0, fun_unsupported },
+    { "Tempr(",       T_FUN | T_NBR, 0, fun_unsupported },
+    { "User(",        T_FUN | T_INT | T_NBR | T_STR, 0, fun_unsupported },
+    { "MM.Address$",  T_FNA | T_STR, 0, fun_unsupported },
+    { "MM.Code",      T_FNA | T_INT, 0, fun_unsupported },
+    { "MM.I2C",       T_FNA | T_INT, 0, fun_unsupported },
+    { "MM.Message$",  T_FNA | T_STR, 0, fun_unsupported },
+    { "MM.OneWire",   T_FNA | T_INT, 0, fun_unsupported },
+    { "MM.Supply",    T_FNA | T_NBR, 0, fun_unsupported, T_DEV_PICOMITE },
+    { "MM.Topic$",    T_FNA | T_STR, 0, fun_unsupported },
+    { "MM.USB",       T_FNA | T_INT, 0, fun_unsupported },
+    { "MM.Watchdog",  T_FNA | T_INT, 0, fun_unsupported },
     { ">>>",         T_OPER | T_INT,     4, op_shiftright_signed },  // Read by tokenise(), see MMBasic.c
 
     { "",            0,                              0, cmd_null,    }  // This dummy entry is always at the end.

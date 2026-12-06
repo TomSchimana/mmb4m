@@ -214,6 +214,7 @@ const char *mmresult_to_default_string(MmResult result) {
         case kCommentNotAtLineStart:      return "/* and */ must be at the start of a line";
         case kCommentInSub:               return "/* cannot be used inside a SUB or FUNCTION";
         case kCommentMarkNotEnded:        return "/* and */ must be followed by a space or end of line";
+        case kNotSupportedOnPlatform:     return "Not supported on this platform";
         default:                          return "Unknown result code";
     }
 }

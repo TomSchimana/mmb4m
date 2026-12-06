@@ -256,6 +256,7 @@ void longjmp_handler(int jmp_state) {
     }
 
     audio_term();
+    keyword_device = kSimulateUnspecified;  // an error inside RUN's loading
 
     switch (jmp_state) {
         case JMP_BREAK:

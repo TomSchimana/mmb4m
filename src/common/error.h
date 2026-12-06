@@ -240,6 +240,9 @@ void error_clear_callback();
 #define ERROR_INVALID_VARIABLE            ERROR_INVALID("variable")
 #define ERROR_LINE_LENGTH                 error_throw_ex(kStringTooLong, "Line length")
 #define ERROR_NOT_ALLOWED(s)              error_throw_ex(kError, "$ not allowed", s)
+// A command, function or option of the PicoMite or the CMM2 that needs their
+// hardware or runs their machine code: recognised, and refused with this.
+#define ERROR_NOT_SUPPORTED_ON_PLATFORM   error_throw(kNotSupportedOnPlatform)
 #define ERROR_NOT_SERIAL_PORT             error_throw_ex(kError, "Not a serial port")
 #define ERROR_NUMBER_OUT_OF_BOUNDS        error_throw_ex(kError, "Number out of bounds")
 #define ERROR_OUT_OF_MEMORY               error_throw(kOutOfMemory);

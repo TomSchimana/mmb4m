@@ -1124,6 +1124,7 @@ MmResult editor_get_highlight(Editor *self, SyntaxState *syntax, char *p,
     if (isnamechar(*p) && !syntax->intext) {
         // Check the command table for a match
         for (int i = 0; i < commandtbl_size - 1; i++) {
+            if (!keyword_on_device(commandtbl[i].devices)) continue;
             if (editor_strcmp(p, commandtbl[i].name) != 0 ||
                 ((editor_strcmp(&p[1], &commandtbl[i].name[1]) != 0) && *p == '.' &&
                  *commandtbl[i].name == '_')) {
@@ -1146,6 +1147,7 @@ MmResult editor_get_highlight(Editor *self, SyntaxState *syntax, char *p,
 
         // Check the function/token table for a match
         for (int i = 0; i < tokentbl_size - 1; i++) {
+            if (!keyword_on_device(tokentbl[i].devices)) continue;
             if (editor_strcmp(p, tokentbl[i].name) != 0) {
                 syntax->inkeyword = true;
                 *highlight = kHighlightKeyword;

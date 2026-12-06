@@ -196,6 +196,7 @@ typedef enum {
     kCommentNotAtLineStart,
     kCommentInSub,
     kCommentMarkNotEnded,
+    kNotSupportedOnPlatform,
 } MmResultCode;
 
 extern char mmresult_last_msg[];

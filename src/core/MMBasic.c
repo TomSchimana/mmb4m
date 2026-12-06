@@ -604,7 +604,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     const char *SubLinePtr = funtbl[index].addr;                    // used for error reporting
     // A CSUB or CFUNCTION holds machine code for the device it was written for.
     const CommandToken def_token = commandtbl_decode(SubLinePtr);
-    if (def_token == cmdCSUB || def_token == cmdCFUN) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+    if (def_token == cmdCSUB || def_token == cmdCFUN) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     const char *p =  SubLinePtr + sizeof(CommandToken);             // point to the sub or function definition
     skipspace(p);
     const char *ttp = p;
@@ -1113,6 +1113,7 @@ void tokenise(int console) {
                 // without looking for the longest match we might think that we have a match when we found just END.
                 const char *tp;
                 for(i = 0 ; i < commandtbl_size - 1; i++) {
+                    if (!keyword_on_device(commandtbl[i].devices)) continue;
                     tp2 = p;
                     tp = commandtbl[i].name;
                     while(toupper(*tp2) == toupper(*tp) && *tp != 0) {
@@ -1178,6 +1179,7 @@ void tokenise(int console) {
             const char *tp;
             char *tp2 = NULL;
             for(i = 0 ; i < tokentbl_size - 1; i++) {
+                if (!keyword_on_device(tokentbl[i].devices)) continue;
                 tp2 = p;
                 tp = tokentbl[i].name;
                 // check this entry
@@ -2789,6 +2791,30 @@ MmResult ClearRuntime(void) {
     RETURN_RESULT(kOk);
 }
 
+
+// The device RUN reads a program for, while it loads it (loading clears the
+// runtime, and with it the device); kSimulateUnspecified otherwise.
+OptionsSimulate keyword_device = kSimulateUnspecified;
+
+/**
+ * Whether a table entry is a keyword under the current -s device: devices 0
+ * is every device, else T_DEV_PICOMITE or T_DEV_CMM2 (commandtbl.h).
+ */
+bool keyword_on_device(unsigned char devices) {
+    if (!devices) return true;
+    switch (keyword_device != kSimulateUnspecified ? keyword_device : mmb_options.simulate) {
+        case kSimulateCmm2:
+            return devices & T_DEV_CMM2;
+        case kSimulateGamemite:
+        case kSimulatePicocalc:
+        case kSimulatePicomiteHdmi:
+        case kSimulatePicomiteVga:
+        case kSimulatePicomiteVgaUsb:
+            return devices & T_DEV_PICOMITE;
+        default:
+            return false;
+    }
+}
 
 MmResult SwitchPlatform(OptionsSimulate platform) {
     mmb_options.simulate =

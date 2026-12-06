@@ -266,7 +266,7 @@ static MmResult cmd_list_tokens(const char *title, const struct s_tokentbl *prim
     int num_primary = 0;
     struct s_tokentbl *ptok = (struct s_tokentbl *) primary;
     while (ptok->name[0] != '\0') {
-        if (ptok->fptr != cmd_dummy) num_primary++;
+        if (ptok->fptr != cmd_dummy && keyword_on_device(ptok->devices)) num_primary++;
         ptok++;
     }
 
@@ -286,8 +286,8 @@ static MmResult cmd_list_tokens(const char *title, const struct s_tokentbl *prim
 
     // Copy primary items.
     ptok = (struct s_tokentbl *) primary;
-    for (int i = 0; ptok->name[0] != '\0' && ptok->fptr != cmd_dummy; ++i, ++ptok) {
-        strcpy(tbl[i], ptok->name);
+    for (int i = 0; ptok->name[0] != '\0' && ptok->fptr != cmd_dummy; ++ptok) {
+        if (keyword_on_device(ptok->devices)) strcpy(tbl[i++], ptok->name);
     }
 
     // Copy secondary items.
