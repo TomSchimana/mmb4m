@@ -192,7 +192,7 @@ static void mminfo_errmsg(const char *p) {
     g_rtn_type = T_STR;
 
     if (argc == 0) {
-        strcpy(g_string_rtn, mmb_error_state_ptr->message);
+        strcpy(g_string_rtn, error_message_text());
     } else {
         MmResult result = (MmResult) getinteger(argv[0]);
         strcpy(g_string_rtn, mmresult_to_default_string(result));

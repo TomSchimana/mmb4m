@@ -63,6 +63,7 @@ typedef struct {
    int line;                  // Line that error was reported from.
    int last_line;             // Line of the last error, kept for MM.ERRLINE; 0 if none.
    char message[MAXERRMSG];
+   int message_start;         // Where the message proper starts, after "Error in line N: ".
    int skip;                  // How to handle error.
                               //   0 = abort
                               //  -1 = ignore
@@ -79,6 +80,9 @@ extern ErrorState mmb_normal_error_state;
 
 void error_get_line_and_file(int *line, char *file_path);
 MmResult error_init(ErrorState *error_state);
+
+/** The message alone, without "Error in line N: " in front: MM.ERRMSG$. */
+const char *error_message_text(void);
 void error_set_message(MmResult error, const char *msg, va_list argp);
 MmResult error_throw(MmResult result);
 MmResult error_throw_ex(MmResult result, const char *msg, ...);

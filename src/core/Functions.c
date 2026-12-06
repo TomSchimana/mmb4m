@@ -328,7 +328,7 @@ void fun_mmerrline(void) {
 
 void fun_errmsg(void) {
     sret = GetTempStrMemory();
-    strcpy(sret, mmb_error_state_ptr->message);
+    strcpy(sret, error_message_text());
     CtoM(sret);
     targ = T_STR;
 }

@@ -65,6 +65,7 @@ MmResult error_init(ErrorState *error_state) {
     *error_state->file = '\0';
     error_state->line = -1;
     *error_state->message = '\0';
+    error_state->message_start = 0;
     error_state->skip = 0;
     error_state->skip_depth = 0;
     error_state->override_line = false;
@@ -205,6 +206,10 @@ void error_set_message(MmResult error, const char *msg, va_list argp) {
         sprintf(buf, "Error in %s line %d: ", mmb_error_state_ptr->file, mmb_error_state_ptr->line);
     }
 
+    // MM.ERRMSG$ is the message alone, as on the PicoMite and the CMM2 V8;
+    // the console still shows it with the line in front.
+    const int message_start = (int) strlen(buf);
+
     assert(msg);
     char tmp[20];
     while (*msg) {
@@ -234,6 +239,13 @@ void error_set_message(MmResult error, const char *msg, va_list argp) {
     LOG_DEBUG("%s (%d)", buf, error);
 
     cstring_cpy(mmb_error_state_ptr->message, buf, MAXERRMSG);
+    mmb_error_state_ptr->message_start = message_start;
+}
+
+const char *error_message_text(void) {
+    const int len = (int) strlen(mmb_error_state_ptr->message);
+    const int start = mmb_error_state_ptr->message_start;
+    return mmb_error_state_ptr->message + (start < len ? start : len);
 }
 
 MmResult error_throw_legacy(const char *msg, ...) {
