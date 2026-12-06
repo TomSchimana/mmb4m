@@ -446,17 +446,31 @@ void fun_inkey(void){
     sret = GetTempStrMemory();                                      // this buffer is automatically zeroed so the string is zero size
 
     // As on the CMM2: under OPTION CRLF, Enter (a LF here) gives CR, or CR
-    // and then LF, to a program reading INKEY$.
+    // and then LF, to a program reading INKEY$. Without it, what the device's
+    // own keyboard gives: CR and LF on the CMM2 V8 (CRLFDefault()), CR on a
+    // PicoMite; LF without a board's -s, as on MMB4L.
+    int crlf = mmb_option_crlf;
+    if (!crlf) {
+        switch (mmb_options.simulate) {
+            case kSimulateCmm2:           crlf = 3; break;
+            case kSimulateGamemite:
+            case kSimulatePicocalc:
+            case kSimulatePicomiteHdmi:
+            case kSimulatePicomiteVga:
+            case kSimulatePicomiteVgaUsb: crlf = 2; break;
+            default:                      crlf = 1; break;
+        }
+    }
     int i;
-    if (mmb_option_crlf_lf && mmb_option_crlf == 3) {
+    if (mmb_option_crlf_lf && crlf == 3) {
         i = '\n';
         mmb_option_crlf_lf = false;
     } else {
         mmb_option_crlf_lf = false;
         i = keybuf_get();
-        if (i == '\n' && mmb_option_crlf >= 2) {
+        if (i == '\n' && crlf >= 2) {
             i = '\r';
-            mmb_option_crlf_lf = (mmb_option_crlf == 3);
+            mmb_option_crlf_lf = (crlf == 3);
         }
     }
     if(i != -1) {
