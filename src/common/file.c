@@ -526,9 +526,37 @@ MmResult file_flush(int fnbr) {
     RETURN_RESULT(SUCCEEDED(result) ? kOk : errno);
 }
 
+// The one directory for MMBasic's own files (options, history, nanorc, log):
+// ~/.mmbasic where it exists already, so nothing kept there is lost; else
+// $XDG_CONFIG_HOME/mmbasic, or ~/.config/mmbasic, on Linux and macOS alike,
+// as tmux and Vim do. Chosen once, at the first call, for the whole run.
+static MmResult file_get_config_dir_choose(char *buf, size_t size);
+
 static MmResult file_get_config_dir_impl(char *buf, size_t size) {
     CHECK_PARAM(buf != NULL);
+    static char chosen[PATH_MAX] = { '\0' };
+    if (!chosen[0]) ON_FAILURE_RETURN(file_get_config_dir_choose(chosen, sizeof(chosen)));
+    if (FAILED(cstring_cpy(buf, chosen, size))) return kFilenameTooLong;
+    return kOk;
+}
+
+static MmResult file_get_config_dir_choose(char *buf, size_t size) {
     ON_FAILURE_RETURN(file_get_home(buf, size));
+#if !defined(_WIN32) && !defined(__ANDROID__)
+    char legacy[PATH_MAX];
+    if (FAILED(cstring_cpy(legacy, buf, sizeof(legacy)))) return kFilenameTooLong;
+    ON_FAILURE_RETURN(file_append_path(legacy, ".mmbasic", sizeof(legacy)));
+    FileInfo info;
+    if (FAILED(file_info(legacy, &info)) || !info.exists || info.type != kFileTypeDirectory) {
+        const char *xdg = getenv("XDG_CONFIG_HOME");
+        if (xdg && xdg[0] == '/') {
+            if (FAILED(cstring_cpy(buf, xdg, size))) return kFilenameTooLong;
+        } else {
+            ON_FAILURE_RETURN(file_append_path(buf, ".config", size));
+        }
+        return file_append_path(buf, "mmbasic", size);
+    }
+#endif
     return file_append_path(buf, ".mmbasic", size);
 }
 

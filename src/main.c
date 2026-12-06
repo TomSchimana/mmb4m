@@ -403,7 +403,13 @@ MmResult init_log() {
 
 #if !defined(__ANDROID__)
     if (logger_min_level != kLoggerLevelNone) {
-        ON_FAILURE_RETURN(logger_init("mmb4l.log"));
+        // In MMBasic's own directory, beside the options and the history.
+        char filename[PATH_MAX] = { '\0' };
+        ON_FAILURE_RETURN(file_get_config_dir(filename, sizeof(filename)));
+        MmResult result = path_mkdir(filename);
+        if (FAILED(result) && result != kFileExists) return result;
+        ON_FAILURE_RETURN(file_append_path(filename, "mmb4l.log", sizeof(filename)));
+        ON_FAILURE_RETURN(logger_init(filename));
     }
 #endif
 

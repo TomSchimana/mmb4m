@@ -192,7 +192,7 @@ void prompt_put_history_item(const char *item) {
  * Resolves and canonicalizes the history file path.
  *
  * If no filepath is provided (NULL or empty string), uses the default history
- * file location: ~/.mmbasic/mmbasic.history. Otherwise, canonicalizes the
+ * file location: mmbasic.history in file_get_config_dir(). Otherwise, canonicalizes the
  * provided path by resolving relative paths, symlinks, and removing redundant
  * separators.
  *
