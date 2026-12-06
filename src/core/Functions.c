@@ -355,7 +355,11 @@ void fun_ucase(void) {
     char *s, *p;
     int i;
 
-    s = getstring(ep);
+    // One argument, as on the PicoMite and the CMM2 V8: a second one is
+    // an error, where the text after the string was dropped.
+    getargs(&ep, 3, DELIM_COMMA);
+    if (argc != 1) ERROR_ARGUMENT_COUNT;
+    s = getstring(argv[0]);
     p = sret = GetTempStrMemory();                                  // this will last for the life of the command
     i = *p++ = *s++;                                                // get the length of the string and save in the destination
     while(i--) {
@@ -373,7 +377,11 @@ void fun_lcase(void) {
     char *s, *p;
     int i;
 
-    s = getstring(ep);
+    // One argument, as on the PicoMite and the CMM2 V8: a second one is
+    // an error, where the text after the string was dropped.
+    getargs(&ep, 3, DELIM_COMMA);
+    if (argc != 1) ERROR_ARGUMENT_COUNT;
+    s = getstring(argv[0]);
     p = sret = GetTempStrMemory();                                  // this will last for the life of the command
     i = *p++ = *s++;                                                // get the length of the string and save in the destination
     while(i--) {
