@@ -15,8 +15,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.3.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.3.0-intel.zip` for an Intel Mac
+- `mmb4m-0.3.1-silicon.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.3.1-intel.zip` for an Intel Mac
 
 Each holds the single file `mmbasic`.
 
@@ -75,10 +75,11 @@ The language is that of version 8, as far as MMB4M has come, and each machine's 
 | `CSUB`, `CFUNCTION` | Load and are skipped, but calling one stops the program, because the machine code in it is for another processor | [Differences](docs/differences.md) |
 | `SETPIN`, `PIN`, `PULSE`, `FLASH` | A Mac has no microcontroller pins, so there is nothing to switch to | [Differences](docs/differences.md) |
 | Hardware commands | `I2C`, `SPI`, `PWM`, `WEB` and the other commands for a board's hardware stop with `Not supported on this platform`, which `ON ERROR SKIP` can catch | [Compatibility](docs/compatibility.md) |
+| Not built yet | `THREAD`, `TYPE`, `PLAY SAMPLE`, `OPTION Y_AXIS` and the other version 8 commands, functions and options still to come stop with `Unimplemented:` and the name, which `ON ERROR SKIP` can catch | [Compatibility](docs/compatibility.md) |
 | Serial | Nothing above 230400 baud; macOS defines no higher rate, and setting one fails. Ports are named `/dev/cu.*`, which `ls /dev/cu.*` lists | [Differences](docs/differences.md) |
 | Timing | macOS is not a real-time system, so `PAUSE` and `SETTICK` drift more than on a microcontroller. `SETTICK` works, `SETTICK FAST` does not | [Differences](docs/differences.md) |
 | Limits | 128 MB for variables, arrays and strings, more with `MMB4L_HEAP_SIZE`, 1 MB of program, 2048 variables and 128 open files, the figures of MMBasic for Windows | [Limits](docs/limits.md) |
-| This version | 0.3.0, three known defects, among them pasting into the editor, and a list of what has been tried on a Mac and what has not | [Known problems](docs/known-issues.md) |
+| This version | 0.3.1, three known defects, among them pasting into the editor, and a list of what has been tried on a Mac and what has not | [Known problems](docs/known-issues.md) |
 | Building it | One `make`, with the Xcode Command Line Tools and cmake. SDL2 is compiled in, so the result is a single file. | [Building MMB4M](docs/building.md) |
 
 ## This is not an official release
