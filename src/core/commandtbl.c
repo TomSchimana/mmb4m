@@ -204,9 +204,9 @@ const struct s_tokentbl commandtbl[] = {
     { "Array Slice", T_CMD,              0, cmd_array_slice },
     { "Array Insert", T_CMD,             0, cmd_array_insert },
     // Recognised, refused with "Not supported on this platform": the
-    // PicoMite's and the CMM2's hardware, loadable programs and C compiler,
-    // and setting the clock. What one board alone has is a keyword only
-    // under its -s.
+    // PicoMite's and the CMM2's hardware, loadable programs and C compiler.
+    // What one board alone has is a keyword only under its -s. DATE$ = and
+    // TIME$ = move the clock MMBasic reads (cmd_clock.c).
     { "ADC",            T_CMD,              0, cmd_unsupported },
     { "Backlight",      T_CMD,              0, cmd_unsupported, T_DEV_PICOMITE },
     { "Bitbang",        T_CMD,              0, cmd_unsupported, T_DEV_CMM2 },
@@ -218,7 +218,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Configure",      T_CMD,              0, cmd_unsupported, T_DEV_PICOMITE },
     { "CPU",            T_CMD,              0, cmd_unsupported },
     { "DAC",            T_CMD,              0, cmd_unsupported, T_DEV_CMM2 },
-    { "Date$",          T_CMD | T_FUN,      0, cmd_unsupported },
+    { "Date$",          T_CMD | T_FUN,      0, cmd_date     },
     { "DHT22",          T_CMD,              0, cmd_unsupported, T_DEV_CMM2 },
     { "Humid",          T_CMD,              0, cmd_unsupported },
     { "I2C",            T_CMD,              0, cmd_unsupported },
@@ -242,7 +242,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Star",           T_CMD,              0, cmd_unsupported },
     { "Stepper",        T_CMD,              0, cmd_unsupported },
     { "Tempr Start",    T_CMD,              0, cmd_unsupported },
-    { "Time$",          T_CMD | T_FUN,      0, cmd_unsupported },
+    { "Time$",          T_CMD | T_FUN,      0, cmd_time     },
     { "TMC22xx",        T_CMD,              0, cmd_unsupported },
     { "Update Firmware", T_CMD,              0, cmd_unsupported },
     { "User",           T_CMD,              0, cmd_unsupported },

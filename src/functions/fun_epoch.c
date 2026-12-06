@@ -51,7 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 void fun_epoch(void) {
     if (checkstring(ep, "NOW")) {
         targ = T_INT;
-        iret = NANOSECONDS_TO_SECONDS(mmtime_now_ns());
+        iret = NANOSECONDS_TO_SECONDS(mmtime_clock_ns());
         return;
     }
 

@@ -76,6 +76,15 @@ MmResult mmtime_init(void);
  */
 int64_t mmtime_now_ns();
 
+/**
+ * The clock DATE$, TIME$ and NOW read: the host's, moved by what DATE$ = and
+ * TIME$ = set, until MMBasic ends; the host's clock itself is left alone.
+ */
+int64_t mmtime_clock_ns(void);
+
+/** Moves the clock mmtime_clock_ns() reads by delta_ns. */
+void mmtime_move_clock_ns(int64_t delta_ns);
+
 /** Gets the current value of the Timer in nanoseconds. */
 int64_t mmtime_get_timer_ns(void);
 

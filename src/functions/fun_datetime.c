@@ -51,7 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 void fun_datetime(void) {
     const bool now = checkstring(ep, "NOW");
     const time_t t = now
-            ? NANOSECONDS_TO_SECONDS(mmtime_now_ns())
+            ? NANOSECONDS_TO_SECONDS(mmtime_clock_ns())
             : getint(ep, INT32_MIN, INT32_MAX);
 
     // Note that we use the local timezone if NOW is explicitly specified,

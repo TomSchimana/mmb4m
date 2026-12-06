@@ -65,6 +65,17 @@ int64_t mmtime_base_ns;
 /** When MMBasic started, for MM.INFO(UPTIME); TIMER = n does not move it. */
 static int64_t mmtime_start_ns;
 
+/** What DATE$ = and TIME$ = have moved the clock by, for this run of MMBasic. */
+static int64_t mmtime_clock_offset_ns;
+
+int64_t mmtime_clock_ns(void) {
+    return mmtime_now_ns() + mmtime_clock_offset_ns;
+}
+
+void mmtime_move_clock_ns(int64_t delta_ns) {
+    mmtime_clock_offset_ns += delta_ns;
+}
+
 int64_t mmtime_get_uptime_ns(void) {
     return mmtime_now_ns() - mmtime_start_ns;
 }

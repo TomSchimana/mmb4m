@@ -53,7 +53,7 @@ void fun_day(void) {
     int64_t time;
 
     if (now) {
-        time = mmtime_now_ns();
+        time = mmtime_clock_ns();
     } else {
         const char *arg = getCstring(ep);
         const DelimType delim[] = { '-', '/', 0 };
