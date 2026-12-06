@@ -68,6 +68,12 @@ static size_t memory_map_size;
 static char *MMHeap;
 static size_t memory_heap_size;
 
+// The pages in use, counted as they are taken and given back, and the least
+// heap free since the heap was last cleared (RUN, NEW): MM.INFO(MINHEAP)
+// without a walk of the map on every allocation.
+static size_t memory_used_pages;
+static size_t memory_min_free;
+
 // The MMBasic heap is aligned on 64-bit boundary so that elements of MMBasic
 // arrays of FLOAT and INTEGER will be likewise aligned.
 #define MM_HEAP_ALIGNMENT 8
@@ -131,6 +137,8 @@ MmResult memory_clear_heap(void) {
     for (size_t i = 0; i < MAXTEMPSTRINGS; i++) StrTmp[i] = NULL;
     StrTmpIndex = 0;
     MBitsSet((char *) RAMEND, PUSED | PLAST);
+    memory_used_pages = 0;
+    memory_min_free = memory_heap_size - PAGESIZE;  // what FreeSpaceOnHeap() counts: the bottom page is never used
     return kOk;
 }
 
@@ -188,6 +196,17 @@ void memory_log(void) {
 
 size_t memory_get_heap_size(void) {
     return memory_heap_size;
+}
+
+size_t memory_min_free_heap(void) {
+    return memory_min_free;
+}
+
+// Pages were taken: count them and lower the least free mark.
+static void memory_note_taken(size_t pages) {
+    memory_used_pages += pages;
+    const size_t free_now = memory_heap_size - PAGESIZE - memory_used_pages * PAGESIZE;
+    if (free_now < memory_min_free) memory_min_free = free_now;
 }
 
 // get some memory from the heap
@@ -265,6 +284,7 @@ void FreeMemory(void *addr) {
         bits = MBitsGet(addr);
         if (!(bits & PUSED)) return; // Address not allocated - nothing to free
         MBitsSet(addr, 0);
+        memory_used_pages--;
         addr = (char *)addr + PAGESIZE;
     } while (bits != (PUSED | PLAST));
 }
@@ -337,6 +357,7 @@ static void *getheap(int size) {
                 j--;
                 MBitsSet(addr + (j * PAGESIZE), PUSED | PLAST);     // show that this is used and the last in the chain of pages
                 while(j--) MBitsSet(addr + (j * PAGESIZE), PUSED);  // set the other pages to show that they are used
+                memory_note_taken((size + PAGESIZE - 1) / PAGESIZE);
                 memset(addr, 0, size);                              // zero the memory
 //dp("alloc = %p", addr);
                 return (void *)addr;
@@ -370,6 +391,7 @@ static void *GetSystemMemory(int size) {
                     addr -= PAGESIZE;
                     MBitsSet(addr, PUSED);
                 }
+                memory_note_taken(n);
                 memset(addr, 0, size);                              // zero the memory
                 return (void *)addr;
             }

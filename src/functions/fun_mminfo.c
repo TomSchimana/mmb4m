@@ -852,6 +852,15 @@ static void mminfo_heap(const char *p) {
     g_rtn_type = T_INT;
 }
 
+/** MM.INFO(MINHEAP): the least heap free since RUN or NEW. The CMM2 V8 gives the
+    lowest address its heap reached; MMB4M's heap has no fixed address, so the
+    bytes left at that point. */
+static void mminfo_minheap(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_integer_rtn = (MMINTEGER) memory_min_free_heap();
+    g_rtn_type = T_INT;
+}
+
 /** MM.INFO(FREE SPACE) and MM.INFO(DISK SIZE): bytes of the volume holding the current directory. */
 static void mminfo_volume(const char *p, bool free_space) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
@@ -1025,6 +1034,12 @@ void fun_mminfo(void) {
         mminfo_max_vars(p);
     } else if ((p = checkstring(ep, "HEAP"))) {
         mminfo_heap(p);
+    } else if ((p = checkstring(ep, "HEAPI")) || (p = checkstring(ep, "IHEAP"))) {
+        mminfo_heap(p);  // the CMM2 V8's on-chip heap: MMB4M has one heap, all of it
+    } else if ((p = checkstring(ep, "HEAPS")) || (p = checkstring(ep, "SHEAP"))) {
+        mminfo_heap(p);  // the CMM2 V8's SDRAM heap: the same one heap
+    } else if ((p = checkstring(ep, "MINHEAP"))) {
+        mminfo_minheap(p);
     } else if ((p = checkstring(ep, "FREE SPACE"))) {
         mminfo_volume(p, true);
     } else if ((p = checkstring(ep, "DISK SIZE"))) {

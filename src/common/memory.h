@@ -69,6 +69,8 @@ void ClearSpecificTempMemory(void *addr);
 void FreeMemory(void *addr);
 unsigned int UsedHeap(void);
 int FreeSpaceOnHeap(void);
+/** The least heap free, in bytes, since the heap was last cleared (RUN, NEW). */
+size_t memory_min_free_heap(void);
 uintptr_t get_poke_addr(const char *p);
 uintptr_t get_peek_addr(const char *p);
 void* ReAllocMemory(void* addr, size_t msize);
