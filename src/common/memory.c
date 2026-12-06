@@ -75,6 +75,7 @@ static size_t memory_heap_size;
 // arrays used to track temporary strings
 char *StrTmp[MAXTEMPSTRINGS];           // used to track temporary string space on the heap
 char StrTmpLocalIndex[MAXTEMPSTRINGS];  // used to track the LocalIndex for each temporary string space on the heap
+static int StrTmpIndex = 0;             // the next free entry: StrTmp[] is a stack, as on the PicoMite
 bool TempMemoryIsChanged = false;       // used to prevent unnecessary scanning of strtmp[]
 
 // Defined in "core/MMBasic.c"
@@ -128,6 +129,7 @@ MmResult memory_clear_heap(void) {
     }
     memset(mmap, 0, memory_map_size * sizeof(*mmap));
     for (size_t i = 0; i < MAXTEMPSTRINGS; i++) StrTmp[i] = NULL;
+    StrTmpIndex = 0;
     MBitsSet((char *) RAMEND, PUSED | PLAST);
     return kOk;
 }
@@ -198,19 +200,19 @@ void *GetMemory(size_t msize) {
 // The space only lasts for the length of the command or in the case of a sub/fun until it has exited.
 // A pointer to the space is also saved in strtmp[] so that the memory can be automatically freed at the end of the command
 // StrTmpLocalIndex[] is used to track the sub/fun nesting level at which it was created
+// StrTmp[] is kept as a stack, as GetTempMemory() and ClearTempMemory() in the
+// PicoMite's core/Memory.c do: a buffer is pushed on top, and the clear pops from
+// the top, so neither walks the whole table on every command.
 void *GetTempMemory(int NbrBytes) {
     assert(memory_initialised);
-    int i;
-    for(i = 0; i < MAXTEMPSTRINGS; i++) {
-        if(StrTmp[i] == NULL) {
-            StrTmpLocalIndex[i] = LocalIndex;
-            StrTmp[i] = GetSystemMemory(NbrBytes);
-            TempMemoryIsChanged = true;
-            return StrTmp[i];
-        }
+    if (StrTmpIndex >= MAXTEMPSTRINGS) {
+        ON_FAILURE_ERROR_EX(kOutOfTemporaryBuffers, NULL);
+        return NULL;
     }
-    ON_FAILURE_ERROR_EX(kOutOfTemporaryBuffers, NULL);
-    return NULL;
+    StrTmpLocalIndex[StrTmpIndex] = LocalIndex;
+    StrTmp[StrTmpIndex] = GetSystemMemory(NbrBytes);
+    TempMemoryIsChanged = true;
+    return StrTmp[StrTmpIndex++];
 }
 
 // get a temporary string buffer
@@ -223,15 +225,15 @@ void *GetTempStrMemory(void) {
 // clear any temporary string spaces (these last for just the life of a command) and return the memory to the heap
 // this will not clear memory allocated with a local index less than LocalIndex, sub/funs will increment LocalIndex
 // and this prevents the automatic use of ClearTempMemory from clearing memory allocated before calling the sub/fun
+// It stops at the first buffer below LocalIndex. Buffers are pushed in the order of
+// their levels (a string FUNCTION's result, pushed a level down, has none above it
+// then), so this frees what a walk of the whole table would.
 void ClearTempMemory(void) {
     assert(memory_initialised);
-    int i;
-//dp("ClearTempMemory");
-    for(i = 0; i < MAXTEMPSTRINGS; i++) {
-        if(StrTmpLocalIndex[i] >= LocalIndex && StrTmp[i] != NULL) {
-            FreeMemory(StrTmp[i]);
-            StrTmp[i] = NULL;
-        }
+    while (StrTmpIndex > 0 && StrTmpLocalIndex[StrTmpIndex - 1] >= LocalIndex) {
+        StrTmpIndex--;
+        FreeMemory(StrTmp[StrTmpIndex]);
+        StrTmp[StrTmpIndex] = NULL;
     }
     TempMemoryIsChanged = false;
 }
@@ -239,12 +241,16 @@ void ClearTempMemory(void) {
 void ClearSpecificTempMemory(void *addr) {
     assert(memory_initialised);
     if (!addr) return;
-    int i;
-//dpIGClearSpecificTempMemory(%p)", addr);
-    for(i = 0; i < MAXTEMPSTRINGS; i++) {
-        if(StrTmp[i] == addr) {
+    // The entries above it move down one, so the stack keeps no gap.
+    for (int i = 0; i < StrTmpIndex; i++) {
+        if (StrTmp[i] == addr) {
             FreeMemory(addr);
-            StrTmp[i] = NULL;
+            StrTmpIndex--;
+            for (; i < StrTmpIndex; i++) {
+                StrTmp[i] = StrTmp[i + 1];
+                StrTmpLocalIndex[i] = StrTmpLocalIndex[i + 1];
+            }
+            StrTmp[StrTmpIndex] = NULL;
             return;
         }
     }
