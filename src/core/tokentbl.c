@@ -225,6 +225,22 @@ const struct s_tokentbl tokentbl[] = {
     { "MM.Topic$",    T_FNA | T_STR, 0, fun_unsupported },
     { "MM.USB",       T_FNA | T_INT, 0, fun_unsupported },
     { "MM.Watchdog",  T_FNA | T_INT, 0, fun_unsupported },
+    // Version 8 functions not built yet: "Unimplemented: NAME" until their
+    // release (fun_unimplemented.c).
+    { "Click(",       T_FUN | T_INT, 0, fun_click },
+    { "CtrlVal(",     T_FUN | T_NBR | T_STR, 0, fun_ctrlval },
+    { "Draw3D(",      T_FUN | T_INT | T_NBR, 0, fun_draw3d },
+    { "Frame(",       T_FUN | T_INT | T_NBR | T_STR, 0, fun_frame },
+    { "GetScanLine",  T_FNA | T_INT, 0, fun_getscanline },
+    { "Map(",         T_FUN | T_INT, 0, fun_map },
+    { "Ray(",         T_FUN | T_INT | T_NBR, 0, fun_ray },
+    { "MM.Mouse",     T_FNA | T_INT, 0, fun_mm_mouse },
+    { "Mouse(",       T_FUN | T_INT, 0, fun_mouse },
+    { "MsgBox(",      T_FUN | T_INT, 0, fun_msgbox },
+    { "SQL(",         T_FUN | T_INT | T_NBR | T_STR, 0, fun_sql },
+    { "Struct(",      T_FUN | T_INT, 0, fun_struct },
+    { "Tilemap(",     T_FUN | T_INT, 0, fun_tilemap },
+    { "Touch(",       T_FUN | T_INT, 0, fun_touch },
     { ">>>",         T_OPER | T_INT,     4, op_shiftright_signed },  // Read by tokenise(), see MMBasic.c
 
     { "",            0,                              0, cmd_null,    }  // This dummy entry is always at the end.
