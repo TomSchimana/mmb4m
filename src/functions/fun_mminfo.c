@@ -435,6 +435,13 @@ static void mminfo_option(const char *p) {
         if (checkstring(p, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
     if (checkstring(p, "SSID")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    for (const char *const *u = options_unimplemented; *u; u++) {
+        if (checkstring(p, (char *) *u)) {
+            char name[32];
+            snprintf(name, sizeof(name), "OPTION %s", *u);
+            ERROR_UNIMPLEMENTED(name);
+        }
+    }
 
     OptionsDefinition *def = NULL;
     for (def = options_definitions; def->name; def++) {

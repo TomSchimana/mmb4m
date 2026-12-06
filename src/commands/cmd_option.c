@@ -467,6 +467,13 @@ void cmd_option(void) {
     for (const char *const *h = options_hardware; *h; h++) {
         if (checkstring(cmdline, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
+    for (const char *const *u = options_unimplemented; *u; u++) {
+        if (checkstring(cmdline, (char *) *u)) {
+            char name[32];
+            snprintf(name, sizeof(name), "OPTION %s", *u);
+            ERROR_UNIMPLEMENTED(name);
+        }
+    }
     // OPTION AUDIO with a board's pins, or its VS1053, SPI, I2S or Bluetooth
     // audio; ON and OFF stay MMB4M's.
     if ((p = checkstring(cmdline, "AUDIO"))) {

@@ -208,6 +208,15 @@ const char *const options_hardware[] = {
     NULL
 };
 
+// Version 8 options MMB4M has not built yet (PicoMite 105ffce core/MM_Misc.c,
+// CMM2 V8 8ef0bc3 Src/MM_Misc.c and MiscSTM32.c): OPTION and MM.INFO(OPTION)
+// stop with "Unimplemented: OPTION NAME" until each is built.
+const char *const options_unimplemented[] = {
+    "EDIT FONT", "GUI CONTROLS", "LEGACY", "MAXCTRLS", "PICOMITE", "PRINTSCREEN",
+    "SCREEN KEYBOARD", "Y_AXIS",
+    NULL
+};
+
 // The PicoMite's configure() (077febf core/MM_Misc.c).
 const char *const options_boards[] = {
     "CMM1.5", "GAMEMITE", "HDMIBASIC", "HDMIUSB", "HDMIUSBI2S", "LIST", "OLIMEX",
