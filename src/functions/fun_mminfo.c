@@ -421,6 +421,12 @@ static void mminfo_option(const char *p) {
         return;
     }
 
+    // The PicoMite's and the CMM2's hardware, and the PicoMite's WiFi network.
+    for (const char *const *h = options_hardware; *h; h++) {
+        if (checkstring(p, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
+    if (checkstring(p, "SSID")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+
     OptionsDefinition *def = NULL;
     for (def = options_definitions; def->name; def++) {
         if (checkstring(p, (char *) def->name)) break;

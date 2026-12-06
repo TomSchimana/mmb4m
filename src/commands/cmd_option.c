@@ -133,6 +133,12 @@ static MmResult cmd_option_reset_one(const char *p) {
         }
     }
 
+    if (result == kUnknownOption) {
+        for (const char *const *b = options_boards; *b; b++) {
+            if (checkstring(p, (char *) *b)) return kNotSupportedOnPlatform;
+        }
+    }
+
     if (SUCCEEDED(result)) result = options_save(&mmb_options, options_filename);
 
     return result;
@@ -317,6 +323,19 @@ static void cmd_option_timezone(const char *p) {
 
 void cmd_option(void) {
     const char *p;
+    for (const char *const *h = options_hardware; *h; h++) {
+        if (checkstring(cmdline, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
+    // OPTION AUDIO with a board's pins, or its VS1053, SPI, I2S or Bluetooth
+    // audio; ON and OFF stay MMB4M's.
+    if ((p = checkstring(cmdline, "AUDIO"))) {
+        if (checkstring(p, "VS1053") || checkstring(p, "SPI") || checkstring(p, "I2S")
+                || checkstring(p, "BLUETOOTH")) {
+            ERROR_NOT_SUPPORTED_ON_PLATFORM;
+        }
+        getargs(&p, 3, DELIM_COMMA);
+        if (argc > 1) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
     if ((p = checkstring(cmdline, "KEYBOARD"))) {
         // Ignored for now.
     } else if ((p = checkstring(cmdline, "ESCAPE"))) {

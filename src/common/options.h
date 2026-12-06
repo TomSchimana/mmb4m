@@ -169,6 +169,17 @@ typedef enum { kCompileOff, kCompileOn, kCompileShadow } OptionsCompile;
 /** The PicoMite's 16 colours by name, as OPTION DEFAULT COLOURS takes them, NULL-terminated. */
 extern const NameOrdinalPair options_colour_map[];
 
+/**
+ * The options of the PicoMite and the CMM2 that set up their hardware (pins,
+ * displays, clocks, radios, drives, the console's port), ending in NULL:
+ * OPTION and MM.INFO(OPTION ...) refuse them with "Not supported on this
+ * platform".
+ */
+extern const char *const options_hardware[];
+
+/** The boards OPTION RESET name sets the PicoMite up for, ending in NULL. */
+extern const char *const options_boards[];
+
 /** Colour n (0 to 15) of options_colour_map as the drawing takes it. */
 uint32_t options_colour_rgb(int n);
 

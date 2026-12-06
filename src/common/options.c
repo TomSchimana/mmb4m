@@ -190,6 +190,33 @@ const NameOrdinalPair options_simulate_map[] = {
     { NULL,    -1 }
 };
 
+// The PicoMite's options (077febf core/MM_Misc.c cmd_option) and the CMM2
+// V8's for their hardware, and those of OPTION settings that only a board
+// keeps: DEFAULT MODE, RESOLUTION, PIN and STATUS. A word covers the longer
+// forms that start with it (RTC AUTO, VGA PINS ...).
+const char *const options_hardware[] = {
+    "AUTOREFRESH", "BACKLIGHT", "BASELINE", "BAUDRATE", "BLUETOOTH", "CACHE",
+    "CDC POLL RATE", "CONSOLE PORT", "COUNT", "CPUSPEED", "CYW43 PINS",
+    "DEFAULT MODE", "DS3231", "DVI", "FLASH", "GPS", "HDMI PINS", "HEARTBEAT",
+    "HORIZONTAL", "KEYBOARD PINS", "KEYBOARD REPEAT", "LCD SPI", "LCD320",
+    "LCDPANEL", "LOCAL KEYBOARD", "MODBUFF", "MOUSE", "OVERCLOCK", "PICO", "PIN",
+    "POWER", "PS2 PINS", "PSRAM PIN", "RADIO", "RAM", "RESOLUTION", "RTC", "SD",
+    "SDCARD", "SERIAL", "SLEEP", "STATUS", "SYSTEM I2C", "SYSTEM SPI",
+    "TCP SERVER PORT", "TELNET CONSOLE", "TFTP", "TOUCH", "UDP SERVER PORT",
+    "USB", "USBKEYBOARD", "VCC", "VGA", "WEB", "WIFI",
+    NULL
+};
+
+// The PicoMite's configure() (077febf core/MM_Misc.c).
+const char *const options_boards[] = {
+    "CMM1.5", "GAMEMITE", "HDMIBASIC", "HDMIUSB", "HDMIUSBI2S", "LIST", "OLIMEX",
+    "OLIMEXUSB", "PALM PICO", "PICO BACKPACK", "PICOCALC", "PICO COMPUTER",
+    "PICO COMPUTER 3", "PICOMITEVGA V1.0", "PICOMITEVGA V1.1", "PICO PALM",
+    "PICORESTOUCHLCD2.8", "PICORESTOUCHLCD3.5", "RP2040LCD1.28", "RP2350PC",
+    "SWEETIEPI", "VGA BASIC", "VGA DESIGN 1", "VGA DESIGN 2",
+    NULL
+};
+
 OptionsDefinition options_definitions[] = {
     { "Angle",       kOptionAngle,        kOptionTypeString,  false, "Radians",                 options_angle_map },
     { "Audio",       kOptionAudio,        kOptionTypeBoolean, true,  "On",                      NULL },
