@@ -385,6 +385,8 @@ static void handle_exit(void) {
     LOG_INFO("goodbye!");
     // The keyboard thread ends before the libraries are unloaded.
     keybuf_term();
+    // So does the thread that times the background tasks.
+    perform_background_tasks_term();
     ON_FAILURE_LOG(console_term());
 }
 

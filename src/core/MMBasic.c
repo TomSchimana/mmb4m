@@ -54,6 +54,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string.h>
 #include <sys/types.h>
 
+#include <SDL_mutex.h>
+#include <SDL_thread.h>
+#include <SDL_timer.h>
+
 #include "MMBasic.h"
 #include "Commands.h"
 #include "commandtbl.h"
@@ -325,7 +329,7 @@ void ExecuteProgram(const char *p) {
                     mmb_error_state_ptr->skip_depth = ExecDepth;    // a count a FUNCTION leaves goes on in its caller
                 }
                 if (TempMemoryIsChanged) ClearTempMemory();          // at the end of each command we need to clear any temporary string vars
-                perform_background_tasks();
+                perform_background_tasks_after_statement();
                 interrupt_check();                                  // check for an MMBasic interrupt and handle it
             }
             p = nextstmt;
@@ -3307,7 +3311,59 @@ void getargaddress(char *p, MMINTEGER **ip, MMFLOAT **fp, int *n) {
     }
 }
 
-void perform_background_tasks() {
+// How often the event pump and the window refresh are looked at while a
+// program runs, in ms. Each keeps its own interval (events.c POLL_MS 8,
+// graphics.c FRAME_MS 16); this only says how late after that it may be noticed.
+#define BACKGROUND_MS  4
+
+// What the thread has told the statement loop: nothing (0), the pump and the
+// refresh are due (1), or no statement took the last one, so the thread waits
+// for background_wake (2). The check after every statement is the read of this
+// rather than two calls that each read the clock.
+#define BACKGROUND_NONE      0
+#define BACKGROUND_DUE       1
+#define BACKGROUND_SLEEPING  2
+static SDL_atomic_t background_due;
+static SDL_atomic_t background_stop;
+static SDL_sem *background_wake = NULL;
+static SDL_Thread *background_thread = NULL;
+// 0 before the first statement, 1 with the thread running, -1 if SDL could not
+// start it or it has ended: then the pump and the refresh run after every statement.
+static int background_state = 0;
+
+static int background_thread_fn(void *data) {
+    (void) data;
+    while (!SDL_AtomicGet(&background_stop)) {
+        SDL_Delay(BACKGROUND_MS);
+        if (SDL_AtomicCAS(&background_due, BACKGROUND_NONE, BACKGROUND_DUE)) continue;
+        // No statement since the last one: at the prompt, in INPUT, in PAUSE,
+        // which pump for themselves. Sleep until the next statement wakes us.
+        if (SDL_AtomicCAS(&background_due, BACKGROUND_DUE, BACKGROUND_SLEEPING)) {
+            SDL_SemWait(background_wake);
+        }
+    }
+    return 0;
+}
+
+// Ends the thread and waits for it, before exit() runs the library destructors:
+// where SDL is a shared library unloaded there, a thread still inside SDL would
+// jump to address 0, as the keyboard thread did (keybuf_term()). An SDL timer
+// cannot be waited for, so a thread of our own does the timer's work.
+void perform_background_tasks_term() {
+    if (background_thread) {
+        SDL_AtomicSet(&background_stop, 1);
+        SDL_SemPost(background_wake);
+        SDL_WaitThread(background_thread, NULL);
+        background_thread = NULL;
+    }
+    if (background_wake) {
+        SDL_DestroySemaphore(background_wake);
+        background_wake = NULL;
+    }
+    background_state = -1;
+}
+
+static void background_tasks(bool pump) {
     if (SDL_AtomicGet(&MMAbort)) {
         longjmp(mark, JMP_BREAK);  // jump back to the input prompt
     }
@@ -3320,9 +3376,34 @@ void perform_background_tasks() {
         }
     }
 
-    events_pump();
-    graphics_refresh_windows();
+    if (pump) {
+        events_pump();
+        graphics_refresh_windows();
+    }
     ON_FAILURE_ERROR(audio_background_tasks());
+}
+
+// For the loops that wait (the prompt, INPUT, PAUSE, the editor): the pump and
+// the refresh every time, as they keep their own intervals.
+void perform_background_tasks() {
+    background_tasks(true);
+}
+
+// After a statement: the pump and the refresh only when the thread says so.
+void perform_background_tasks_after_statement() {
+    if (background_state == 0) {
+        SDL_AtomicSet(&background_due, BACKGROUND_DUE);
+        background_wake = SDL_CreateSemaphore(0);
+        background_thread = background_wake
+                ? SDL_CreateThread(background_thread_fn, "background", NULL) : NULL;
+        background_state = background_thread ? 1 : -1;
+    }
+    int due = background_state < 0 ? BACKGROUND_DUE : SDL_AtomicGet(&background_due);
+    if (due != BACKGROUND_NONE) {
+        SDL_AtomicSet(&background_due, BACKGROUND_NONE);
+        if (due == BACKGROUND_SLEEPING) SDL_SemPost(background_wake);
+    }
+    background_tasks(due != BACKGROUND_NONE);
 }
 
 MmResult get_current_function_name(char *buf, size_t buf_sz) {

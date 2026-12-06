@@ -68,6 +68,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define checkstring        parse_check_string
 
 void perform_background_tasks();
+void perform_background_tasks_term();
+void perform_background_tasks_after_statement();
 const char *llist(char *b, const char *p);
 void cmd_dummy(void);
 void op_equal(void);

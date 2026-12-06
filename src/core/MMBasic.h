@@ -269,5 +269,7 @@ MmResult get_current_function_name(char *buf, size_t buf_sz);
  *  - perform audio background tasks
  */
 void perform_background_tasks();
+void perform_background_tasks_term();
+void perform_background_tasks_after_statement();
 
 #endif // #if !defined(MMBASIC_H)
