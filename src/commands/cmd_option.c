@@ -287,6 +287,19 @@ void cmd_option(void) {
             display_puts(mmresult_to_string(result));
             display_puts("\r\n");
         }
+    } else if ((p = checkstring(cmdline, "NOCHECK"))) {
+        // As on the CMM2 V8: the PicoMite's switch for skipping the Ctrl-C and
+        // interrupt checks between statements, accepted and without effect;
+        // those checks here cost little (patch 164), and Ctrl-C still stops.
+        const char *q;
+        if (!(q = checkstring(p, "ON")) && !(q = checkstring(p, "OFF"))) ERROR_SYNTAX;
+        if (!parse_is_end(q)) ERROR_SYNTAX;
+    } else if ((p = checkstring(cmdline, "SYMBOLS"))) {
+        // As on the PicoMite and the CMM2 V8: OPTION SYMBOLS OFF in a program
+        // turns off its symbol names, which MMB4M does not have; accepted.
+        const char *q;
+        if (!(q = checkstring(p, "OFF")) || !parse_is_end(q)) ERROR_SYNTAX;
+        if (!CurrentLinePtr) error_throw_legacy("Invalid at command prompt");
     } else if ((p = checkstring(cmdline, "MILLISECONDS"))) {
         // As on the PicoMite and the CMM2: TIME$ gives HH:MM:SS.mmm until the program ends.
         const char *q;

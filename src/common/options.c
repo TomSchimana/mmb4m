@@ -119,6 +119,13 @@ static const NameOrdinalPair options_editor_map[] = {
     { NULL,      -1 }
 };
 
+static const NameOrdinalPair options_compile_map[] = {
+    { "Off",    kCompileOff },
+    { "On",     kCompileOn },
+    { "Shadow", kCompileShadow },
+    { NULL,     -1 }
+};
+
 static const NameOrdinalPair options_list_case_map[] = {
     { "Title", kTitle },
     { "Lower", kLower },
@@ -159,6 +166,7 @@ OptionsDefinition options_definitions[] = {
     { "Break",       kOptionBreakKey,     kOptionTypeInteger, false, "3" /* Ctrl-C */,          NULL },
     { "Case",        kOptionListCase,     kOptionTypeString,  true,  "Title",                   options_list_case_map },
     { "CodePage",    kOptionCodePage,     kOptionTypeString,  false, "None",                    codepage_name_to_ordinal_map },
+    { "Compile",     kOptionCompile,      kOptionTypeString,  true,  "Off",                     options_compile_map },
     { "Console",     kOptionConsole,      kOptionTypeString,  false, "Serial",                  options_console_map },
     { "Continuation Lines", kOptionContinuationLines, kOptionTypeBoolean, true, "Off",            NULL },
     { "Default",     kOptionDefaultType,  kOptionTypeString,  false, "Float",                   options_default_type_map },
@@ -722,6 +730,14 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
             }
             break;
 
+        case kOptionCompile:
+            assert(options->compile >= kCompileOff && options->compile <= kCompileShadow);
+            options_ordinal_to_name(
+                    options_definitions[kOptionCompile].enum_map,
+                    options->compile,
+                    svalue);
+            break;
+
         case kOptionConsole:
             assert(options->console >= kConsoleNone && options->console <= kBoth);
             options_ordinal_to_name(
@@ -809,6 +825,16 @@ static MmResult options_set_angle(Options *options, const char *svalue) {
     for (const NameOrdinalPair *entry = options_angle_map; entry->name; ++entry) {
         if (cstring_casecmp(svalue, entry->name) == 0) {
             options->angle = entry->ordinal;
+            return kOk;
+        }
+    }
+    return kInvalidValue;
+}
+
+static MmResult options_set_compile(Options *options, const char *svalue) {
+    for (const NameOrdinalPair *entry = options_compile_map; entry->name; ++entry) {
+        if (cstring_casecmp(svalue, entry->name) == 0) {
+            options->compile = entry->ordinal;
             return kOk;
         }
     }
@@ -1081,6 +1107,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
     switch (id) {
         case kOptionAngle:        return options_set_angle(options, svalue);
         case kOptionCodePage:     return options_set_codepage(options, svalue);
+        case kOptionCompile:      return options_set_compile(options, svalue);
         case kOptionConsole:      return options_set_console(options, svalue);
         case kOptionDefaultType:  return options_set_default_type(options, svalue);
         case kOptionEditor:       return options_set_editor(options, svalue);

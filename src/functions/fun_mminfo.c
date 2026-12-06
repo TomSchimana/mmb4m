@@ -97,6 +97,17 @@ static void mminfo_cmdline(const char *p) {
     CtoM(g_string_rtn);
 }
 
+// What OPTION COMPILE did at the last RUN, in the PicoMite's words: OFF, or
+// TEXT and why the program ran as text. There is no compiler here.
+static void mminfo_compile(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_string_rtn = GetTempStrMemory();
+    g_rtn_type = T_STR;
+    strcpy(g_string_rtn, mmb_options.compile == kCompileOff
+            ? "OFF" : "TEXT: no compiler on this platform");
+    CtoM(g_string_rtn);
+}
+
 static void mminfo_cpuspeed(const char *p) {
     if (!mmb_features.has_mminfo_cpuspeed) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
 
@@ -816,6 +827,8 @@ void fun_mminfo(void) {
         mminfo_calldepth(p);
     } else if ((p = checkstring(ep, "CMDLINE"))) {
         mminfo_cmdline(p);
+    } else if ((p = checkstring(ep, "COMPILE"))) {
+        mminfo_compile(p);
     } else if ((p = checkstring(ep, "CPUSPEED"))) {
         mminfo_cpuspeed(p);
     } else if ((p = checkstring(ep, "CPUTIME"))) {

@@ -73,6 +73,7 @@ typedef enum {
     kOptionBreakKey,
     kOptionListCase, // Alphabetically ordered as if it were kOptionCase.
     kOptionCodePage,
+    kOptionCompile,
     kOptionConsole,
     kOptionContinuationLines,
     kOptionDefaultType,
@@ -157,6 +158,9 @@ typedef enum {
 
 typedef enum { kTitle, kLower, kUpper } OptionsListCase;
 
+/** OPTION COMPILE, as on the PicoMite and the CMM2: kept, but there is no compiler here. */
+typedef enum { kCompileOff, kCompileOn, kCompileShadow } OptionsCompile;
+
 typedef struct {
     OptionsAngle angle;
     int autorun;
@@ -165,6 +169,7 @@ typedef struct {
     int base;
     SDL_atomic_t break_key;  // Accessed by main + keybuf threads
     const char *codepage;    // Pointer to one of the arrays/maps declared in 'codepage.h'
+    OptionsCompile compile;  // OPTION COMPILE, saved; programs run as text all the same
     OptionsConsole console;
     char default_type;
     char editor[STRINGSIZE];  // TODO: should probably be shorter
