@@ -871,6 +871,25 @@ static void mminfo_heap(const char *p) {
     g_rtn_type = T_INT;
 }
 
+/** MM.INFO(KEYBOARD): the PicoMite's on-screen keyboard, Off, as on a board
+    without one; elsewhere the CMM2 V8's answer for its keyboard, Connected. */
+static void mminfo_keyboard(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    bool picomite = false;
+    switch (mmb_options.simulate) {
+        case kSimulateGamemite:
+        case kSimulatePicocalc:
+        case kSimulatePicomiteHdmi:
+        case kSimulatePicomiteVga:
+        case kSimulatePicomiteVgaUsb: picomite = true; break;
+        default: break;
+    }
+    g_string_rtn = GetTempStrMemory();
+    strcpy(g_string_rtn, picomite ? "Off" : "Connected");
+    CtoM(g_string_rtn);
+    g_rtn_type = T_STR;
+}
+
 /** MM.INFO(MINHEAP): the least heap free since RUN or NEW. The CMM2 V8 gives the
     lowest address its heap reached; MMB4M's heap has no fixed address, so the
     bytes left at that point. */
@@ -1057,6 +1076,8 @@ void fun_mminfo(void) {
         mminfo_heap(p);  // the CMM2 V8's on-chip heap: MMB4M has one heap, all of it
     } else if ((p = checkstring(ep, "HEAPS")) || (p = checkstring(ep, "SHEAP"))) {
         mminfo_heap(p);  // the CMM2 V8's SDRAM heap: the same one heap
+    } else if ((p = checkstring(ep, "KEYBOARD"))) {
+        mminfo_keyboard(p);
     } else if ((p = checkstring(ep, "MINHEAP"))) {
         mminfo_minheap(p);
     } else if ((p = checkstring(ep, "FREE SPACE"))) {
