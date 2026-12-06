@@ -206,6 +206,12 @@ static MmResult cmd_framebuffer_write(const char *p) {
 void cmd_framebuffer(void) {
     if (!mmb_features.has_cmd_framebuffer) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
 
+    // Version 8's forms not built yet.
+    static const char *const unimplemented[] = {
+        "AFFINE", "LAYER TOP", "SPAN", "SYNC", "WARPH", "WARPV", NULL
+    };
+    error_if_unimplemented(cmdline, "FRAMEBUFFER", unimplemented);
+
     MmResult result = kOk;
     const char *p;
     if ((p = checkstring(cmdline, "CLOSE"))) {

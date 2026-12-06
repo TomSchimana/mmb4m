@@ -435,6 +435,9 @@ static void mminfo_option(const char *p) {
         if (checkstring(p, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
     if (checkstring(p, "SSID")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    // Version 8's console size: not built yet.
+    if (checkstring(p, "HEIGHT")) ERROR_UNIMPLEMENTED("MM.INFO(OPTION HEIGHT)");
+    if (checkstring(p, "WIDTH")) ERROR_UNIMPLEMENTED("MM.INFO(OPTION WIDTH)");
     for (const char *const *u = options_unimplemented; *u; u++) {
         if (checkstring(p, (char *) *u)) {
             char name[32];
@@ -750,7 +753,7 @@ static void mminfo_vpos(const char *p) {
 static bool mminfo_is_hardware(const char *p) {
     static const char *const hardware[] = {
         "ADC DMA", "ADC", "BATTERY", "BIOS", "BLUETOOTH", "BOOT COUNT", "BOOT",
-        "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "FLASHTOP", "HARDWARE",
+        "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "DEBUG", "FLASHTOP", "HARDWARE",
         "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "IP ADDRESS", "LCD320",
         "LCDPANEL", "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
         "OVERRUN", "PIN", "PIO RX DMA", "PIO TX DMA", "PSRAM", "PSRAM SIZE",
@@ -1106,6 +1109,12 @@ void fun_mminfo(void) {
     } else if (mminfo_is_hardware(ep)) {
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {
+        // Version 8's selectors not built yet.
+        static const char *const unimplemented[] = {
+            "BBC BUFFER", "DISPLAY", "FLASH", "FRAMEBUFFER", "FRAMEH", "FRAMEV", "MAX PAGES",
+            "PAGE ADDRESS", "SAMPLE PLAYING", "SEARCH PATH", "STACK FREE", "THREAD",
+            "TILE HEIGHT", "WRITE PAGE", NULL };
+        error_if_unimplemented(ep, "MM.INFO(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");
     }
 }

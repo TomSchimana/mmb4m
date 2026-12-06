@@ -452,6 +452,9 @@ void fun_sprite(void) {
     } else if (checkstring(argv[0], "Y")) {
         result = fun_sprite_y(argc, argv);
     } else {
+        // Version 8's selectors not built yet.
+        static const char *const unimplemented[] = { "B", "COLLISION", "OBJECT", "RAY", "ST", NULL };
+        error_if_unimplemented(argv[0], "SPRITE(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("SPRITE");
     }
 

@@ -194,6 +194,10 @@ void cmd_save(void) {
         result = cmd_save_jpg(p);
     } else if ((p = checkstring(cmdline, "DATA"))) {
         result = cmd_save_data(p);
+    } else if (checkstring(cmdline, "CONTEXT")) {
+        ERROR_UNIMPLEMENTED("SAVE CONTEXT");  // Version 8's, not built yet.
+    } else if (checkstring(cmdline, "PNG")) {
+        ERROR_UNIMPLEMENTED("SAVE PNG");  // Version 8's, not built yet.
     } else {
         result = cmd_save_program(cmdline);
     }

@@ -116,6 +116,8 @@ static MmResult cmd_pixel_default(const char *p) {
 }
 
 void cmd_pixel(void) {
+    // The CMM2 V8's flood fill: not built yet.
+    if (checkstring(cmdline, "FILL")) ERROR_UNIMPLEMENTED("PIXEL FILL");
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
 
     MmResult result = kOk;

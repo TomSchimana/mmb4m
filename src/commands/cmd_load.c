@@ -196,6 +196,8 @@ void cmd_load(void) {
         result = cmd_load_font(p);
     } else if ((p = checkstring(cmdline, "PNG"))) {
         result = cmd_load_png(p);
+    } else if (checkstring(cmdline, "CONTEXT")) {
+        ERROR_UNIMPLEMENTED("LOAD CONTEXT");  // Version 8's, not built yet.
     } else {
         result = cmd_load_default(cmdline);
     }

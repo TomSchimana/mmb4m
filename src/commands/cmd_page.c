@@ -138,6 +138,8 @@ void cmd_page(void) {
         result = cmd_page_or_pixels(p);
     } else if ((p = checkstring(cmdline, "XOR_PIXELS"))) {
         result = cmd_page_xor_pixels(p);
+    } else if (checkstring(cmdline, "MERGE")) {
+        ERROR_UNIMPLEMENTED("PAGE MERGE");  // The CMM2's, not built yet.
     } else {
         ERROR_UNKNOWN_SUBCOMMAND("PAGE");
     }

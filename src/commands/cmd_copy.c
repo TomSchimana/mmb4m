@@ -42,6 +42,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <string.h>
+
 #include "../common/error.h"
 #include "../common/mmb4l.h"
 #include "../common/streamio.h"
@@ -51,12 +53,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <sys/stat.h>
 
 void cmd_copy(void) {
+    // Version 8's copies between its drives: not built yet.
+    static const char *const unimplemented[] = { "A2A", "A2B", "B2A", "B2B", NULL };
+    error_if_unimplemented(cmdline, "COPY", unimplemented);
+
     const DelimType delim[] = { tokenTO, 0 };
     getargs(&cmdline, 3, delim);
     if (argc != 3) ON_FAILURE_ERROR(kArgumentCount);
 
     char *src_filename = GetTempStrMemory();
     ON_FAILURE_ERROR(parse_filename(argv[0], src_filename, STRINGSIZE));
+    // Version 8's COPY with * or ? in the source: not built yet.
+    if (strchr(src_filename, '*') || strchr(src_filename, '?')) ERROR_UNIMPLEMENTED("COPY with wildcards");
 
     char *dst_filename = GetTempStrMemory();
     ON_FAILURE_ERROR(parse_filename(argv[2], dst_filename, STRINGSIZE));

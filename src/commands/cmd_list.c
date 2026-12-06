@@ -579,6 +579,9 @@ void cmd_list(void) {
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else if ((p = checkstring(cmdline, "COLLISIONS"))) {
         result = cmd_list_collisions(p);
+    } else if (checkstring(cmdline, "TYPE")) {
+        // Version 8's structures: not built yet.
+        ERROR_UNIMPLEMENTED("LIST TYPE");
     } else if ((p = checkstring(cmdline, "OPTIONS"))) {
         // LIST OPTIONS
         cmd_option_list(p);

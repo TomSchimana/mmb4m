@@ -53,6 +53,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *   - width, colour and fill may optionally be arrays.
  */
 void cmd_box(void) {
+    // The CMM2 V8's pixel operations on a box: not built yet.
+    static const char *const unimplemented[] = { "AND_PIXELS", "OR_PIXELS", "XOR_PIXELS", NULL };
+    error_if_unimplemented(cmdline, "BOX", unimplemented);
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
 
     int x1, y1, wi, h, w = 0, n = 0, i, nc = 0, nw = 0, nf = 0, hmod, wmod;

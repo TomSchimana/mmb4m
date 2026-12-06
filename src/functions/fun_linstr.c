@@ -51,7 +51,9 @@ void fun_linstr(void) {
     char *srch;
     char *str = NULL;
     int slen, found = 0, i, j, n;
-    getargs(&ep, 5, DELIM_COMMA);
+    getargs(&ep, 7, DELIM_COMMA);
+    // Version 8's regular expressions, LINSTR(array%(), pattern$, start, size): not built yet.
+    if (argc == 7) ERROR_UNIMPLEMENTED("LINSTR with a regular expression");
     if (argc < 3 || argc > 5) ERROR_ARGUMENT_COUNT;
     int64_t start;
     if (argc == 5)

@@ -43,6 +43,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 #include <ctype.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "../common/mmb4l.h"
 #include "../common/error.h"
@@ -61,4 +64,20 @@ void cmd_unimplemented(void) {
     }
     name[n] = '\0';
     ERROR_UNIMPLEMENTED(name);
+}
+
+// Stops with "Unimplemented: COMMAND NAME", or "FUNCTION(NAME)" when command
+// ends with a bracket, if p starts with one of the names, NULL-terminated: a
+// version 8 sub-command or selector, of a command or function MMB4M has, not
+// built yet.
+void error_if_unimplemented(const char *p, const char *command, const char *const *names) {
+    const size_t len = strlen(command);
+    const bool function = len > 0 && command[len - 1] == '(';
+    for (const char *const *n = names; *n; n++) {
+        if (checkstring(p, (char *) *n)) {
+            char name[64];
+            snprintf(name, sizeof(name), function ? "%s%s)" : "%s %s", command, *n);
+            ERROR_UNIMPLEMENTED(name);
+        }
+    }
 }

@@ -116,6 +116,9 @@ void fun_device(void) {
     if ((p = checkstring(ep, "GAMEPAD"))) {
         result = fun_device_gamepad(p);
     } else {
+        // Version 8's mouse and Wii controllers: not built yet.
+        static const char *const unimplemented[] = { "CLASSIC", "MOUSE", "NUNCHUCK", "WII", NULL };
+        error_if_unimplemented(ep, "DEVICE(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("DEVICE");
     }
     ON_FAILURE_ERROR(result);

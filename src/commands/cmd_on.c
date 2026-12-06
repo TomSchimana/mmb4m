@@ -88,6 +88,8 @@ static MmResult on_error(const char *p) {
         result = on_error_ignore(p2);
     } else if ((p2 = checkstring(p, "SKIP"))) {
         result = on_error_skip(p2);
+    } else if (checkstring(p, "RESTART")) {
+        ERROR_UNIMPLEMENTED("ON ERROR RESTART");  // Version 8's, not built yet.
     } else {
         ERROR_UNKNOWN_SUBCOMMAND("ON ERROR");
     }

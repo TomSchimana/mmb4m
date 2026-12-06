@@ -42,13 +42,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <string.h>
+
 #include "../common/mmb4l.h"
 #include "../common/error.h"
 #include "../common/file.h"
 #include "../common/parse.h"
 
 void cmd_kill(void) {
+    // Version 8's KILL with * or ? in the name, and its ", ALL": not built yet.
+    getargs(&cmdline, 3, DELIM_COMMA);
+    if (argc == 3 && checkstring(argv[2], "ALL")) ERROR_UNIMPLEMENTED("KILL with wildcards");
+    if (argc != 1) ERROR_SYNTAX;
     char *filename = GetTempStrMemory();
-    ON_FAILURE_ERROR(parse_filename(cmdline, filename, STRINGSIZE));
+    ON_FAILURE_ERROR(parse_filename(argv[0], filename, STRINGSIZE));
+    if (strchr(filename, '*') || strchr(filename, '?')) ERROR_UNIMPLEMENTED("KILL with wildcards");
     ON_FAILURE_ERROR(file_delete(filename));
 }

@@ -2436,6 +2436,8 @@ void fun_math(void){
 			} else if((tp=checkstring(&ep[2], "CARG"))){
 				fret=(MMFLOAT)cargf(getComplex(tp));
 				targ=T_NBR;
+			} else if(checkstring(&ep[2], "ARG")){
+				ERROR_UNIMPLEMENTED("MATH(C_ARG)");    // Version 8's name for C_CARG, not built yet.
 			} else if((tp=checkstring(&ep[2], "ADD"))){
 				getargs(&tp,3, DELIM_COMMA);
 				// fixed in PicoMite c1a5645

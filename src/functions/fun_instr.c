@@ -42,6 +42,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "../common/mmb4l.h"
@@ -52,10 +54,28 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 void fun_instr(void) {
     char *s1 = NULL, *s2 = NULL;
     int start = 0;
-    getargs(&ep, 5, DELIM_COMMA);
+    getargs(&ep, 7, DELIM_COMMA);
+
+    // Version 8's regular expressions, INSTR([start,] s$, pattern$, size):
+    // not built yet.
+    if (argc == 7) ERROR_UNIMPLEMENTED("INSTR with a regular expression");
 
     if(argc == 5) {
-        start = getint(argv[0], 1, MAXSTRLEN + 1) - 1;
+        // The first argument is evaluated once: a string there is the
+        // regular expression form, a number the start as getint() takes it.
+        MMFLOAT f = 0.0;
+        MMINTEGER i64 = 0;
+        char *s = NULL;
+        int t = T_NOTYPE;
+        evaluate(argv[0], &f, &i64, &s, &t, false);
+        if (t & T_STR) ERROR_UNIMPLEMENTED("INSTR with a regular expression");
+        const MMINTEGER i = (t & T_NBR) ? FloatToInt64(f) : i64;
+        if (i < 1 || i > MAXSTRLEN + 1) {
+            char buf[STRINGSIZE];
+            sprintf(buf, "%" PRId64 " is invalid (valid is 1 to %d)", i, MAXSTRLEN + 1);
+            error_throw_legacy("$", buf);
+        }
+        start = (int) i - 1;
         s1 = getstring(argv[2]);
         s2 = getstring(argv[4]);
     }

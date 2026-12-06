@@ -130,6 +130,7 @@ static void cmd_autosave_write_file(char *filename, char *buf) {
 
 void cmd_autosave(void) {
     if (CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
+    if (checkstring(cmdline, "APPEND")) ERROR_UNIMPLEMENTED("AUTOSAVE APPEND");  // Version 8's, not built yet.
 
     // AUTOSAVE N file$, as on the CMM2 V6: the same without echoing the input.
     const char *p = cmdline;

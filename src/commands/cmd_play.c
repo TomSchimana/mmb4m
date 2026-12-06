@@ -155,7 +155,15 @@ static MmResult cmd_play_modfile(const char *p) {
 
 /** PLAY MODSAMPLE sample_num, channel_num [, volume] [, sample_rate] */
 static MmResult cmd_play_modsample(const char *p) {
-    getargs(&p, 7, DELIM_COMMA);
+    // Version 8's STOP and CHANGE forms, its LOOP and its pan: not built yet.
+    if (checkstring(p, "STOP")) ERROR_UNIMPLEMENTED("PLAY MODSAMPLE STOP");
+    if (checkstring(p, "CHANGE")) ERROR_UNIMPLEMENTED("PLAY MODSAMPLE CHANGE");
+    getargs(&p, 11, DELIM_COMMA);
+    if (argc >= 5) {
+        const char *q = checkstring(argv[argc - 1], "LOOP");
+        if (q && *q == '\0') ERROR_UNIMPLEMENTED("PLAY MODSAMPLE LOOP");
+    }
+    if (argc == 9) ERROR_UNIMPLEMENTED("PLAY MODSAMPLE pan");
     if (argc != 3 && argc != 5 && argc != 7) return kArgumentCount;
     const uint8_t sample_num = (uint8_t) getint(argv[0], 1, 32);
     const uint8_t channel_num = (uint8_t) getint(argv[2], 1, 4);
@@ -378,6 +386,20 @@ void cmd_play(void) {
         result = cmd_play_volume(p);
     } else if ((p = checkstring(cmdline, "WAV"))) {
         result = cmd_play_wav(p);
+    } else if (checkstring(cmdline, "ARRAY")) {
+        ERROR_UNIMPLEMENTED("PLAY ARRAY");
+    } else if (checkstring(cmdline, "BBC ENVELOPE")) {
+        ERROR_UNIMPLEMENTED("PLAY BBC ENVELOPE");
+    } else if (checkstring(cmdline, "BBC SOUND")) {
+        ERROR_UNIMPLEMENTED("PLAY BBC SOUND");
+    } else if (checkstring(cmdline, "OPL")) {
+        ERROR_UNIMPLEMENTED("PLAY OPL");
+    } else if (checkstring(cmdline, "RELEASE")) {
+        ERROR_UNIMPLEMENTED("PLAY RELEASE");
+    } else if (checkstring(cmdline, "SAMPLE")) {
+        ERROR_UNIMPLEMENTED("PLAY SAMPLE");
+    } else if (checkstring(cmdline, "TTS")) {
+        ERROR_UNIMPLEMENTED("PLAY TTS");
     } else {
         ERROR_UNKNOWN_SUBCOMMAND("PLAY");
     }

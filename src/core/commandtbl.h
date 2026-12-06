@@ -197,6 +197,7 @@ void cmd_triangle(void);
 void cmd_troff(void);
 void cmd_tron(void);
 void cmd_unimplemented(void);
+void error_if_unimplemented(const char *p, const char *command, const char *const *names);
 void cmd_unsupported(void);
 void cmd_xmodem(void);
 
