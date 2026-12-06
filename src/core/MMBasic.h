@@ -199,6 +199,7 @@ void ClearVars(int level);
 void ClearStack(void);
 MmResult ClearRuntime(void);
 extern uint64_t mmb_flags;  // FLAG(), FLAGS, MM.FLAGS
+extern int64_t mmb_persistent;  // SAVE PERSISTENT, MM.PERSISTENT: kept until MMBasic ends
 extern char mmb_end_command[];  // END cmd$, run at the prompt
 extern bool mmb_option_escape;  // OPTION ESCAPE, MM.ESC
 extern bool mmb_option_milliseconds;  // OPTION MILLISECONDS: TIME$ as HH:MM:SS.mmm

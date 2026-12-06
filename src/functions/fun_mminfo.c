@@ -410,6 +410,17 @@ static void mminfo_line(const char *p) {
 }
 
 static void mminfo_option(const char *p) {
+    const char *q;
+    // OPTION PROFILING has no entry in the options table: On or Off, as on the CMM2 V8.
+    if ((q = checkstring(p, "PROFILING"))) {
+        if (!parse_is_end(q)) ERROR_SYNTAX;
+        g_rtn_type = T_STR;
+        g_string_rtn = GetTempStrMemory();
+        strcpy(g_string_rtn, mmb_profiling ? "On" : "Off");
+        CtoM(g_string_rtn);
+        return;
+    }
+
     OptionsDefinition *def = NULL;
     for (def = options_definitions; def->name; def++) {
         if (checkstring(p, (char *) def->name)) break;
@@ -432,7 +443,12 @@ static void mminfo_option(const char *p) {
         case kOptionTypeString:
             g_rtn_type = T_STR;
             g_string_rtn = GetTempStrMemory();
-            ON_FAILURE_ERROR(options_get_string_value(&mmb_options, def->id, g_string_rtn));
+            if (def->id == kOptionAngle) {
+                // As the PicoMite and the CMM2 V8 answer it; OPTION LIST keeps its own case.
+                strcpy(g_string_rtn, mmb_options.angle == kDegrees ? "DEGREES" : "RADIANS");
+            } else {
+                ON_FAILURE_ERROR(options_get_string_value(&mmb_options, def->id, g_string_rtn));
+            }
             CtoM(g_string_rtn);
             break;
 
@@ -523,7 +539,7 @@ static void mminfo_sdcard(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
     g_rtn_type = T_STR;
     g_string_rtn = GetTempStrMemory();
-    strcpy(g_string_rtn, "READY");
+    strcpy(g_string_rtn, "Ready");  // the PicoMite's and the CMM2's word
     CtoM(g_string_rtn);
 }
 
@@ -689,6 +705,19 @@ static void mminfo_writebuff(const char *p) {
                    "MMB4L does not support direct access to display WriteBuff");
 }
 
+int64_t mmb_persistent = 0;
+
+void fun_mmpersistent(void) {
+    g_integer_rtn = mmb_persistent;
+    g_rtn_type = T_INT;
+}
+
+// As on the CMM2 V8, which always has a screen: 1. A window opens on the first drawing.
+void fun_mmdisplay(void) {
+    g_integer_rtn = 1;
+    g_rtn_type = T_INT;
+}
+
 void fun_mmfontheight(void) {
     mminfo_fontheight("");
 }
@@ -742,6 +771,46 @@ static void mminfo_max_vars(const char *p) {
 }
 
 /** MM.INFO(HEAP): free bytes of the heap that holds arrays and strings. */
+// The address of the program in memory, as on the PicoMite and the CMM2; PEEK reads it.
+static void mminfo_program(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_integer_rtn = (MMINTEGER) (uintptr_t) ProgMemory;
+    g_rtn_type = T_INT;
+}
+
+// The bytes of the program in memory, to the two zeros that end it, as on the CMM2 V8.
+static void mminfo_code_size(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    int i = 0;
+    while (i + 1 < PROG_FLASH_SIZE && !(ProgMemory[i] == 0 && ProgMemory[i + 1] == 0)) i++;
+    g_integer_rtn = i + 1;
+    g_rtn_type = T_INT;
+}
+
+// The source lines the program was loaded from, as on the CMM2 V8.
+static void mminfo_lines(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_integer_rtn = program_line_count;
+    g_rtn_type = T_INT;
+}
+
+// FONT ADDRESS n: where font n's data lies; FONT POINTER n: where its entry in
+// the font table lies. As on the PicoMite and the CMM2; PEEK reads both.
+static void mminfo_font_address(const char *p, bool pointer) {
+    const int n = getint(p, 1, FONT_TABLE_SIZE);
+    if (!parse_is_end(skipexpression(p))) ERROR_SYNTAX;
+    g_integer_rtn = pointer
+            ? (MMINTEGER) (uintptr_t) &FontTable[n]
+            : (MMINTEGER) (uintptr_t) FontTable[n];  // here FontTable[n] is font n
+    g_rtn_type = T_INT;
+}
+
+static void mminfo_persistent(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_integer_rtn = mmb_persistent;
+    g_rtn_type = T_INT;
+}
+
 static void mminfo_heap(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
     g_integer_rtn = FreeSpaceOnHeap();
@@ -829,6 +898,8 @@ void fun_mminfo(void) {
         mminfo_cmdline(p);
     } else if ((p = checkstring(ep, "COMPILE"))) {
         mminfo_compile(p);
+    } else if ((p = checkstring(ep, "CODE SIZE"))) {
+        mminfo_code_size(p);
     } else if ((p = checkstring(ep, "CPUSPEED"))) {
         mminfo_cpuspeed(p);
     } else if ((p = checkstring(ep, "CPUTIME"))) {
@@ -859,6 +930,10 @@ void fun_mminfo(void) {
         mminfo_filesize(p);
     } else if ((p = checkstring(ep, "FLASH ADDRESS"))) {
         mminfo_flash_address(p);
+    } else if ((p = checkstring(ep, "FONT ADDRESS"))) {
+        mminfo_font_address(p, false);
+    } else if ((p = checkstring(ep, "FONT POINTER"))) {
+        mminfo_font_address(p, true);
     } else if ((p = checkstring(ep, "FONT"))) {
         mminfo_font(p);
     } else if ((p = checkstring(ep, "FONTHEIGHT"))) {
@@ -871,12 +946,18 @@ void fun_mminfo(void) {
         mminfo_hres(p, true);
     } else if ((p = checkstring(ep, "HPOS"))) {
         mminfo_hpos(p);
+    } else if ((p = checkstring(ep, "LINES"))) {
+        mminfo_lines(p);
     } else if ((p = checkstring(ep, "LINE"))) {
         mminfo_line(p);
     } else if ((p = checkstring(ep, "OPTION"))) {
         mminfo_option(p);
     } else if ((p = checkstring(ep, "PATH"))) {
         mminfo_path(p);
+    } else if ((p = checkstring(ep, "PERSISTENT"))) {
+        mminfo_persistent(p);
+    } else if ((p = checkstring(ep, "PROGRAM"))) {
+        mminfo_program(p);
     } else if ((p = checkstring(ep, "PID"))) {
         mminfo_pid(p);
     } else if ((p = checkstring(ep, "PINNO"))) {

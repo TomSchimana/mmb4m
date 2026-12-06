@@ -152,7 +152,13 @@ static MmResult cmd_save_program(const char *p) {
 void cmd_save(void) {
     MmResult result = kOk;
     const char *p;
-    if ((p = checkstring(cmdline, "COMPRESSED IMAGE"))) {
+    if ((p = checkstring(cmdline, "PERSISTENT"))) {
+        // As on the PicoMite: a number MM.PERSISTENT gives back after RUN, NEW
+        // and the end of a program; there it survives a restart, here it lasts
+        // until MMBasic itself ends.
+        mmb_persistent = getinteger(p);
+        return;
+    } else if ((p = checkstring(cmdline, "COMPRESSED IMAGE"))) {
         result = cmd_save_image(p, kBmpFormat4bppRgb121Rle4);
     } else if ((p = checkstring(cmdline, "IMAGE"))) {
         if (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi

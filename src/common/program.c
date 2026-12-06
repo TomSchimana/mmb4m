@@ -78,6 +78,7 @@ static const char *BAS_FILE_EXTENSIONS[] = { ".bas", ".BAS", ".Bas", ".bas" };
 static const char *INC_FILE_EXTENSIONS[] = { ".inc", ".INC", ".Inc", ".inc" };
 
 char CurrentFile[STRINGSIZE];
+int program_line_count = 0;
 
 typedef struct {
     char from[STRINGSIZE];
@@ -706,6 +707,8 @@ MmResult program_process_file() {
         }
 
         program_file_stack->head->line_num++;
+        // Not the empty read after an #INCLUDE that ended its parent too.
+        if (!streamio_eof(program_file_stack->head->fnbr)) program_line_count++;
         mmb_error_state_ptr->line = program_file_stack->head->line_num;
 
         // Read a program line.
@@ -722,6 +725,7 @@ MmResult program_process_file() {
             char next[STRINGSIZE] = { 0 };
             MMgetline(program_file_stack->head->fnbr, next);
             program_file_stack->head->line_num++;
+            program_line_count++;
             inpbuf[len - 2] = '\0';
             if (FAILED(cstring_cat(inpbuf, next, STRINGSIZE))) {
                 result = kLineTooLong;
@@ -1098,6 +1102,7 @@ MmResult program_load_file(const char *filename) {
     ON_FAILURE_RETURN(ClearRuntime());
 
     program_internal_alloc();
+    program_line_count = 0;
 
     MmResult result = program_open_file(filename2);
     if (SUCCEEDED(result)) result = program_append_header();

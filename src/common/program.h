@@ -52,6 +52,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 extern char CurrentFile[STRINGSIZE];
 
+/** The source lines the last program loaded was read from, its #INCLUDE files too: MM.INFO(LINES). */
+extern int program_line_count;
+
 /** @brief Dumps contents of \p ProgMemory to STDOUT. */
 void program_dump_memory();
 

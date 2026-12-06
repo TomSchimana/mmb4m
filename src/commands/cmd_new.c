@@ -59,6 +59,7 @@ void cmd_new(void) {
     ProgMemory[1] = '\0';
     ProgMemory[2] = '\0';
     CurrentFile[0] = '\0';
+    program_line_count = 0;
     ON_FAILURE_ERROR(ClearRuntime());
     ON_FAILURE_ERROR(SwitchPlatform(kSimulateUnspecified));
     mmb_options.autorun = false;
