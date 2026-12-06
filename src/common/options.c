@@ -251,6 +251,7 @@ OptionsDefinition options_definitions[] = {
     { "F10",         kOptionF10,          kOptionTypeString,  true,  "RUN \"\"\202",            NULL },
     { "F11",         kOptionF11,          kOptionTypeString,  true,  "",                        NULL },
     { "F12",         kOptionF12,          kOptionTypeString,  true,  "",                        NULL },
+    { "Keyboard",    kOptionKeyboard,     kOptionTypeString,  true,  "",                        NULL },
     { "Log",         kOptionLog,          kOptionTypeString,  false, LOG_DEFAULT_VALUE,         options_log_map },
     { "Search Path", kOptionSearchPath,   kOptionTypeString,  true,  "",                        NULL },
     { "Simulate",    kOptionSimulate,     kOptionTypeString,  false, "MMB4L",                   options_simulate_map },
@@ -889,6 +890,10 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
             strcpy(svalue, options->search_path);
             break;
 
+        case kOptionKeyboard:
+            strcpy(svalue, options->keyboard);
+            break;
+
         case kOptionTimezone:
             // As the PicoMite lists it: -5.75, 5.5, 1 or Off.
             if (options->timezone == OPTIONS_TIMEZONE_OFF) {
@@ -1193,6 +1198,19 @@ static MmResult options_set_simulate(Options *options, const char *svalue) {
     return kOk;
 }
 
+// A layout the PicoMite and the CMM2 V8 name (the CMM2's DE is the
+// PicoMite's GR), "None" after OPTION KEYBOARD DISABLE, or "" for the device's.
+static MmResult options_set_keyboard(Options *options, const char *svalue) {
+    static const char *const layouts[] = { "", "None", "US", "UK", "FR", "GR", "IT", "BE", "ES", "BR", NULL };
+    for (const char *const *l = layouts; *l; l++) {
+        if (cstring_casecmp(svalue, *l) == 0) {
+            strcpy(options->keyboard, *l);
+            return kOk;
+        }
+    }
+    return kInvalidValue;
+}
+
 // Off, or hours from UTC, -12 to 14, in whole quarters.
 static MmResult options_set_timezone(Options *options, const char *svalue) {
     if (cstring_casecmp(svalue, "Off") == 0) {
@@ -1335,6 +1353,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionLog:          return options_set_log(options, svalue);
         case kOptionSearchPath:   return options_set_search_path(options, svalue);
         case kOptionSimulate:     return options_set_simulate(options, svalue);
+        case kOptionKeyboard:     return options_set_keyboard(options, svalue);
         case kOptionTimezone:     return options_set_timezone(options, svalue);
 
 #if defined(OPTION_TESTS)

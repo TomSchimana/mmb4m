@@ -470,7 +470,12 @@ static void mminfo_option(const char *p) {
         case kOptionTypeString:
             g_rtn_type = T_STR;
             g_string_rtn = GetTempStrMemory();
-            if (def->id == kOptionAutorun) {
+            if (def->id == kOptionKeyboard) {
+                // As the boards answer it: unset, the device's own (the CMM2's
+                // UK, the PicoMite's US); "" after DISABLE.
+                strcpy(g_string_rtn, !mmb_options.keyboard[0] ? (mmb_options.simulate == kSimulateCmm2 ? "UK" : "US")
+                                     : strcmp(mmb_options.keyboard, "None") == 0 ? "" : mmb_options.keyboard);
+            } else if (def->id == kOptionAutorun) {
                 // As the CMM2 V8 answers it; OPTION LIST adds NoReset.
                 strcpy(g_string_rtn, mmb_options.autorun ? "On" : "Off");
             } else if (def->id == kOptionAngle) {

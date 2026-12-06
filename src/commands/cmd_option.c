@@ -296,6 +296,50 @@ static void cmd_option_default_colours(const char *p) {
     if (graphics_current) ON_FAILURE_ERROR(graphics_cls(graphics_current, graphics_bcolour));
 }
 
+// OPTION KEYBOARD layout [, capslock] [, numlock] [, repeatstart] [, repeatrate],
+// as on the PicoMite and the CMM2 V8: the layout is saved and MM.INFO(OPTION
+// KEYBOARD) names it; the Mac's keyboard keeps its own layout, so the rest is
+// checked and has no effect. DISABLE is kept; I2C and PICOCALC configure a
+// board's keyboard.
+static void cmd_option_keyboard(const char *p) {
+    getargs(&p, 9, DELIM_COMMA);
+    if (argc < 1 || argc % 2 == 0) ERROR_SYNTAX;
+    const char *svalue;
+    if (checkstring(argv[0], "DISABLE")) {
+        if (argc != 1) ERROR_SYNTAX;
+        svalue = "None";
+    } else if (checkstring(argv[0], "I2C") || checkstring(argv[0], "PICOCALC")) {
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
+        return;
+    } else if (checkstring(argv[0], "DE")) {
+        svalue = "GR";  // the CMM2 V8 answers GR for it, as the PicoMite names it
+    } else {
+        static const char *const layouts[] = { "US", "UK", "FR", "GR", "IT", "BE", "ES", "BR", NULL };
+        const char *const *l = layouts;
+        while (*l && !checkstring(argv[0], (char *) *l)) l++;
+        if (!*l) ERROR_SYNTAX;
+        svalue = *l;
+    }
+    // capslock, numlock, repeat start, repeat rate: the PicoMite's PS/2 keyboard
+    // takes codes, a USB keyboard (the CMM2 V8, the PicoMiteVGAUSB) milliseconds;
+    // without a board's -s either.
+    const bool usb = mmb_options.simulate == kSimulateCmm2 || mmb_options.simulate == kSimulatePicomiteVgaUsb;
+    const bool ps2 = !usb && mmb_options.simulate != kSimulateUnspecified
+                     && mmb_options.simulate != kSimulateMmb4l && mmb_options.simulate != kSimulateMmb4w;
+    const int min[4] = { 0, 0, usb ? 100 : 0, usb ? 25 : 0 };
+    const int max[4] = { 1, 1, ps2 ? 3 : 2000, ps2 ? 31 : 2000 };
+    for (int a = 2; a < argc; a += 2) {
+        if (*argv[a]) (void) getint(argv[a], min[a / 2 - 1], max[a / 2 - 1]);
+    }
+    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionKeyboard, svalue));
+    MmResult result = options_save(&mmb_options, options_filename);
+    if (FAILED(result)) {
+        display_puts("Warning: failed to save options: ");
+        display_puts(mmresult_to_string(result));
+        display_puts("\r\n");
+    }
+}
+
 // OPTION AUTORUN ON | OFF | n [, NORESET], as on the CMM2 V8: ON runs
 // AUTORUN.BAS from MMBasic's own directory when MMBasic starts without a
 // program, as a board does at power-up; n, a flash slot's program, needs the
@@ -408,7 +452,7 @@ void cmd_option(void) {
         if (argc > 1) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
     if ((p = checkstring(cmdline, "KEYBOARD"))) {
-        // Ignored for now.
+        cmd_option_keyboard(p);
     } else if ((p = checkstring(cmdline, "ESCAPE"))) {
         // As on the PicoMite: string constants take escape sequences until the program ends.
         if (!parse_is_end(p)) ERROR_SYNTAX;
