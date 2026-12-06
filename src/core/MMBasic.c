@@ -1664,6 +1664,12 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
             p += tokensize(funtok);
             t = T_NOTYPE;
             p = getvalue(p, &f, &i64, &s, &ro, &t);                     // get the next value
+            // fixed in PicoMite ad6d52f
+            // The powers that follow the value are applied before it is
+            // negated, left to right as doexpr() applies them: -2^2 is
+            // -(2^2) = -4, and -2^3^2 is -((2^3)^2) = -64.
+            while (ro != E_END && tokenfunction(ro) == op_exp)
+                p = doexpr(p, &f, &i64, &s, &ro, &t);
             if (t & T_NBR)
                 f = -f;                                                 // negate the MMFLOAT returned
             else if (t & T_INT)
