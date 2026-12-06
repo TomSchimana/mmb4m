@@ -706,9 +706,26 @@ static void mminfo_vpos(const char *p) {
     g_integer_rtn = vpos;
 }
 
-static void mminfo_writebuff(const char *p) {
-    error_throw_ex(kUnsupportedParameterOnCurrentDevice,
-                   "MMB4L does not support direct access to display WriteBuff");
+// The PicoMite's and the CMM2's hardware, firmware memory and network: their
+// MM.INFO selectors stop with "Not supported on this platform". STACK FREE,
+// the V8 threads' selector, is not the hardware's STACK.
+static bool mminfo_is_hardware(const char *p) {
+    static const char *const hardware[] = {
+        "ADC DMA", "ADC", "BATTERY", "BIOS", "BLUETOOTH", "BOOT COUNT", "BOOT",
+        "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "FLASHTOP", "HARDWARE",
+        "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "IP ADDRESS", "LCD320",
+        "LCDPANEL", "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
+        "OVERRUN", "PIN", "PIO RX DMA", "PIO TX DMA", "PSRAM", "PSRAM SIZE",
+        "PWM COUNT", "PWM DUTY", "PWM SLICE", "RESET", "RTC", "SCREENBUFF", "SCROLL",
+        "SERIAL", "SPEAKER", "SPI SPEED", "STACK", "STACKPEAK", "SYSTEM HEAP",
+        "SYSTEM I2C", "SYSTICK", "TCP PORT", "TCP REQUEST", "TCPIP STATUS", "TELNET",
+        "TLSHEAP", "TLSHEAPERR", "TLSHEAPMAX", "TOUCH", "UDP PORT", "USBDRIVE",
+        "VALID CPUSPEED", "WIFI STATUS", "WRITEBUFF", NULL };
+    if (checkstring(p, "STACK FREE")) return false;
+    for (const char *const *h = hardware; *h; h++) {
+        if (checkstring(p, (char *) *h)) return true;
+    }
+    return false;
 }
 
 int64_t mmb_persistent = 0;
@@ -986,8 +1003,6 @@ void fun_mminfo(void) {
         mminfo_vres(p, true);
     } else if ((p = checkstring(ep, "VPOS"))) {
         mminfo_vpos(p);
-    } else if ((p = checkstring(ep, "WRITEBUFF"))) {
-        mminfo_writebuff(p);
     } else if ((p = checkstring(ep, "UPTIME"))) {
         mminfo_uptime(p);
     } else if ((p = checkstring(ep, "VARCNT"))) {
@@ -1012,6 +1027,8 @@ void fun_mminfo(void) {
         mminfo_fast_time(p);
     } else if ((p = checkstring(ep, "FONTCOUNT"))) {
         mminfo_fontcount(p);
+    } else if (mminfo_is_hardware(ep)) {
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");
     }
