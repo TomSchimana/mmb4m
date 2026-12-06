@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.1
+
+Commands, functions and options of version 8 that MMB4M does not have yet now say so. A program stops with `Unimplemented: THREAD` instead of `Unknown command`, and can catch it.
+
+```basic
+ON ERROR SKIP
+THREAD START worker
+IF MM.ERRNO THEN PRINT MM.ERRMSG$
+```
+
+### Changes that can affect your programs
+
+- `THREAD`, `TYPE`, `STRUCT`, `VAR`, `MAP`, `FRAME`, `TILE`, `FILL`, `MOUSE`, `TOUCH` and the other new words of version 8 are taken. A variable or subroutine with such a name must be renamed, as on version 8.
+- `KILL` and `COPY` with `*` or `?` in the name stop with `Unimplemented`.
+
+### Also
+
+- `OPTION Y_AXIS`, `LEGACY`, `GUI CONTROLS` and the other version 8 options still to come say `Unimplemented` instead of `Unknown option`.
+- So do `PLAY SAMPLE`, `GUI SLIDER`, `SPRITE STATIC`, `FRAMEBUFFER LAYER TOP`, `MM.INFO(THREAD)`, `ON ERROR RESTART`, a regular expression in `INSTR` and the other version 8 forms of commands MMB4M has.
+- `COLOUR MAP`, `REFRESH` and `WII` are commands only under the PicoMite's `-s`.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.3.0
 
 This version brings the Mac a large step closer to MMBasic version 8 on the PicoMite and the Colour Maximite 2. Hardware commands stop with `Not supported on this platform`. Programs run faster.
@@ -36,7 +59,7 @@ IF MM.ERRNO THEN PRINT MM.ERRMSG$
 
 - `OPTION AUTORUN ON` runs `AUTORUN.BAS` from `~/.config/mmbasic` when you start `mmbasic` without a program.
 - `DATE$ =` and `TIME$ =` set the date and time.
-- The options version 8 programs set are accepted, among them `OPTION DEFAULT COLOURS`, `LOGGING`, `TIMEZONE` and `KEYBOARD`.
+- `OPTION DEFAULT COLOURS`, `LOGGING`, `TIMEZONE`, `KEYBOARD` and many other options version 8 programs set are accepted.
 - `MM.INFO` knows the version 8 values, among them `PROGRAM`, `LINES` and `MINHEAP`.
 - `LIST COLLISIONS` and `LIST PROFILE CSV`.
 
