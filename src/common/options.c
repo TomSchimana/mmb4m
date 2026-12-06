@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include <assert.h>
+#include <ctype.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -192,12 +193,12 @@ const NameOrdinalPair options_simulate_map[] = {
 
 // The PicoMite's options (077febf core/MM_Misc.c cmd_option) and the CMM2
 // V8's for their hardware, and those of OPTION settings that only a board
-// keeps: DEFAULT MODE, RESOLUTION, PIN and STATUS. A word covers the longer
-// forms that start with it (RTC AUTO, VGA PINS ...).
+// keeps: RESOLUTION, PIN and STATUS. A word covers the longer forms that
+// start with it (RTC AUTO, VGA PINS ...).
 const char *const options_hardware[] = {
     "AUTOREFRESH", "BACKLIGHT", "BASELINE", "BAUDRATE", "BLUETOOTH", "CACHE",
     "CDC POLL RATE", "CONSOLE PORT", "COUNT", "CPUSPEED", "CYW43 PINS",
-    "DEFAULT MODE", "DS3231", "DVI", "FLASH", "GPS", "HDMI PINS", "HEARTBEAT",
+    "DS3231", "DVI", "FLASH", "GPS", "HDMI PINS", "HEARTBEAT",
     "HORIZONTAL", "KEYBOARD PINS", "KEYBOARD REPEAT", "LCD SPI", "LCD320",
     "LCDPANEL", "LOCAL KEYBOARD", "MODBUFF", "MOUSE", "OVERCLOCK", "PICO", "PIN",
     "POWER", "PS2 PINS", "PSRAM PIN", "RADIO", "RAM", "RESOLUTION", "RTC", "SD",
@@ -229,6 +230,7 @@ OptionsDefinition options_definitions[] = {
     { "Console",     kOptionConsole,      kOptionTypeString,  false, "Serial",                  options_console_map },
     { "Continuation Lines", kOptionContinuationLines, kOptionTypeBoolean, true, "Off",            NULL },
     { "Default Colours", kOptionDefaultColours, kOptionTypeString, true, "",                    NULL },
+    { "Default Mode", kOptionDefaultMode, kOptionTypeString,  true,  "",                        NULL },
     { "Default",     kOptionDefaultType,  kOptionTypeString,  false, "Float",                   options_default_type_map },
 #if defined(__ANDROID__) || defined(_WIN32) || defined(__APPLE__)
     { "Editor",      kOptionEditor,       kOptionTypeString,  true,  "Internal",                options_editor_map },
@@ -818,6 +820,16 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
             }
             break;
 
+        case kOptionDefaultMode:
+            if (options->default_mode) {
+                sprintf(svalue, options->default_depth == 16 ? "%d, 16 for %s" : "%d for %s",
+                        options->default_mode,
+                        options_simulate_to_string(options->default_mode_device));
+            } else {
+                svalue[0] = '\0';
+            }
+            break;
+
         case kOptionDefaultType:
             assert(options->default_type == T_INT
                     || options->default_type == T_NBR
@@ -1013,6 +1025,43 @@ static MmResult options_set_default_colours(Options *options, const char *svalue
     options->default_colours = true;
     options->default_fc = options_colour_rgbs[fc];
     options->default_bc = options_colour_rgbs[bc];
+    return kOk;
+}
+
+// "" for mode 1, or "mode[, depth] for device", depth 8 or 16, device a name
+// -s takes: each board keeps its own, so the mode holds for that device only.
+// Which modes a device has is checked where the mode is set and where it is
+// used.
+static MmResult options_set_default_mode(Options *options, const char *svalue) {
+    const char *p = svalue;
+    while (*p == ' ') p++;
+    if (!*p) {
+        options->default_mode = 0;
+        options->default_depth = 8;
+        return kOk;
+    }
+    char *end = NULL;
+    const long mode = strtol(p, &end, 10);
+    if (end == p || mode < 1 || mode > 99) return kInvalidValue;
+    long depth = 8;
+    while (*end == ' ') end++;
+    if (*end == ',') {
+        p = end + 1;
+        depth = strtol(p, &end, 10);
+        if (end == p || (depth != 8 && depth != 16)) return kInvalidValue;
+        while (*end == ' ') end++;
+    }
+    if (tolower((unsigned char) end[0]) != 'f' || tolower((unsigned char) end[1]) != 'o'
+            || tolower((unsigned char) end[2]) != 'r' || end[3] != ' ') {
+        return kInvalidValue;
+    }
+    end += 4;
+    while (*end == ' ') end++;
+    const int device = options_simulate_from_string(end);
+    if (device <= kSimulateUnspecified) return kInvalidValue;
+    options->default_mode = (int) mode;
+    options->default_depth = (int) depth;
+    options->default_mode_device = (OptionsSimulate) device;
     return kOk;
 }
 
@@ -1243,6 +1292,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionCompile:      return options_set_compile(options, svalue);
         case kOptionConsole:      return options_set_console(options, svalue);
         case kOptionDefaultColours: return options_set_default_colours(options, svalue);
+        case kOptionDefaultMode:  return options_set_default_mode(options, svalue);
         case kOptionDefaultType:  return options_set_default_type(options, svalue);
         case kOptionEditor:       return options_set_editor(options, svalue);
         case kOptionExplicitType: return options_set_explicit_type(options, svalue);

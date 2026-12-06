@@ -77,6 +77,7 @@ typedef enum {
     kOptionConsole,
     kOptionContinuationLines,
     kOptionDefaultColours, // Ahead of kOptionDefaultType, so "Default" does not take its name.
+    kOptionDefaultMode,    // Likewise.
     kOptionDefaultType,
     kOptionEditor,
     kOptionExplicitType,
@@ -208,6 +209,9 @@ typedef struct {
     bool default_colours;     // OPTION DEFAULT COLOURS set: default_fc and default_bc replace the device's
     uint32_t default_fc;      // One of the PicoMite's 16 colours (options_colour_map), as the drawing takes it
     uint32_t default_bc;
+    int default_mode;         // OPTION DEFAULT MODE: the mode a program starts in, 0 for mode 1
+    int default_depth;        // Its colour depth, 8 or 16 (the CMM2 V8's; MMB4M draws in 32 bits)
+    OptionsSimulate default_mode_device;  // The -s device it was set for, and holds for
 
 #if defined OPTION_TESTS
     bool    zboolean;

@@ -296,6 +296,47 @@ static void cmd_option_default_colours(const char *p) {
     if (graphics_current) ON_FAILURE_ERROR(graphics_cls(graphics_current, graphics_bcolour));
 }
 
+// OPTION DEFAULT MODE n [, depth], the mode every program starts in, saved
+// for the -s device it is set on (each board keeps its own): on the CMM2 V8
+// one of its start modes, depth 8 or 16, at the prompt only; on the PicoMite
+// VGA and HDMI one of their modes. In effect at once.
+static void cmd_option_default_mode(const char *p) {
+    if (!mmb_features.has_cmd_mode) {
+        // Name the devices that have MODE instead of only refusing, as MODE does.
+        error_throw_ex(kError, "Unsupported on current device/platform. OPTION DEFAULT MODE "
+                       "needs mmbasic -s CMM2, MMB4W, PicoMiteVGA, PicoMiteVGAUSB or PicoMiteHDMI");
+    }
+    getargs(&p, 3, DELIM_COMMA);
+    int mode = 1, depth = 8;
+    if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
+        if (argc != 1 && argc != 3) ERROR_SYNTAX;
+        if (CurrentLinePtr) error_throw_legacy("Invalid in a program");
+        if (argc == 3) depth = getinteger(argv[2]);
+        if (depth != 8 && depth != 16) error_throw_legacy("Colour depth must be 8 or 16");
+        mode = getinteger(argv[0]);
+        if (!default_mode_valid(mode)) error_throw_legacy("Invalid mode");
+        if (depth == 16 && (mode == 15 || mode == 16)) {
+            error_throw_ex(kError, "Mode % has 8-bit colour only", mode);
+        }
+    } else {
+        if (argc != 1) ERROR_SYNTAX;
+        mode = getint(argv[0], 1, mmb_features.graphics_type == kGraphicsTypePicomiteHdmi
+                ? MAX_PICOMITE_HDMI_MODE : MAX_PICOMITE_VGA_MODE);
+    }
+
+    char svalue[64];
+    sprintf(svalue, depth == 16 ? "%d, 16 for %s" : "%d for %s", mode,
+            options_simulate_to_string(mmb_options.simulate));
+    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionDefaultMode, svalue));
+    MmResult result = options_save(&mmb_options, options_filename);
+    if (FAILED(result)) {
+        display_puts("Warning: failed to save options: ");
+        display_puts(mmresult_to_string(result));
+        display_puts("\r\n");
+    }
+    ON_FAILURE_ERROR(graphics_set_mode(mode, 32, RGB_BLACK));
+}
+
 // OPTION TIMEZONE hours | OFF, as on the PicoMite: the offset from UTC, -12 to
 // 14 hours in whole quarters, saved. Its WiFi boards set their clock by NTP in
 // it; the clock here is the host's, in the host's own zone, so it is kept only.
@@ -366,6 +407,8 @@ void cmd_option(void) {
         }
     } else if ((p = checkstring(cmdline, "DEFAULT COLOURS")) || (p = checkstring(cmdline, "DEFAULT COLORS"))) {
         cmd_option_default_colours(p);
+    } else if ((p = checkstring(cmdline, "DEFAULT MODE"))) {
+        cmd_option_default_mode(p);
     } else if ((p = checkstring(cmdline, "TIMEZONE"))) {
         cmd_option_timezone(p);
     } else if ((p = checkstring(cmdline, "LOCAL VARIABLES"))) {

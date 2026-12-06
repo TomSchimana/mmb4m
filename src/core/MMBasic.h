@@ -219,6 +219,7 @@ void profile_report(void);
 bool profile_line_stats(const char *p, uint32_t *count, int64_t *ns);
 MmResult SwitchPlatform(OptionsSimulate platform);
 bool keyword_on_device(unsigned char devices);
+bool default_mode_valid(unsigned mode);
 extern OptionsSimulate keyword_device;
 void *DoExpression(const char *p, int *t);
 const char *evaluate(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, int *ta, int noerror);
