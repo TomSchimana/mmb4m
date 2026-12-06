@@ -12,9 +12,13 @@ The devices are `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB`, `PicoCalc` and 
 
 ## What comes back
 
-`MODE`, which opens a window: `MODE 1` gives 640 by 480. The drawing commands, `FRAMEBUFFER`, `PLAY` and `KEYDOWN`.
+`MODE`, which opens a window: `MODE 1` gives 640 by 480. The drawing commands, `FRAMEBUFFER`, `PLAY` and `KEYDOWN`. On `PicoMiteVGA` and `PicoMiteHDMI`, `OPTION DEFAULT MODE n` sets the mode every program starts in as that device, and is kept; each device keeps its own.
 
-`MM.DEVICE$` and `MM.INFO$(DEVICE)` report the simulated device, which is what most programs check. `MM.INFO$(DEVICE X)` still reports the real one. `PicoCalc` reports `PicoMite` as the device and `PicoCalc` as the platform.
+The commands only a PicoMite has, such as `LCD`, `PIO` or `KEYPAD`, are commands in these modes only; elsewhere their names are free for variables, see [Compatibility](compatibility.md).
+
+`MM.DEVICE$` and `MM.INFO$(DEVICE)` report the simulated device, which is what most programs check. `MM.INFO$(DEVICE X)` still reports the real one. `PicoCalc` reports `PicoMite` as the device and `PicoCalc` as the platform. `OPTION PLATFORM name$` sets the platform's name for the device you are running as.
+
+Enter gives a program reading `INKEY$` a `CHR$(13)`. `OPTION CRLF` changes it.
 
 ## What does not
 

@@ -81,7 +81,7 @@ Untested on a Mac.
 
 ### Errors
 
-`MM.INFO(ERRNO)` and `MM.INFO$(ERRMSG)` carry the last error, and `ERRMSG` includes the `Error in line n:` prefix. With a number after it, `MM.INFO$(ERRMSG 2)` gives the standard message for that error number, for 1 to 255 the C library texts.
+`MM.INFO(ERRNO)` and `MM.INFO$(ERRMSG)` carry the last error; `ERRMSG` is the message alone, as `MM.ERRMSG$` is, and the line is `MM.ERRLINE`. With a number after it, `MM.INFO$(ERRMSG 2)` gives the standard message for that error number, for 1 to 255 the C library texts.
 
 ### Files
 

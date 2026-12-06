@@ -18,13 +18,19 @@ Most of `OPTION` behaves as the PicoMite manual says. These are the ones that ma
 
 `OPTION EDITOR` picks what `EDIT` opens, see [editing programs](editor.md).
 
-`OPTION AUDIO OFF` silences everything. Audio interrupts stop firing with it. On a PicoMite the same option assigns the audio pins, and a Colour Maximite 2 has no `OPTION AUDIO` at all.
+`OPTION AUTORUN ON` runs `AUTORUN.BAS` from MMBasic's directory (see [Running MMB4M](running.md)) whenever you start `mmbasic` without a program, as a Colour Maximite 2 does when it is switched on. `OPTION AUTORUN OFF` stops it. A flash slot's number, which a PicoMite takes in its place, answers `Not supported on this platform`.
 
-`OPTION ESCAPE` lets string constants and quoted `DATA` take escape sequences such as `\n`. `OPTION MILLISECONDS ON` adds milliseconds to `TIME$`. `OPTION PROFILING ON` counts what the program runs and prints a report at `END`, and `LIST PROFILE` then shows it line by line. `OPTION CONTINUATION LINES ON` makes `LIST` split long lines with ` _` and joins such lines again when a program loads. All four work as on the PicoMite.
+`OPTION AUDIO OFF` silences everything. Audio interrupts stop firing with it. `OPTION AUDIO` with pins answers `Not supported on this platform`. `MM.INFO(OPTION AUDIO)` answers `DAC` under `-s CMM2`, `PWM` under the PicoMite devices and 0 or 1 otherwise.
+
+`OPTION DEFAULT COLOURS fc [, bc]` sets the colours every program starts in, by name. `OPTION LOGGING ON` writes each error message to `log.txt` until the program ends. `OPTION CRLF CR`, `LF` or `CRLF` sets what Enter gives a program reading `INKEY$`, see [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
+
+## Version 8 options that change nothing here
+
+`OPTION TIMEZONE`, `OPTION KEYBOARD`, `OPTION COMPILE`, `NOCHECK`, `SYMBOLS` and `LOCAL VARIABLES` are accepted and have no effect. `MM.INFO(OPTION KEYBOARD)` names the layout you set. `OPTION PLATFORM name$` sets what `MM.INFO(PLATFORM)` answers for the device you are running as.
 
 ## Keeping them
 
-Some options are kept. `OPTION EDITOR`, `OPTION AUDIO`, `OPTION AUTOSCALE`, `OPTION TAB`, `OPTION CONTINUATION LINES`, the function keys and a few more are written to `~/.mmbasic/mmbasic.options` the moment you set them and hold for every later start. `OPTION CODEPAGE`, `OPTION SIMULATE` and `OPTION PROFILING` last until you quit. `OPTION ESCAPE` and `OPTION MILLISECONDS` belong to the program that sets them and are cleared by the next `RUN`.
+Some options are kept. `OPTION EDITOR`, `OPTION AUDIO`, `OPTION AUTOSCALE`, `OPTION TAB`, `OPTION CONTINUATION LINES`, `OPTION AUTORUN`, `OPTION DEFAULT COLOURS`, `OPTION DEFAULT MODE`, `OPTION TIMEZONE`, `OPTION KEYBOARD`, `OPTION PLATFORM`, the function keys and a few more are written to `mmbasic.options` in MMBasic's directory (see [Running MMB4M](running.md)) the moment you set them and hold for every later start. `OPTION CODEPAGE`, `OPTION SIMULATE` and `OPTION PROFILING` last until you quit. `OPTION ESCAPE` and `OPTION MILLISECONDS` belong to the program that sets them and are cleared by the next `RUN`.
 
 ```basic
 OPTION LIST

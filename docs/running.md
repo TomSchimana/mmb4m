@@ -14,7 +14,7 @@ mmbasic -h                # all options
 
 `-s` takes one of these devices: `MMB4L`, the default, `MMB4W` for MMBasic for Windows, `CMM2` for the Colour Maximite 2, `PicoCalc`, `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB` and `GameMite`. `mmbasic -h` lists them too. What simulating a device brings back is on [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
 
-Nothing is logged unless you ask. `-l Info` or `-l Debug` writes `mmb4l.log` into the working directory. `MMDIR` in your environment does the same as `-d`.
+Nothing is logged unless you ask. `-l Info` or `-l Debug` writes `mmb4l.log` into MMBasic's directory, described below. `MMDIR` in your environment does the same as `-d`.
 
 Programs open files by bare name, relative to the working directory.
 
@@ -48,7 +48,7 @@ ln -sfn "$PWD/bin/mmbasic" ~/bin/mmbasic
 
 ## Your settings
 
-MMBasic keeps its own things in `~/.mmbasic/`: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration lives there too if you installed it. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
+MMBasic keeps its own things in one directory, `~/.config/mmbasic/`, or under `$XDG_CONFIG_HOME` if you set that: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration and an `AUTORUN.BAS` (see [Options](options.md)) live there too if you put them there. If you already have a `~/.mmbasic/` from an earlier version, MMBasic keeps using that instead, so nothing is lost. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
 
 ## At the prompt
 

@@ -18,11 +18,11 @@ There is no program in flash memory. The current program is a file on disk, and 
 
 ## Hardware
 
-A Mac has no pins and no flash memory of the microcontroller kind. `SETPIN`, `PIN`, `PULSE` and `FLASH` answer `Unsupported on current device/platform`. The PicoMite's commands for buses, sensors, LEDs and displays, such as `I2C`, `SPI` or `WS2812`, do not exist here at all.
+A Mac has no pins and no flash memory of the microcontroller kind. `SETPIN`, `PIN`, `PULSE` and `FLASH` answer `Unsupported on current device/platform`. The commands for buses, sensors, LEDs and displays, such as `I2C`, `SPI` or `WS2812`, stop with `Not supported on this platform`, see [Compatibility](compatibility.md).
 
 Game controllers connected to the Mac are read with `DEVICE GAMEPAD` instead of the PicoMite's `GAMEPAD`, see [What MMB4M adds](commands.md).
 
-`CSUB` and `CFUNCTION` blocks load and are skipped. They hold machine code for the processor of the device they were written for, so calling one stops the program with `Unsupported on current device/platform`.
+`CSUB` and `CFUNCTION` blocks load and are skipped. They hold machine code for the processor of the device they were written for, so calling one stops the program with `Not supported on this platform`.
 
 ## Serial ports
 
@@ -31,3 +31,5 @@ MMBasic offers rates up to 4000000 baud. macOS defines nothing above 230400, so 
 ## Timing
 
 macOS is not a real-time system, so `PAUSE`, `SETTICK` and anything else on the clock vary more than on a microcontroller. A program tuned to the frame timing of a Colour Maximite 2 will not keep the same rhythm. `SETTICK FAST` does not exist here.
+
+`DATE$ =` and `TIME$ =` set the clock that `DATE$`, `TIME$` and `NOW` read until you quit MMBasic, to any time from 1970 to 2261. The Mac's own clock is not touched, and `TIMER` and `PAUSE` keep running as before.

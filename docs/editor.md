@@ -56,7 +56,7 @@ The names that matter on a Mac are `INTERNAL`, `VIM`, `NANO`, `VSCODE` and `SUBL
 
 MMBasic starts the editor through `sh` with the `PATH` of the terminal you started it from, and never reads `.zshrc`, so shell aliases do not apply.
 
-The setting is kept: it goes into `~/.mmbasic/mmbasic.options` the moment you set it and holds for every later start. `OPTION RESET EDITOR` puts the internal editor back. `Error: Editor could not be run` means the kept setting names a program the shell cannot find.
+The setting is kept: it goes into `mmbasic.options` in MMBasic's directory, see [Running MMB4M](running.md), the moment you set it and holds for every later start. `OPTION RESET EDITOR` puts the internal editor back. `Error: Editor could not be run` means the kept setting names a program the shell cannot find.
 
 With an external editor, MMBasic takes the file back when you close the editor. No key runs the program from there. If you rename the file while saving, MMBasic does not notice and keeps the old name as the current program file.
 
@@ -70,13 +70,14 @@ brew install nano
 
 `nano --version` shows which one is on the `PATH`: GNU nano prints a version, pico opens an empty buffer.
 
-The two files under `resources/` give GNU nano 4.8 and later the key layout of the MMBasic editor and syntax colouring for BASIC:
+`resources/mmbasic.nanorc` gives GNU nano 4.8 and later the key layout of the MMBasic editor and syntax colouring for BASIC. Copy it into MMBasic's directory, see [Running MMB4M](running.md):
 
 ```sh
-mkdir -p ~/.mmbasic
-cp resources/mmbasic.nanorc ~/.mmbasic/
-cp resources/mmbasic.syntax.nanorc ~/.mmbasic/
+mkdir -p ~/.config/mmbasic
+cp resources/mmbasic.nanorc ~/.config/mmbasic/
 ```
+
+If you have a `~/.mmbasic/` from an earlier version, copy it there instead. `resources/mmbasic.syntax.nanorc` holds the colouring alone, for a nano set up your own way.
 
 ```
 Ctrl+A              help

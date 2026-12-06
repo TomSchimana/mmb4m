@@ -8,6 +8,7 @@ MMB4M runs MMBasic programs on a Mac. These pages describe what is special about
 | --- | --- |
 | [Manuals](manuals.md) | Where the full description of MMBasic is, and which manual applies to what |
 | [Running MMB4M](running.md) | The first launch, the command line, the prompt and where your settings live |
+| [Compatibility](compatibility.md) | What runs everywhere, what needs `-s`, and what a Mac recognises but cannot run |
 | [Differences](differences.md) | What works differently on a Mac and what a Mac cannot do |
 | [What MMB4M adds](commands.md) | What a Mac can do that a PicoMite or a Colour Maximite 2 cannot |
 | [Limits](limits.md) | How much memory, how many variables, files and loops a program gets |
