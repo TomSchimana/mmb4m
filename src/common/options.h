@@ -97,6 +97,7 @@ typedef enum {
     kOptionSimulate,
     kOptionSyntaxHighlight,
     kOptionTab,
+    kOptionTimezone,
 #if defined(OPTION_TESTS)
     kOptionZBoolean,
     kOptionZFloat,
@@ -159,6 +160,9 @@ typedef enum {
 
 typedef enum { kTitle, kLower, kUpper } OptionsListCase;
 
+/** OPTION TIMEZONE OFF; otherwise -48 to 56 quarter hours. */
+#define OPTIONS_TIMEZONE_OFF  127
+
 /** OPTION COMPILE, as on the PicoMite and the CMM2: kept, but there is no compiler here. */
 typedef enum { kCompileOff, kCompileOn, kCompileShadow } OptionsCompile;
 
@@ -188,6 +192,7 @@ typedef struct {
     OptionsSimulate simulate;
     bool syntax_highlight;
     char tab;
+    int timezone;             // OPTION TIMEZONE in quarter hours from UTC, or OPTIONS_TIMEZONE_OFF
     bool continuation_lines;  // OPTION CONTINUATION LINES, as on the PicoMite
     bool default_colours;     // OPTION DEFAULT COLOURS set: default_fc and default_bc replace the device's
     uint32_t default_fc;      // One of the PicoMite's 16 colours (options_colour_map), as the drawing takes it

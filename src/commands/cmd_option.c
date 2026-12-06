@@ -44,6 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <stdbool.h>
 
 #include "../common/mmb4l.h"
@@ -289,6 +290,31 @@ static void cmd_option_default_colours(const char *p) {
     if (graphics_current) ON_FAILURE_ERROR(graphics_cls(graphics_current, graphics_bcolour));
 }
 
+// OPTION TIMEZONE hours | OFF, as on the PicoMite: the offset from UTC, -12 to
+// 14 hours in whole quarters, saved. Its WiFi boards set their clock by NTP in
+// it; the clock here is the host's, in the host's own zone, so it is kept only.
+static void cmd_option_timezone(const char *p) {
+    if (CurrentLinePtr) error_throw_legacy("Invalid in a program");
+    char svalue[16];
+    const char *q;
+    if ((q = checkstring(p, "OFF"))) {
+        if (!parse_is_end(q)) ERROR_SYNTAX;
+        strcpy(svalue, "Off");
+    } else {
+        const MMFLOAT h = getnumber(p);
+        if (h < -12.0 || h > 14.0) error_throw_legacy("Invalid Time Offset");
+        if (h * 4 != floor(h * 4)) error_throw_legacy("Time offset must be in quarter hours");
+        sprintf(svalue, "%g", (double) h);
+    }
+    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionTimezone, svalue));
+    MmResult result = options_save(&mmb_options, options_filename);
+    if (FAILED(result)) {
+        display_puts("Warning: failed to save options: ");
+        display_puts(mmresult_to_string(result));
+        display_puts("\r\n");
+    }
+}
+
 void cmd_option(void) {
     const char *p;
     if ((p = checkstring(cmdline, "KEYBOARD"))) {
@@ -321,6 +347,8 @@ void cmd_option(void) {
         }
     } else if ((p = checkstring(cmdline, "DEFAULT COLOURS")) || (p = checkstring(cmdline, "DEFAULT COLORS"))) {
         cmd_option_default_colours(p);
+    } else if ((p = checkstring(cmdline, "TIMEZONE"))) {
+        cmd_option_timezone(p);
     } else if ((p = checkstring(cmdline, "LOCAL VARIABLES"))) {
         // As on the CMM2 V8: the PicoMite's size of its region for local
         // variables; MMB4M's table is not split, so it has no effect.

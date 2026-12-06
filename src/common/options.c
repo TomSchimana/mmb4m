@@ -226,6 +226,7 @@ OptionsDefinition options_definitions[] = {
     { "Simulate",    kOptionSimulate,     kOptionTypeString,  false, "MMB4L",                   options_simulate_map },
     { "Syntax Highlight", kOptionSyntaxHighlight, kOptionTypeBoolean, true, "On",               NULL },
     { "Tab",         kOptionTab,          kOptionTypeInteger, true,  "4",                       NULL },
+    { "Timezone",    kOptionTimezone,     kOptionTypeString,  true,  "0",                       NULL },
 #if defined(OPTION_TESTS)
     { "ZBoolean",    kOptionZBoolean,     kOptionTypeBoolean, true,  "On",                      NULL },
     { "ZFloat",      kOptionZFloat,       kOptionTypeFloat,   true,  "2.71828",                 NULL },
@@ -844,6 +845,17 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
             strcpy(svalue, options->search_path);
             break;
 
+        case kOptionTimezone:
+            // As the PicoMite lists it: -5.75, 5.5, 1 or Off.
+            if (options->timezone == OPTIONS_TIMEZONE_OFF) {
+                strcpy(svalue, "Off");
+            } else {
+                static const char *const quarter[4] = { "", ".25", ".5", ".75" };
+                const int q = options->timezone < 0 ? -options->timezone : options->timezone;
+                sprintf(svalue, "%s%d%s", options->timezone < 0 ? "-" : "", q / 4, quarter[q % 4]);
+            }
+            break;
+
         case kOptionSimulate:
             assert(options->simulate >= kSimulateMmb4l &&
                    options->simulate <= kSimulatePicomiteVgaUsb);
@@ -1083,6 +1095,20 @@ static MmResult options_set_simulate(Options *options, const char *svalue) {
     return kOk;
 }
 
+// Off, or hours from UTC, -12 to 14, in whole quarters.
+static MmResult options_set_timezone(Options *options, const char *svalue) {
+    if (cstring_casecmp(svalue, "Off") == 0) {
+        options->timezone = OPTIONS_TIMEZONE_OFF;
+        return kOk;
+    }
+    char *end = NULL;
+    const double h = strtod(svalue, &end);
+    if (end == svalue || *end != '\0') return kInvalidValue;
+    if (h < -12.0 || h > 14.0 || h * 4 != (double) (int) (h * 4)) return kInvalidValue;
+    options->timezone = (int) (h * 4);
+    return kOk;
+}
+
 static MmResult options_set_tab(Options *options, int ivalue) {
     if (ivalue == 2 || ivalue == 4 || ivalue == 8) {
         options->tab = (char) ivalue;
@@ -1209,6 +1235,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionLog:          return options_set_log(options, svalue);
         case kOptionSearchPath:   return options_set_search_path(options, svalue);
         case kOptionSimulate:     return options_set_simulate(options, svalue);
+        case kOptionTimezone:     return options_set_timezone(options, svalue);
 
 #if defined(OPTION_TESTS)
         case kOptionZString:
