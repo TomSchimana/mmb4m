@@ -12,7 +12,7 @@ It is preliminary and can change as the work goes on.
 - [x] Repeated matrix calculations run out of memory. ([0.1.4](https://github.com/TomSchimana/mmb4m/releases/tag/v0.1.4))
 - [x] A static variable in a subroutine can be shared by mistake with another subroutine. ([0.1.4](https://github.com/TomSchimana/mmb4m/releases/tag/v0.1.4))
 - [x] Some built-in system values, such as the font height, read as zero. ([0.1.4](https://github.com/TomSchimana/mmb4m/releases/tag/v0.1.4))
-- [x] Opening a tenth file at the same time hangs. ([0.1.4](https://github.com/TomSchimana/mmb4m/releases/tag/v0.1.4))
+- [x] A program with ten files open hangs when it ends. ([0.1.4](https://github.com/TomSchimana/mmb4m/releases/tag/v0.1.4))
 - [x] A program close to the memory limit can crash instead of reporting that it is too long. ([0.1.4](https://github.com/TomSchimana/mmb4m/releases/tag/v0.1.4))
 
 ## 0.2: more PicoMite commands, higher limits
@@ -37,13 +37,14 @@ Programs written for a current PicoMite use language features MMB4M does not hav
 
 A program written for version 8 should run, or say clearly why it cannot, instead of stopping at its first line.
 
-- [x] The language behaves as in version 8 where it changed, for example how a minus sign and a power go together, and where `PRINT`'s comma moves to. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
-- [x] The options a version 8 program sets are accepted, the compiler's among them. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
+- [x] The language behaves as in version 8 where it changed, for example how a minus sign and a power go together, and where a block comment may stand. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
+- [x] Many of the options a version 8 program sets are accepted, the compiler's among them. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
 - [x] Commands for hardware a Mac does not have, such as pins, buses, sensors and the board itself, and programs in the machines' own machine code, are recognised and report that they are not supported here, instead of being unknown. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
 - [x] `REDIM PRESERVE`, to resize an array and keep its contents. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
 - [x] More information about the running program and its memory, and a time zone. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
 - [x] A program that starts by itself when MMBasic starts, a clock a program can set, and one directory for MMBasic's own files. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
 - [x] A faster interpreter. ([0.3.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.0))
+- [x] The commands, functions and options of version 8 still to come stop with `Unimplemented`, which a program can catch, instead of being unknown. ([0.3.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.3.1))
 
 ## 0.4: the language, part one
 
@@ -53,6 +54,7 @@ Language features both machines have and a program may use anywhere.
 - [ ] Arrays with a single element, and functions that return arrays.
 - [ ] Regular expressions in string searches.
 - [ ] Starting another program with the variables kept, and saving variables to restore them later.
+- [ ] `ON ERROR RESTART`.
 - [ ] Libraries: a program loads its own library of subroutines before it starts, as Peter Mather's recent games do.
 - [ ] Copying and deleting several files at once.
 
@@ -73,6 +75,7 @@ Language features both machines have and a program may use anywhere.
 - [ ] Playing samples, and sound effects that loop and change while they play, such as an engine that follows its revs.
 - [ ] Music: MIDI files and notes, played by a synthesizer in software, as on the Colour Maximite 2.
 - [ ] The BBC Micro's sound commands.
+- [ ] Speech.
 
 ## 0.8: mouse and controls
 
@@ -103,8 +106,8 @@ Programs written for a particular machine run unchanged.
 ## 0.12: tools and extras
 
 - [ ] The editor's newer features, online help and a file manager.
-- [ ] Network connections and serial ports, with file transfer over them.
-- [ ] Saving the screen as a picture.
+- [ ] File transfer over the serial ports.
+- [ ] Saving the screen as a PNG file, also with a key.
 - [ ] Astronomy: where the sun, the moon and the planets are, and the Mandelbrot set.
 
 ## Under consideration
