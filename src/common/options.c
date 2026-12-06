@@ -327,6 +327,16 @@ static MmResult options_parse(const char *line, char *name, char *value) {
         char *dst = value;
         src = equals + 1;
         while (isspace(*src)) src++; // Ignore leading whitespace.
+        if (*src == '"') {
+            // A quoted value runs to its closing quote: a # or ; inside it is
+            // text, not a comment. options_encode_string() wrote a " in it as \".
+            *dst++ = *src++;
+            while (*src && *src != '"') {
+                if (*src == '\\' && src[1]) *dst++ = *src++;
+                *dst++ = *src++;
+            }
+            if (*src == '"') *dst++ = *src++;
+        }
         while (*src && *src != '#' && *src != ';') *dst++ = *src++;
         *dst = '\0';
         while (isspace(*--dst)) *dst = '\0'; // Trim trailing whitespace.
