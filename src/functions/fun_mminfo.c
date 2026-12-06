@@ -451,6 +451,18 @@ static void mminfo_option(const char *p) {
 
         case kOptionTypeInteger:
         case kOptionTypeBoolean:
+            if (def->id == kOptionAudio && mmb_options.simulate != kSimulateUnspecified
+                    && mmb_options.simulate != kSimulateMmb4l && mmb_options.simulate != kSimulateMmb4w) {
+                // As the boards answer it, how the audio is wired: the CMM2 V8's
+                // DAC, the PicoMite's PWM; NONE with OPTION AUDIO OFF. MMB4M and
+                // MMB4L keep their 0 or 1.
+                g_rtn_type = T_STR;
+                g_string_rtn = GetTempStrMemory();
+                strcpy(g_string_rtn, !mmb_options.audio ? "NONE"
+                                     : mmb_options.simulate == kSimulateCmm2 ? "DAC" : "PWM");
+                CtoM(g_string_rtn);
+                break;
+            }
             g_rtn_type = T_INT;
             ON_FAILURE_ERROR(options_get_integer_value(&mmb_options, def->id, &g_integer_rtn));
             break;
