@@ -42,6 +42,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <errno.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -49,6 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/cstring.h"
 #include "../common/display.h"
 #include "../common/error.h"
+#include "../common/hash.h"
 #include "../common/keycodes.h"
 #include "../common/logger.h"
 #include "../common/mmb4l.h"
@@ -130,6 +132,122 @@ static MmResult cmd_list_profile(const char *p) {
             q++;
         }
     }
+    return kOk;
+}
+
+static void list_variable_name(const struct s_vartbl *var, char *out, size_t out_sz);
+
+// LIST PROFILE CSV, as on the CMM2 V8: LIST PROFILE's counts and times, with
+// each line's text, file and line number, written to the program's name with
+// CSV in place of its extension. Never run lines count 0.
+static MmResult cmd_list_profile_csv(const char *p) {
+    if (!parse_is_end(p)) return kUnexpectedText;
+    const char *q = ProgMemory;
+    uint32_t count;
+    int64_t ns;
+    if (*q != T_NEWLINE || !profile_line_stats(q, &count, &ns)) {
+        return mmresult_ex(kError, "Profiling not enabled");
+    }
+    if (!CurrentFile[0]) return mmresult_ex(kError, "Program not saved");
+    char fn[STRINGSIZE];
+    if (FAILED(cstring_cpy(fn, CurrentFile, sizeof(fn)))) return kFilenameTooLong;
+    const size_t len = strlen(fn);
+    if (len > 4 && fn[len - 4] == '.') {
+        strcpy(fn + len - 3, "CSV");
+    } else if (FAILED(cstring_cat(fn, ".CSV", sizeof(fn)))) {
+        return kFilenameTooLong;
+    }
+    if (!CurrentLinePtr) {
+        display_puts("Creating ");
+        display_puts(fn);
+        display_puts("\r\n");
+    }
+    FILE *f = fopen(fn, "wb");
+    if (!f) return errno;
+    char b[STRINGSIZE];
+    q = llist(b, q);  // the loader's first line, the program's path, is not a source line
+    while (!(*q == 0 || *q == 0xff)) {
+        if (*q == T_NEWLINE) {
+            if (!profile_line_stats(q, &count, &ns)) count = 0;
+            fprintf(f, "%10u,%10.1f,  \"", count, count ? (double) ns / count / 1000.0 : 0.0);
+            q = llist(b, q);
+            // The loader's note ends the line: the last "'|", then the file
+            // (an #INCLUDE file's only) and the line number.
+            char *marker = NULL;
+            for (char *m = strstr(b, "'|"); m; m = strstr(m + 1, "'|")) marker = m;
+            const char *note = "";
+            if (marker) {
+                *marker = '\0';
+                note = marker + 2;
+            }
+            fprintf(f, "%s\",%s%s\r\n", b, strchr(note, ',') ? "" : ",", note);
+            if (q[0] == 0 && q[1] == 0) break;
+        } else {
+            q++;
+        }
+    }
+    if (fclose(f) != 0) return errno;
+    return kOk;
+}
+
+// True when an earlier entry of the domain in this bucket has the same name.
+static bool cmd_list_collision_seen(int first, int j, bool local, int bucket) {
+    for (int k = first; k < j; k++) {
+        if (!vartbl[k].type || (vartbl[k].level != 0) != local) continue;
+        if ((int) (hash_cstring(vartbl[k].name, MAXVARLEN) % VARS_HASHMAP_SIZE) != bucket) continue;
+        if (memcmp(vartbl[k].name, vartbl[j].name, MAXVARLEN) == 0) return true;
+    }
+    return false;
+}
+
+// LIST COLLISIONS, as on the PicoMite and the CMM2 V8: the names that fall in
+// the same slot of the variable hash table, global and local apart, each once.
+static int cmd_list_collision_domain(const char *domain, bool local, int *list_cnt) {
+    char line[2 * MAXVARLEN + 32];
+    char name[2 * MAXVARLEN + 3];
+    char *seen = GetTempMemory(VARS_HASHMAP_SIZE);
+    memset(seen, 0, VARS_HASHMAP_SIZE);
+    int groups = 0;
+    for (int i = 0; i < varcnt; i++) {
+        if (!vartbl[i].type || (vartbl[i].level != 0) != local) continue;
+        const int bucket = (int) (hash_cstring(vartbl[i].name, MAXVARLEN) % VARS_HASHMAP_SIZE);
+        if (seen[bucket]) continue;
+        seen[bucket] = 1;
+        int count = 0;
+        for (int j = i; j < varcnt; j++) {
+            if (!vartbl[j].type || (vartbl[j].level != 0) != local) continue;
+            if ((int) (hash_cstring(vartbl[j].name, MAXVARLEN) % VARS_HASHMAP_SIZE) != bucket) continue;
+            if (!cmd_list_collision_seen(i, j, local, bucket)) count++;
+        }
+        if (count < 2) continue;
+        groups++;
+        snprintf(line, sizeof(line), "%s bucket %d:", domain, bucket);
+        display_puts(line);
+        ListNewLine(list_cnt, false);
+        for (int j = i; j < varcnt; j++) {
+            if (!vartbl[j].type || (vartbl[j].level != 0) != local) continue;
+            if ((int) (hash_cstring(vartbl[j].name, MAXVARLEN) % VARS_HASHMAP_SIZE) != bucket) continue;
+            if (cmd_list_collision_seen(i, j, local, bucket)) continue;
+            list_variable_name(&vartbl[j], name, sizeof(name));
+            snprintf(line, sizeof(line), "  %s", name);
+            display_puts(line);
+            ListNewLine(list_cnt, false);
+        }
+    }
+    if (groups == 0) {
+        snprintf(line, sizeof(line), "%s: none", domain);
+        display_puts(line);
+        ListNewLine(list_cnt, false);
+    }
+    return groups;
+}
+
+static MmResult cmd_list_collisions(const char *p) {
+    if (!parse_is_end(p)) return kUnexpectedText;
+    int list_cnt = 2;
+    int groups = cmd_list_collision_domain("LOCAL", true, &list_cnt);
+    groups += cmd_list_collision_domain("GLOBAL", false, &list_cnt);
+    if (groups == 0) display_puts("No hash collisions found\r\n");
     return kOk;
 }
 
@@ -452,8 +570,12 @@ void cmd_list(void) {
     } else if ((p = checkstring(cmdline, "GRAPHICS"))) {
         // LIST GRAPHICS
         result = cmd_graphics_list(p);
+    } else if ((p = checkstring(cmdline, "PROFILE CSV"))) {
+        result = cmd_list_profile_csv(p);
     } else if ((p = checkstring(cmdline, "PROFILE"))) {
         result = cmd_list_profile(p);
+    } else if ((p = checkstring(cmdline, "COLLISIONS"))) {
+        result = cmd_list_collisions(p);
     } else if ((p = checkstring(cmdline, "OPTIONS"))) {
         // LIST OPTIONS
         cmd_option_list(p);
