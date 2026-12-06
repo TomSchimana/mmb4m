@@ -211,6 +211,9 @@ const char *mmresult_to_default_string(MmResult result) {
         case kStackElementNotFound:       return "Stack element not found";
         case kStackIndexOutOfBounds:      return "Stack index out of bounds";
         case kStdinExhausted:             return "STDIN exhausted";
+        case kCommentNotAtLineStart:      return "/* and */ must be at the start of a line";
+        case kCommentInSub:               return "/* cannot be used inside a SUB or FUNCTION";
+        case kCommentMarkNotEnded:        return "/* and */ must be followed by a space or end of line";
         default:                          return "Unknown result code";
     }
 }

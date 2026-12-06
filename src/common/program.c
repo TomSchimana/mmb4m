@@ -111,7 +111,55 @@ static char *program_progmem_insert = NULL;
 /** Maximum extent of the program. */
 static char *program_progmem_limit = NULL;
 
-static size_t program_comment_level = 0;  // Level of nesting within /* */ style comment ?
+static size_t program_comment_level = 0;  // Level of nesting within #COMMENT START/END ?
+
+static bool program_in_sub = false;  // Between a SUB or FUNCTION and its END ?
+
+static bool program_in_block = false;  // Within a /* */ comment ?
+
+// fixed in PicoMite 1789f74
+// /* and */ are commands, as on the PicoMite: the two characters at p.
+static bool program_is_comment_mark(const char *p, const char *mark) {
+    return p[0] == mark[0] && p[1] == mark[1];
+}
+
+// fixed in PicoMite 57f8016
+// A space or the end of the line follows them; /*word or */: is refused.
+static bool program_comment_mark_ends(const char *p) {
+    return p[2] == ' ' || p[2] == TAB || p[2] == '\0';
+}
+
+/**
+ * Skips the rest of the statement at p: to a ':' outside quotes, or to the end
+ * of the line, which a ' outside quotes also reaches.
+ */
+static const char *program_skip_statement(const char *p) {
+    bool in_quotes = false;
+    while (*p && (in_quotes || *p != ':')) {
+        if (*p == '"') in_quotes = !in_quotes;
+        if (*p == SINGLE_QUOTE && !in_quotes) {
+            while (*p) p++;
+            break;
+        }
+        p++;
+    }
+    return p;
+}
+
+/** Notes a SUB or FUNCTION starting or ending at p, the start of a statement. */
+static void program_note_sub(const char *p) {
+    if ((cstring_ncasecmp(p, "SUB", 3) == 0 && !isnamechar(p[3]))
+            || (cstring_ncasecmp(p, "FUNCTION", 8) == 0 && !isnamechar(p[8]))) {
+        program_in_sub = true;
+    } else if (cstring_ncasecmp(p, "END", 3) == 0 && (p[3] == ' ' || p[3] == TAB)) {
+        p += 3;
+        while (*p == ' ' || *p == TAB) p++;
+        if ((cstring_ncasecmp(p, "SUB", 3) == 0 && !isnamechar(p[3]))
+                || (cstring_ncasecmp(p, "FUNCTION", 8) == 0 && !isnamechar(p[8]))) {
+            program_in_sub = false;
+        }
+    }
+}
 
 static bool program_debug_on = false;  // Is there an active #MMDEBUG ON directive ?
 
@@ -356,36 +404,50 @@ static MmResult program_process_line(char *line) {
     bool expecting_command = true;  // Are we expecing a BASIC command ?
     bool in_data = false;           // Are we processing a DATA command ?
     bool in_quotes = false;         // Are we within double-quotes ?
+    bool line_start = true;         // Is this the first statement of the line ?
+
+    // fixed in PicoMite 1789f74
+    // Inside a /* comment only a */ at the start of a line counts; anything
+    // else there is comment text, as on the PicoMite. The rest of the */
+    // statement belongs to the comment: what follows its ':' runs.
+    if (program_in_block) {
+        const char *q = line;
+        while (*q == ' ' || *q == TAB) q++;
+        if (program_is_comment_mark(q, "*/")) {
+            if (!program_comment_mark_ends(q)) return kCommentMarkNotEnded;
+            program_in_block = false;
+            ip = program_skip_statement(q + 2);
+            if (*ip == ':') ip++;
+            line_start = false;
+        } else {
+            *line = '\0';
+            return kOk;
+        }
+    }
+
+    // The CMM2's #COMMENT START and END, each alone on its line, a block of
+    // their own, as on the CMM2: a /* or */ inside is text.
+    if (program_comment_level) {
+        const char *q = line;
+        while (*q == ' ' || *q == TAB) q++;
+        if (*q == '#') {
+            const char *c, *r;
+            if ((c = checkstring(q + 1, "COMMENT"))) {
+                if ((r = checkstring(c, "START"))) {
+                    program_comment_level++;
+                } else if ((r = checkstring(c, "END"))) {
+                    program_comment_level--;
+                } else {
+                    return kSyntax;
+                }
+                if (!parse_is_end(r)) return kSyntax;
+            }
+        }
+        *line = '\0';
+        return kOk;
+    }
 
     while (*ip) {
-
-        // Handle multiline /* */ comments.
-        if (program_comment_level) {
-            if (*ip == '*' && *(ip + 1) == '/') {
-                program_comment_level--;
-                ip++;
-            } else if (*ip == '/' && *(ip + 1) == '*') {
-                program_comment_level++;
-                ip++;
-            } else if (*ip == '#') {
-                // ... and CMM2 style #COMMENT {START|END}.
-                const char *q, *r;
-                if ((q = checkstring(ip + 1, "COMMENT"))) {
-                    if ((r = checkstring(q, "START"))) {
-                        program_comment_level++;
-                        ip = r;
-                    } else if ((r = checkstring(q, "END"))) {
-                        program_comment_level--;
-                        ip = r;
-                    } else {
-                        return kSyntax;
-                    }
-                    if (!parse_is_end(r)) return kSyntax;
-                }
-            }
-            ip++;
-            continue;
-        }
 
         switch (*ip) {
             case '"':
@@ -425,26 +487,42 @@ static MmResult program_process_line(char *line) {
                 *op++ = *ip++;
                 if (!in_quotes) {
                     expecting_command = true;
+                    line_start = false;
                     continue;  // So we don't set expecting_command = false.
                 }
                 break;
 
             case '/':
-                if (!in_quotes && *(ip + 1) == '*') {
-                    program_comment_level++;
-                    ip += 2;
-                } else {
-                    *op++ = *ip++;
-                }
-                break;
-
             case '*':
-                if (!in_quotes && *(ip + 1) == '/') return kNoCommentToTerminate;
+                // fixed in PicoMite 1789f74
+                // /* opens a comment and */ closes it only as the first thing on
+                // a line, and /* not inside a SUB or FUNCTION; anywhere else
+                // either is refused as the program is read. A */ with no comment
+                // open does nothing, as on the PicoMite. In a string or a DATA
+                // item the characters are text.
+                if (!in_quotes && !in_data && *(ip + 1) == (*ip == '/' ? '*' : '/')) {
+                    if (line_start && !program_comment_mark_ends(ip)) return kCommentMarkNotEnded;
+                    if (line_start && program_is_comment_mark(ip, "/*")) {
+                        if (program_in_sub) return kCommentInSub;
+                        program_in_block = true;
+                        op = line;
+                        while (*ip) ip++;
+                        continue;
+                    }
+                    if (line_start && program_is_comment_mark(ip, "*/")) {
+                        ip = program_skip_statement(ip + 2);
+                        if (*ip == ':') ip++;
+                        line_start = false;
+                        continue;
+                    }
+                    if (!line_start) return kCommentNotAtLineStart;
+                }
                 *op++ = *ip++;
                 break;
 
             default:
                 if (expecting_command) {
+                    program_note_sub(ip);
                     if (cstring_ncasecmp(ip, "DATA", 4) == 0 && !isnamechar(*(ip + 4))) {
                         in_data = true;
                     } else if (cstring_ncasecmp(ip, "MMDEBUG", 7) == 0 && !isnamechar(*(ip + 7))) {
@@ -465,6 +543,7 @@ static MmResult program_process_line(char *line) {
                 break;
         }
         expecting_command = false;
+        line_start = false;
     }
 
     // Strip trailing spaces.
@@ -616,6 +695,8 @@ static MmResult program_handle_directive(const char *line) {
 MmResult program_process_file() {
     MmResult result = kOk;
     program_comment_level = 0;
+    program_in_sub = false;
+    program_in_block = false;
 
     for (;;) {
         if (streamio_eof(program_file_stack->head->fnbr)) {
@@ -682,7 +763,7 @@ MmResult program_process_file() {
         }
     }
 
-    if (SUCCEEDED(result) && program_comment_level) {
+    if (SUCCEEDED(result) && (program_comment_level || program_in_block)) {
         result = kUnterminatedComment;
     }
 

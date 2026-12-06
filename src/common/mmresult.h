@@ -193,6 +193,9 @@ typedef enum {
     kStackElementNotFound,
     kStackIndexOutOfBounds,
     kStdinExhausted,
+    kCommentNotAtLineStart,
+    kCommentInSub,
+    kCommentMarkNotEnded,
 } MmResultCode;
 
 extern char mmresult_last_msg[];
