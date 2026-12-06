@@ -5,6 +5,3 @@ bin/
 # macOS leftovers
 .DS_Store
 
-# MMBasic writes a log into the working directory at startup
-mmb4l.log
-mmb4l_*.log
