@@ -15,8 +15,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.2.3-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.2.3-intel.zip` for an Intel Mac
+- `mmb4m-0.3.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.3.0-intel.zip` for an Intel Mac
 
 Each holds the single file `mmbasic`.
 
@@ -51,11 +51,11 @@ mmbasic -s "Colour Maximite 2" prog.bas
 
 [Colour Maximite 2 programs](docs/cmm2.md) says what comes back and what does not.
 
-MMB4M is not the CMM2 firmware. It is built on MMBasic for Linux 0.8 alpha 2, and its language follows MMBasic 6.0 for the PicoMite. The Colour Maximite 2 mode simulates the device name, `MODE`, `PAGE` and the controllers. That is enough to write and test a CMM2 program's logic at a desk; graphics, sound and timing are close, not identical.
+MMB4M is not the CMM2 firmware. It is built on MMBasic for Linux 0.8 alpha 2, and its language follows version 8 of the PicoMite and the Colour Maximite 2, as far as the [roadmap](ROADMAP.md) has come. The Colour Maximite 2 mode simulates the device name, `MODE`, `PAGE` and the controllers. That is enough to write and test a CMM2 program's logic at a desk; graphics, sound and timing are close, not identical.
 
 ## Mac specifics
 
-The language is MMBasic 6, and each machine's page carries its current user manual: [Colour Maximite 2](https://geoffg.net/maximite.html), whose firmware is a separate release of MMBasic with a manual of its own, and [PicoMite](https://geoffg.net/picomite.html) with [PicoMite VGA](https://geoffg.net/picomitevga.html), the manual MMB4L follows and therefore the one this port follows. Most of it works on a Mac as on those machines. The table shows where the Mac does things its own way.
+The language is that of version 8, as far as MMB4M has come, and each machine's page carries its current user manual: [Colour Maximite 2](https://geoffg.net/maximite.html), whose firmware is a separate release of MMBasic with a manual of its own, and [PicoMite](https://geoffg.net/picomite.html) with [PicoMite VGA](https://geoffg.net/picomitevga.html), the manual MMB4L follows and therefore the one this port follows. Most of it works on a Mac as on those machines. The table shows where the Mac does things its own way.
 
 | What | On a Mac | Details |
 | --- | --- | --- |
@@ -74,11 +74,12 @@ The language is MMBasic 6, and each machine's page carries its current user manu
 | `FRAMEBUFFER` | Not implemented. Colour Maximite 2 mode does not bring it back, PicoMite mode does. `GRAPHICS BUFFER` with `GRAPHICS COPY` draws off-screen the same way | [Differences](docs/differences.md) |
 | `CSUB`, `CFUNCTION` | Load and are skipped, but calling one stops the program, because the machine code in it is for another processor | [Differences](docs/differences.md) |
 | `SETPIN`, `PIN`, `PULSE`, `FLASH` | A Mac has no microcontroller pins, so there is nothing to switch to | [Differences](docs/differences.md) |
+| Hardware commands | `I2C`, `SPI`, `PWM`, `WEB` and the other commands for a board's hardware stop with `Not supported on this platform`, which `ON ERROR SKIP` can catch | [Compatibility](docs/compatibility.md) |
 | Serial | Nothing above 230400 baud; macOS defines no higher rate, and setting one fails. Ports are named `/dev/cu.*`, which `ls /dev/cu.*` lists | [Differences](docs/differences.md) |
 | Timing | macOS is not a real-time system, so `PAUSE` and `SETTICK` drift more than on a microcontroller. `SETTICK` works, `SETTICK FAST` does not | [Differences](docs/differences.md) |
 | Limits | 128 MB for variables, arrays and strings, more with `MMB4L_HEAP_SIZE`, 1 MB of program, 2048 variables and 128 open files, the figures of MMBasic for Windows | [Limits](docs/limits.md) |
-| This version | 0.2.3, three known defects, among them pasting into the editor, and a list of what has been tried on a Mac and what has not | [Known problems](docs/known-issues.md) |
-| Building it | One `make`, with the Xcode Command Line Tools and cmake. SDL2 is compiled in, so the result is a single file | [Building MMB4M](docs/building.md) |
+| This version | 0.3.0, three known defects, among them pasting into the editor, and a list of what has been tried on a Mac and what has not | [Known problems](docs/known-issues.md) |
+| Building it | One `make`, with the Xcode Command Line Tools and cmake. SDL2 is compiled in, so the result is a single file. | [Building MMB4M](docs/building.md) |
 
 ## This is not an official release
 
