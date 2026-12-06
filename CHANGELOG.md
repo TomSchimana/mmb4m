@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.3.0
+
+Programs written for version 8 of the PicoMite and the Colour Maximite 2 now run as far as their language goes. Hardware commands stop with `Not supported on this platform`. Programs run faster.
+
+### Changes that can affect your programs
+
+- `-2^2` gives `-4`.
+- `/*` and `*/` must stand at the start of a line.
+- `MM.ERRMSG$` holds only the message. The line number is in `MM.ERRLINE`.
+- `UCASE$` and `LCASE$` take one argument.
+- Under `-s CMM2` Enter gives `INKEY$` a `CHR$(13)` and a `CHR$(10)`, under the PicoMite devices a `CHR$(13)`. `OPTION CRLF` changes it.
+- Options and the command history are kept in `~/.config/mmbasic`.
+
+### Hardware
+
+`I2C`, `SPI`, `PWM`, `SETPIN pin, AIN`, `OPTION LCDPANEL` and the other hardware commands stop with an error your program can trap.
+
+```basic
+ON ERROR SKIP
+I2C OPEN 100, 1000
+IF MM.ERRNO THEN PRINT MM.ERRMSG$
+```
+
+`CC`, `LCD`, `PIO` and the other words only one machine has are commands only under that machine's `-s`.
+
+### New
+
+- `REDIM PRESERVE` changes the size of an array and keeps its contents.
+
+  ```basic
+  DIM a(10)
+  REDIM PRESERVE a(20)
+  ```
+
+- `OPTION AUTORUN ON` runs `AUTORUN.BAS` from `~/.config/mmbasic` when you start `mmbasic` without a program.
+- `DATE$ =` and `TIME$ =` set the date and time.
+- The options version 8 programs set are accepted, among them `OPTION DEFAULT COLOURS`, `LOGGING`, `TIMEZONE` and `KEYBOARD`.
+- `MM.INFO` knows the version 8 values, among them `PROGRAM`, `LINES` and `MINHEAP`.
+- `LIST COLLISIONS` and `LIST PROFILE CSV`.
+
+### Fixes
+
+- A function key containing `;` or `#` keeps its full text after a restart.
+- `EDIT` with GNU nano opens without error messages.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.2.3
 
 Built from MMBasic for Linux 0.8 alpha 2, branch `main`, commit `b304db9`. Fixes defects that the PicoMite no longer has and some of MMB4M's own; five of them ended the program. Programs run up to six times as fast on a Mac with Apple Silicon and can be given more than 128 MB of memory.
