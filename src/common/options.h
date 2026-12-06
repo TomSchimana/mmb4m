@@ -96,6 +96,7 @@ typedef enum {
     kOptionF12,
     kOptionKeyboard,
     kOptionLog,
+    kOptionPlatform,
     kOptionSearchPath,
     kOptionSimulate,
     kOptionSyntaxHighlight,
@@ -213,6 +214,8 @@ typedef struct {
     uint32_t default_fc;      // One of the PicoMite's 16 colours (options_colour_map), as the drawing takes it
     uint32_t default_bc;
     int default_mode;         // OPTION DEFAULT MODE: the mode a program starts in, 0 for mode 1
+    char platform[32];        // OPTION PLATFORM's name, as the PicoMite keeps it (31 characters), "" unset
+    OptionsSimulate platform_device;  // The -s device it was set for, and holds for
     char keyboard[5];         // OPTION KEYBOARD's layout as the boards name it, "None" after DISABLE, "" unset
     int default_depth;        // Its colour depth, 8 or 16 (the CMM2 V8's; MMB4M draws in 32 bits)
     OptionsSimulate default_mode_device;  // The -s device it was set for, and holds for

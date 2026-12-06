@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/mmb4l.h"
 #include "../common/audio.h"
+#include "../common/cstring.h"
 #include "../common/display.h"
 #include "../common/error.h"
 #include "../common/flash.h"
@@ -296,6 +297,31 @@ static void cmd_option_default_colours(const char *p) {
     if (graphics_current) ON_FAILURE_ERROR(graphics_cls(graphics_current, graphics_bcolour));
 }
 
+// OPTION PLATFORM name$, as on the PicoMite: the name MM.INFO(PLATFORM) gives,
+// at most 31 characters, "" for the device's own. Saved for the -s device it
+// is set on and holding there only, as the name of one board.
+static void cmd_option_platform(const char *p) {
+    char name[STRINGSIZE];
+    cstring_cpy(name, getCstring(p), sizeof(name));
+    if (strlen(name) >= sizeof(mmb_options.platform)) error_throw_legacy("Maximum 31 characters");
+    if (checkstring(name, "GAMEMITE")) strcpy(name, "Game*Mite");
+    else if (cstring_casecmp(name, "PicoCalc") == 0) strcpy(name, "PicoCalc");
+    char svalue[STRINGSIZE + 32];
+    if (name[0]) {
+        const char *device = options_simulate_to_string(mmb_options.simulate);
+        snprintf(svalue, sizeof(svalue), "%s for %s", name, device ? device : "MMB4L");
+    } else {
+        svalue[0] = '\0';
+    }
+    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionPlatform, svalue));
+    MmResult result = options_save(&mmb_options, options_filename);
+    if (FAILED(result)) {
+        display_puts("Warning: failed to save options: ");
+        display_puts(mmresult_to_string(result));
+        display_puts("\r\n");
+    }
+}
+
 // OPTION KEYBOARD layout [, capslock] [, numlock] [, repeatstart] [, repeatrate],
 // as on the PicoMite and the CMM2 V8: the layout is saved and MM.INFO(OPTION
 // KEYBOARD) names it; the Mac's keyboard keeps its own layout, so the rest is
@@ -453,6 +479,8 @@ void cmd_option(void) {
     }
     if ((p = checkstring(cmdline, "KEYBOARD"))) {
         cmd_option_keyboard(p);
+    } else if ((p = checkstring(cmdline, "PLATFORM"))) {
+        cmd_option_platform(p);
     } else if ((p = checkstring(cmdline, "ESCAPE"))) {
         // As on the PicoMite: string constants take escape sequences until the program ends.
         if (!parse_is_end(p)) ERROR_SYNTAX;

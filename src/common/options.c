@@ -253,6 +253,7 @@ OptionsDefinition options_definitions[] = {
     { "F12",         kOptionF12,          kOptionTypeString,  true,  "",                        NULL },
     { "Keyboard",    kOptionKeyboard,     kOptionTypeString,  true,  "",                        NULL },
     { "Log",         kOptionLog,          kOptionTypeString,  false, LOG_DEFAULT_VALUE,         options_log_map },
+    { "Platform",    kOptionPlatform,     kOptionTypeString,  true,  "",                        NULL },
     { "Search Path", kOptionSearchPath,   kOptionTypeString,  true,  "",                        NULL },
     { "Simulate",    kOptionSimulate,     kOptionTypeString,  false, "MMB4L",                   options_simulate_map },
     { "Syntax Highlight", kOptionSyntaxHighlight, kOptionTypeBoolean, true, "On",               NULL },
@@ -894,6 +895,15 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
             strcpy(svalue, options->keyboard);
             break;
 
+        case kOptionPlatform:
+            if (options->platform[0]) {
+                sprintf(svalue, "%s for %s", options->platform,
+                        options_simulate_to_string(options->platform_device));
+            } else {
+                svalue[0] = '\0';
+            }
+            break;
+
         case kOptionTimezone:
             // As the PicoMite lists it: -5.75, 5.5, 1 or Off.
             if (options->timezone == OPTIONS_TIMEZONE_OFF) {
@@ -1211,6 +1221,30 @@ static MmResult options_set_keyboard(Options *options, const char *svalue) {
     return kInvalidValue;
 }
 
+// "" unset, or "name for DEVICE": the name OPTION PLATFORM gave on that -s device.
+static MmResult options_set_platform(Options *options, const char *svalue) {
+    if (!*svalue) {
+        options->platform[0] = '\0';
+        return kOk;
+    }
+    // The rightmost " for " followed by a device's name: the name may hold
+    // " for " itself, and so may a device's ("MMBasic for Windows").
+    const char *sep = NULL;
+    int device = -1;
+    for (const char *p = svalue; (p = strstr(p, " for ")); p++) {
+        const int d = options_simulate_from_string(p + 5);
+        if (d > kSimulateUnspecified) {
+            sep = p;
+            device = d;
+        }
+    }
+    if (!sep || sep == svalue || (size_t) (sep - svalue) >= sizeof(options->platform)) return kInvalidValue;
+    memcpy(options->platform, svalue, (size_t) (sep - svalue));
+    options->platform[sep - svalue] = '\0';
+    options->platform_device = (OptionsSimulate) device;
+    return kOk;
+}
+
 // Off, or hours from UTC, -12 to 14, in whole quarters.
 static MmResult options_set_timezone(Options *options, const char *svalue) {
     if (cstring_casecmp(svalue, "Off") == 0) {
@@ -1354,6 +1388,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionSearchPath:   return options_set_search_path(options, svalue);
         case kOptionSimulate:     return options_set_simulate(options, svalue);
         case kOptionKeyboard:     return options_set_keyboard(options, svalue);
+        case kOptionPlatform:     return options_set_platform(options, svalue);
         case kOptionTimezone:     return options_set_timezone(options, svalue);
 
 #if defined(OPTION_TESTS)

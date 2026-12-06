@@ -558,7 +558,9 @@ static void mminfo_platform(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
     g_string_rtn = GetTempStrMemory();
     g_rtn_type = T_STR;
-    strcpy(g_string_rtn, mmb_features.platform);
+    // OPTION PLATFORM's name on the device it was set for, else the device's own.
+    strcpy(g_string_rtn, mmb_options.platform[0] && mmb_options.platform_device == mmb_options.simulate
+                         ? mmb_options.platform : mmb_features.platform);
     CtoM(g_string_rtn);
 }
 
