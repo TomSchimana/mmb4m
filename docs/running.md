@@ -48,7 +48,7 @@ ln -sfn "$PWD/bin/mmbasic" ~/bin/mmbasic
 
 ## Your settings
 
-MMBasic keeps its own things in one directory, `~/.config/mmbasic/`, or under `$XDG_CONFIG_HOME` if you set that: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration and an `AUTORUN.BAS` (see [Options](options.md)) live there too if you put them there. If you already have a `~/.mmbasic/` from an earlier version, MMBasic keeps using that instead, so nothing is lost. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
+MMBasic keeps its own things in one directory, `~/.config/mmbasic/`, or under `$XDG_CONFIG_HOME` if you set that: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration and an `AUTORUN.BAS` (see [Options](options.md)) live there too if you put them there. If you have a `~/.mmbasic/`, MMBasic uses that instead. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
 
 ## At the prompt
 

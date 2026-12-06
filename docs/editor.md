@@ -77,7 +77,7 @@ mkdir -p ~/.config/mmbasic
 cp resources/mmbasic.nanorc ~/.config/mmbasic/
 ```
 
-If you have a `~/.mmbasic/` from an earlier version, copy it there instead. `resources/mmbasic.syntax.nanorc` holds the colouring alone, for a nano set up your own way.
+If you have a `~/.mmbasic/`, copy it there instead. `resources/mmbasic.syntax.nanorc` holds the colouring alone, for a nano set up your own way.
 
 ```
 Ctrl+A              help

@@ -2,7 +2,7 @@
 
 # Compatibility
 
-MMB4M tries to run every MMBasic program written for a PicoMite or a Colour Maximite 2. Three rules decide what a program finds here.
+MMB4M tries to run every MMBasic program written for a PicoMite or a Colour Maximite 2. Four rules decide what a program finds here.
 
 ## What both devices share works everywhere
 
@@ -32,3 +32,9 @@ ON ERROR SKIP
 I2C OPEN 100, 1000
 IF MM.ERRNO THEN PRINT "No I2C here, the sensor is left out."
 ```
+
+## What is not built yet says so
+
+The commands, functions and options of version 8 that MMB4M does not have yet, such as `THREAD`, `TYPE`, `PLAY SAMPLE` or `OPTION Y_AXIS`, stop with `Unimplemented:` and the name. A program can catch that error too.
+
+Their names are taken, as on version 8. A variable or subroutine called `map`, `frame`, `tile`, `type` or `var` must be renamed. The [roadmap](../ROADMAP.md) says which version brings each.

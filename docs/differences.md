@@ -32,4 +32,4 @@ MMBasic offers rates up to 4000000 baud. macOS defines nothing above 230400, so 
 
 macOS is not a real-time system, so `PAUSE`, `SETTICK` and anything else on the clock vary more than on a microcontroller. A program tuned to the frame timing of a Colour Maximite 2 will not keep the same rhythm. `SETTICK FAST` does not exist here.
 
-`DATE$ =` and `TIME$ =` set the clock that `DATE$`, `TIME$` and `NOW` read until you quit MMBasic, to any time from 1970 to 2261. The Mac's own clock is not touched, and `TIMER` and `PAUSE` keep running as before.
+`DATE$ =` and `TIME$ =` set the date and time MMBasic uses until you quit it. The Mac's clock does not change.
