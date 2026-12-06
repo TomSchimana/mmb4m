@@ -76,6 +76,7 @@ typedef enum {
     kOptionCompile,
     kOptionConsole,
     kOptionContinuationLines,
+    kOptionDefaultColours, // Ahead of kOptionDefaultType, so "Default" does not take its name.
     kOptionDefaultType,
     kOptionEditor,
     kOptionExplicitType,
@@ -161,6 +162,12 @@ typedef enum { kTitle, kLower, kUpper } OptionsListCase;
 /** OPTION COMPILE, as on the PicoMite and the CMM2: kept, but there is no compiler here. */
 typedef enum { kCompileOff, kCompileOn, kCompileShadow } OptionsCompile;
 
+/** The PicoMite's 16 colours by name, as OPTION DEFAULT COLOURS takes them, NULL-terminated. */
+extern const NameOrdinalPair options_colour_map[];
+
+/** Colour n (0 to 15) of options_colour_map as the drawing takes it. */
+uint32_t options_colour_rgb(int n);
+
 typedef struct {
     OptionsAngle angle;
     int autorun;
@@ -182,6 +189,9 @@ typedef struct {
     bool syntax_highlight;
     char tab;
     bool continuation_lines;  // OPTION CONTINUATION LINES, as on the PicoMite
+    bool default_colours;     // OPTION DEFAULT COLOURS set: default_fc and default_bc replace the device's
+    uint32_t default_fc;      // One of the PicoMite's 16 colours (options_colour_map), as the drawing takes it
+    uint32_t default_bc;
 
 #if defined OPTION_TESTS
     bool    zboolean;

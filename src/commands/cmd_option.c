@@ -119,7 +119,8 @@ static MmResult cmd_option_reset_one(const char *p) {
     const char *p2;
 
     for (const OptionsDefinition *def = options_definitions; def->name; def++) {
-        if ((p2 = checkstring(p, (char *) def->name))) {
+        if ((p2 = checkstring(p, (char *) def->name))
+                || (def->id == kOptionDefaultColours && (p2 = checkstring(p, "DEFAULT COLORS")))) {
             if (parse_is_end(p2)) {
                 result = def->saved
                         ? options_set_string_value(&mmb_options, def->id, def->default_value)
@@ -257,6 +258,37 @@ static void cmd_option_set(const char *p) {
     }
 }
 
+// OPTION DEFAULT COLOURS fc [, bc], as on the PicoMite and the CMM2 V8: one of
+// the PicoMite's 16 colours by name each, bc BLACK when it is left out. Saved,
+// in effect at once (the screen, if there is one, cleared in them) and at the
+// start of every program and mode, in place of the device's colours.
+static void cmd_option_default_colours(const char *p) {
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc != 1 && argc != 3) ERROR_SYNTAX;
+    int c[2] = { 15, 0 };
+    for (int a = 0; a < argc; a += 2) {
+        const NameOrdinalPair *entry = options_colour_map;
+        while (entry->name && !checkstring(argv[a], (char *) entry->name)) entry++;
+        if (!entry->name) error_throw_ex(kError, "Invalid colour: $", argv[a]);
+        c[a / 2] = entry->ordinal;
+    }
+    if (c[0] == c[1]) error_throw_ex(kError, "Foreground and Background colours are the same");
+
+    char svalue[32];
+    sprintf(svalue, "%s, %s", options_colour_map[c[0]].name, options_colour_map[c[1]].name);
+    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionDefaultColours, svalue));
+    MmResult result = options_save(&mmb_options, options_filename);
+    if (FAILED(result)) {
+        display_puts("Warning: failed to save options: ");
+        display_puts(mmresult_to_string(result));
+        display_puts("\r\n");
+    }
+
+    graphics_fcolour = mmb_features.foreground = options_colour_rgb(c[0]);
+    graphics_bcolour = mmb_features.background = options_colour_rgb(c[1]);
+    if (graphics_current) ON_FAILURE_ERROR(graphics_cls(graphics_current, graphics_bcolour));
+}
+
 void cmd_option(void) {
     const char *p;
     if ((p = checkstring(cmdline, "KEYBOARD"))) {
@@ -287,6 +319,8 @@ void cmd_option(void) {
             display_puts(mmresult_to_string(result));
             display_puts("\r\n");
         }
+    } else if ((p = checkstring(cmdline, "DEFAULT COLOURS")) || (p = checkstring(cmdline, "DEFAULT COLORS"))) {
+        cmd_option_default_colours(p);
     } else if ((p = checkstring(cmdline, "LOCAL VARIABLES"))) {
         // As on the CMM2 V8: the PicoMite's size of its region for local
         // variables; MMB4M's table is not split, so it has no effect.

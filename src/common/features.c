@@ -245,6 +245,13 @@ MmResult features_init(Features *features, OptionsSimulate simulate) {
     memcpy(features, new_features, sizeof(Features));
     mmb_options.console = features->console; // TODO: Huh?
 
+    // OPTION DEFAULT COLOURS, as on the PicoMite and the CMM2 V8: the colours a
+    // program and a new mode start with, in place of the device's.
+    if (mmb_options.default_colours) {
+        features->foreground = mmb_options.default_fc;
+        features->background = mmb_options.default_bc;
+    }
+
 #if defined(__ANDROID__)
     mmb_options.console = kScreen;
 #endif

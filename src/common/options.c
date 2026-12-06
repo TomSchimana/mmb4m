@@ -51,6 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "codepage.h"
 #include "cstring.h"
 #include "logger.h"
+#include "mmcolour.h"
 #include "mmb4l.h"
 #include "path.h"
 #include "utility.h"
@@ -126,6 +127,37 @@ static const NameOrdinalPair options_compile_map[] = {
     { NULL,     -1 }
 };
 
+// In the PicoMite's order (its RGB121 codes); BROWN and MAGENTA are its own.
+const NameOrdinalPair options_colour_map[] = {
+    { "Black",    0 },
+    { "Blue",     1 },
+    { "Myrtle",   2 },
+    { "Cobalt",   3 },
+    { "Midgreen", 4 },
+    { "Cerulean", 5 },
+    { "Green",    6 },
+    { "Cyan",     7 },
+    { "Red",      8 },
+    { "Magenta",  9 },
+    { "Rust",     10 },
+    { "Fuchsia",  11 },
+    { "Brown",    12 },
+    { "Lilac",    13 },
+    { "Yellow",   14 },
+    { "White",    15 },
+    { NULL,       -1 }
+};
+
+static const uint32_t options_colour_rgbs[16] = {
+    RGB_BLACK, RGB_BLUE, RGB_MYRTLE, RGB_COBALT, RGB_MIDGREEN, RGB_CERULEAN, RGB_GREEN, RGB_CYAN,
+    RGB_RED, RGB_MAGENTA_4BIT, RGB_RUST, RGB_FUCHSIA, RGB_BROWN_4BIT, RGB_LILAC, RGB_YELLOW, RGB_WHITE
+};
+
+uint32_t options_colour_rgb(int n) {
+    assert(n >= 0 && n < 16);
+    return options_colour_rgbs[n];
+}
+
 static const NameOrdinalPair options_list_case_map[] = {
     { "Title", kTitle },
     { "Lower", kLower },
@@ -169,6 +201,7 @@ OptionsDefinition options_definitions[] = {
     { "Compile",     kOptionCompile,      kOptionTypeString,  true,  "Off",                     options_compile_map },
     { "Console",     kOptionConsole,      kOptionTypeString,  false, "Serial",                  options_console_map },
     { "Continuation Lines", kOptionContinuationLines, kOptionTypeBoolean, true, "Off",            NULL },
+    { "Default Colours", kOptionDefaultColours, kOptionTypeString, true, "",                    NULL },
     { "Default",     kOptionDefaultType,  kOptionTypeString,  false, "Float",                   options_default_type_map },
 #if defined(__ANDROID__) || defined(_WIN32) || defined(__APPLE__)
     { "Editor",      kOptionEditor,       kOptionTypeString,  true,  "Internal",                options_editor_map },
@@ -746,6 +779,17 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
                     svalue);
             break;
 
+        case kOptionDefaultColours:
+            if (options->default_colours) {
+                int fc = 0, bc = 0;
+                while (fc < 15 && options_colour_rgbs[fc] != options->default_fc) fc++;
+                while (bc < 15 && options_colour_rgbs[bc] != options->default_bc) bc++;
+                sprintf(svalue, "%s, %s", options_colour_map[fc].name, options_colour_map[bc].name);
+            } else {
+                svalue[0] = '\0';
+            }
+            break;
+
         case kOptionDefaultType:
             assert(options->default_type == T_INT
                     || options->default_type == T_NBR
@@ -895,6 +939,42 @@ static MmResult options_set_console(Options *options, const char *svalue) {
         }
     }
     return kInvalidValue;
+}
+
+static MmResult options_colour_index(const char *name, size_t len, int *index) {
+    while (len > 0 && name[0] == ' ') { name++; len--; }
+    while (len > 0 && name[len - 1] == ' ') len--;
+    char buf[16];
+    if (len >= sizeof(buf)) return kInvalidValue;
+    memcpy(buf, name, len);
+    buf[len] = '\0';
+    for (const NameOrdinalPair *entry = options_colour_map; entry->name; ++entry) {
+        if (cstring_casecmp(buf, entry->name) == 0) {
+            *index = entry->ordinal;
+            return kOk;
+        }
+    }
+    return kInvalidValue;
+}
+
+// "" for the device's colours, or "fc[, bc]" by name; bc is Black when it is left out.
+static MmResult options_set_default_colours(Options *options, const char *svalue) {
+    const char *p = svalue;
+    while (*p == ' ') p++;
+    if (!*p) {
+        options->default_colours = false;
+        return kOk;
+    }
+    int fc = 0, bc = 0;
+    const char *comma = strchr(svalue, ',');
+    MmResult result = options_colour_index(svalue, comma ? (size_t) (comma - svalue) : strlen(svalue), &fc);
+    if (SUCCEEDED(result) && comma) result = options_colour_index(comma + 1, strlen(comma + 1), &bc);
+    if (FAILED(result)) return result;
+    if (fc == bc) return kInvalidValue;
+    options->default_colours = true;
+    options->default_fc = options_colour_rgbs[fc];
+    options->default_bc = options_colour_rgbs[bc];
+    return kOk;
 }
 
 static MmResult options_set_default_type(Options *options, const char *svalue) {
@@ -1109,6 +1189,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionCodePage:     return options_set_codepage(options, svalue);
         case kOptionCompile:      return options_set_compile(options, svalue);
         case kOptionConsole:      return options_set_console(options, svalue);
+        case kOptionDefaultColours: return options_set_default_colours(options, svalue);
         case kOptionDefaultType:  return options_set_default_type(options, svalue);
         case kOptionEditor:       return options_set_editor(options, svalue);
         case kOptionExplicitType: return options_set_explicit_type(options, svalue);
