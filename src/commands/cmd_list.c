@@ -574,6 +574,9 @@ void cmd_list(void) {
         result = cmd_list_profile_csv(p);
     } else if ((p = checkstring(cmdline, "PROFILE"))) {
         result = cmd_list_profile(p);
+    } else if (checkstring(cmdline, "PINS") || checkstring(cmdline, "SYSTEM I2C")) {
+        // The PicoMite's pins and its I2C devices.
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else if ((p = checkstring(cmdline, "COLLISIONS"))) {
         result = cmd_list_collisions(p);
     } else if ((p = checkstring(cmdline, "OPTIONS"))) {

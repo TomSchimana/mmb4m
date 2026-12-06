@@ -236,6 +236,8 @@ static void peek_postinc(int argc, const char *p, int width) {
 }
 
 void fun_peek(void) {
+    // The PicoMite's stepper motors.
+    if (checkstring(ep, "STEPPER")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     getargs(&ep, 3, DELIM_COMMA);
 
     char keyword[STRINGSIZE];

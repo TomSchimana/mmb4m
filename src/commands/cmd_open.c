@@ -80,7 +80,8 @@ static void cmd_open_file(int argc, char **argv) {
 }
 
 static void cmd_open_gps(int argc, char **argv) {
-    ERROR_UNIMPLEMENTED("OPEN comspec AS GPS");
+    // A GPS receiver on a serial port, read by GPS().
+    ERROR_NOT_SUPPORTED_ON_PLATFORM;
 }
 
 static void cmd_open_serial(int argc, char **argv) {

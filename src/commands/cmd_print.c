@@ -58,6 +58,9 @@ void cmd_print(void) {
     getargs(&cmdline, (MAX_ARG_COUNT * 2) - 1, delim);              // this is a macro and must be the first executable stmt
 
     if (argc > 0 && *argv[0] == '#') {
+        // PRINT #GPS: a command to the PicoMite's GPS receiver.
+        const char *g = checkstring(argv[0] + 1, "GPS");
+        if (g && parse_is_end(g)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
         // First argument is a file number.
         fnbr = parse_file_number(argv[0], true);
         if (fnbr == -1) {

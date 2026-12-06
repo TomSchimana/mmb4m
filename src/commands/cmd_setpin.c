@@ -42,6 +42,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <ctype.h>
+#include <strings.h>
+
+#include "../common/error.h"
 #include "../common/gpio.h"
 #include "../common/mmresult.h"
 #include "../common/options.h"
@@ -50,12 +54,30 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /** SETPIN pin, { DIN | DOUT | OFF } [, PULLUP] */
 void cmd_setpin(void) {
+    getargs(&cmdline, 7, DELIM_COMMA);
+    // The PicoMite's pin modes that need its hardware: analogue, counting,
+    // interrupts, PWM, PIO, open collector, a pull-down, the serial ports and
+    // buses (SETPIN rx, tx, COM1 and the like).
+    static const char *const hardware[] = {
+        "AIN", "ARAW", "CIN", "COM1", "COM2", "FFIN", "FIN", "HEARTBEAT", "I2C", "I2C2",
+        "INT", "INTB", "INTH", "INTL", "IR", "OC", "OOUT", "PIO0", "PIO1", "PIO2",
+        "PULLDOWN", "PWM", "SPI", "SPI2", NULL };
+    for (int i = 2; i < argc; i += 2) {
+        for (const char *const *h = hardware; *h; h++) {
+            const char *q = parse_check_string(argv[i], *h);
+            if (q && parse_is_end(q)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+        }
+        // PWM0A to PWM11B: a PWM slice's channel.
+        if (strncasecmp(argv[i], "PWM", 3) == 0 && isdigit((unsigned char) argv[i][3])) {
+            ERROR_NOT_SUPPORTED_ON_PLATFORM;
+        }
+    }
+
     if (mmb_features.gamepad_type != kGamepadTypePicomiteSnes
             && mmb_features.gamepad_type != kGamepadTypeGamemite) {
         ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
     }
 
-    getargs(&cmdline, 5, DELIM_COMMA);
     if (argc != 3 && argc != 5) ON_FAILURE_ERROR(kArgumentCount);
 
     uint8_t pin_num = 0;

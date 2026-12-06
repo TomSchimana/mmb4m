@@ -92,6 +92,13 @@ void cmd_gui(void) {
 
     if ((p = checkstring(cmdline, "BITMAP"))) {
         result = cmd_gui_bitmap(p);
+    } else if (checkstring(cmdline, "BEEP") || checkstring(cmdline, "CALIBRATE")
+            || ((p = checkstring(cmdline, "RESET")) && checkstring(p, "LCDPANEL"))
+            || ((p = checkstring(cmdline, "TEST"))
+                && (checkstring(p, "LCDPANEL") || checkstring(p, "TOUCH")))
+            || ((p = checkstring(cmdline, "CLICK")) && checkstring(p, "PIN"))) {
+        // The PicoMite's touch panel, its buzzer and a pin as the click.
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
     ELSE_IF_UNIMPLEMENTED("AREA")
     ELSE_IF_UNIMPLEMENTED("BARGAUGE")

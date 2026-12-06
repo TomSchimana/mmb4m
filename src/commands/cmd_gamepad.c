@@ -82,6 +82,10 @@ static MmResult cmd_gamepad_vibrate(const char *p) {
 }
 
 void cmd_gamepad(void) {
+    // The PicoMite's set-up of a USB gamepad's raw reports.
+    if (checkstring(cmdline, "CONFIGURE") || checkstring(cmdline, "MONITOR")) {
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
     switch (mmb_features.gamepad_type) {
         case kGamepadTypePicomiteUsb:
             ON_FAILURE_ERROR(cmd_device_gamepad_picomite_usb(cmdline));

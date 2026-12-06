@@ -139,6 +139,8 @@ static void poke_word(int argc, char** argv, const char *p) {
 }
 
 void cmd_poke(void) {
+    // Bytes for the PicoMite's display controller.
+    if (checkstring(cmdline, "DISPLAY")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     getargs(&cmdline, 5, DELIM_COMMA);
 
     char keyword[STRINGSIZE];

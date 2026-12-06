@@ -54,8 +54,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 
 static MmResult cmd_play_continue(const char *p) {
-    ERROR_UNIMPLEMENTED("PLAY CONTINUE");
-    return kUnimplemented;
+    // The PicoMite plays this on its VS1053 codec.
+    ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    return kNotSupportedOnPlatform;
 }
 
 /** PLAY EFFECT file$ [, interrupt] */
@@ -85,8 +86,9 @@ static MmResult cmd_play_flac(const char *p) {
 }
 
 static MmResult cmd_play_halt(const char *p) {
-    ERROR_UNIMPLEMENTED("PLAY HALT");
-    return kUnimplemented;
+    // The PicoMite plays this on its VS1053 codec.
+    ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    return kNotSupportedOnPlatform;
 }
 
 static MmResult cmd_play_load_sound(const char *p) {
@@ -288,8 +290,9 @@ static MmResult cmd_play_tone(const char *p) {
 }
 
 static MmResult cmd_play_stream(const char *p) {
-    ERROR_UNIMPLEMENTED("PLAY STREAM");
-    return kUnimplemented;
+    // The PicoMite plays this on its VS1053 codec.
+    ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    return kNotSupportedOnPlatform;
 }
 
 /** PLAY MP3 file$ [, interrupt] */

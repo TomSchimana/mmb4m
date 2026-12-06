@@ -292,6 +292,12 @@ void cmd_device(void) {
         result = cmd_device_classic(p);
     } else if ((p = checkstring(cmdline, "NUNCHUCK"))) {
         result = cmd_device_classic(p);
+    } else if (checkstring(cmdline, "BITSTREAM") || checkstring(cmdline, "CAMERA")
+            || checkstring(cmdline, "HUMID") || checkstring(cmdline, "KEYPAD")
+            || checkstring(cmdline, "LCD") || checkstring(cmdline, "SERIALRX")
+            || checkstring(cmdline, "SERIALTX") || checkstring(cmdline, "WS2812")) {
+        // The PicoMite's and the CMM2 V8's devices on their pins.
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {
         ERROR_UNKNOWN_SUBCOMMAND("DEVICE");
     }

@@ -96,6 +96,8 @@ static MmResult cmd_mode_picomite_vga(void) {
 }
 
 void cmd_mode(void) {
+    // The PicoMite's SSD1963 panel, buffered or not.
+    if (checkstring(cmdline, "400") || checkstring(cmdline, "800")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     if (!mmb_features.has_cmd_mode) {
         // Name the devices that have MODE instead of only refusing.
         error_throw_ex(kError, "Unsupported on current device/platform. "

@@ -76,6 +76,8 @@ MmResult cmd_flash_disk_load(const char *p) {
     }
 
 void cmd_flash(void) {
+    // FLASH UF2 writes firmware to a Pico on the PicoMite's USB drive.
+    if (checkstring(cmdline, "UF2")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     if (!mmb_features.has_cmd_flash) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
 
     MmResult result = kOk;

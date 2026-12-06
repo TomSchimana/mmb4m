@@ -53,6 +53,9 @@ void cmd_close(void) {
     if ((argc & 0x01) == 0) ON_FAILURE_ERROR(kArgumentCount);
 
     for (int i = 0; i < argc; i += 2) {
+        // CLOSE [#]GPS: the PicoMite's GPS receiver.
+        const char *g = checkstring(argv[i] + (*argv[i] == '#'), "GPS");
+        if (g && parse_is_end(g)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
         int fnbr = parse_file_number(argv[i], false);
         if (fnbr == -1) ON_FAILURE_ERROR(kFileInvalidFileNumber);
         ON_FAILURE_ERROR(streamio_close(fnbr));

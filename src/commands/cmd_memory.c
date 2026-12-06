@@ -418,6 +418,9 @@ void cmd_memory(void) {
         memory_copy(p);
     } else if ((p = checkstring(cmdline, "SET"))) {
         memory_set(p);
+    } else if (checkstring(cmdline, "SHARE")) {
+        // The PicoMite's memory shared with a second board over its pins.
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {
         memory_report(p);
     }
