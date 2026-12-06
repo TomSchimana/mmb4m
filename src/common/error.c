@@ -167,6 +167,15 @@ static void verror(MmResult error, const char *msg, va_list argp) {
 
     error_set_message(error, msg, argp);
 
+    // OPTION LOGGING, as on the PicoMite: the message, skipped errors too.
+    if (mmb_option_logging) {
+        FILE *log = fopen("log.txt", "ab");
+        if (log) {
+            fprintf(log, "%s\r\n", error_message_text());
+            fclose(log);
+        }
+    }
+
     // If an error callback has been registered then call it.
     if (mmb_error_state_ptr->callback) {
         mmb_error_state_ptr->callback(mmb_error_state_ptr->callback_data);

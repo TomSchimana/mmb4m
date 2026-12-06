@@ -815,6 +815,15 @@ bool mmb_option_escape = false;
 /** OPTION MILLISECONDS: TIME$ gives HH:MM:SS.mmm; cleared by ClearRuntime(). */
 bool mmb_option_milliseconds = false;
 
+/** OPTION LOGGING: each error message is added to log.txt; cleared by ClearRuntime(). */
+bool mmb_option_logging = false;
+
+/** OPTION CRLF: what Enter gives INKEY$, 0 as before (LF); cleared by ClearRuntime(). */
+int mmb_option_crlf = 0;
+
+/** OPTION CRLF CRLF: INKEY$ gave the CR of an Enter, its LF comes next. */
+bool mmb_option_crlf_lf = false;
+
 static int parse_hex_digit(char c) {
     return (c >= 'a') ? c - 'a' + 10 : (c >= 'A') ? c - 'A' + 10 : c - '0';
 }

@@ -445,7 +445,20 @@ void fun_tab(void) {
 void fun_inkey(void){
     sret = GetTempStrMemory();                                      // this buffer is automatically zeroed so the string is zero size
 
-    int i = keybuf_get();
+    // As on the CMM2: under OPTION CRLF, Enter (a LF here) gives CR, or CR
+    // and then LF, to a program reading INKEY$.
+    int i;
+    if (mmb_option_crlf_lf && mmb_option_crlf == 3) {
+        i = '\n';
+        mmb_option_crlf_lf = false;
+    } else {
+        mmb_option_crlf_lf = false;
+        i = keybuf_get();
+        if (i == '\n' && mmb_option_crlf >= 2) {
+            i = '\r';
+            mmb_option_crlf_lf = (mmb_option_crlf == 3);
+        }
+    }
     if(i != -1) {
         sret[0] = 1;                                                // this is the length
         sret[1] = i;                                                // and this is the character

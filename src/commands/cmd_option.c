@@ -287,6 +287,37 @@ void cmd_option(void) {
             display_puts(mmresult_to_string(result));
             display_puts("\r\n");
         }
+    } else if ((p = checkstring(cmdline, "LOCAL VARIABLES"))) {
+        // As on the CMM2 V8: the PicoMite's size of its region for local
+        // variables; MMB4M's table is not split, so it has no effect.
+        (void) getint(p, 1, 100000);
+    } else if ((p = checkstring(cmdline, "LOGGING"))) {
+        // As on the PicoMite and the CMM2 V8: until the program ends, each
+        // error message is added to log.txt, here in the current directory.
+        const char *q;
+        if ((q = checkstring(p, "ON"))) {
+            mmb_option_logging = true;
+        } else if ((q = checkstring(p, "OFF"))) {
+            mmb_option_logging = false;
+        } else {
+            ERROR_SYNTAX;
+        }
+        if (!parse_is_end(q)) ERROR_SYNTAX;
+    } else if ((p = checkstring(cmdline, "CRLF"))) {
+        // As on the CMM2: what Enter gives a program that reads INKEY$, until
+        // the program ends.
+        const char *q;
+        if (!CurrentLinePtr) error_throw_legacy("Only valid in a program");
+        if ((q = checkstring(p, "CRLF"))) {
+            mmb_option_crlf = 3;
+        } else if ((q = checkstring(p, "CR"))) {
+            mmb_option_crlf = 2;
+        } else if ((q = checkstring(p, "LF"))) {
+            mmb_option_crlf = 1;
+        } else {
+            ERROR_SYNTAX;
+        }
+        if (!parse_is_end(q)) ERROR_SYNTAX;
     } else if ((p = checkstring(cmdline, "NOCHECK"))) {
         // As on the CMM2 V8: the PicoMite's switch for skipping the Ctrl-C and
         // interrupt checks between statements, accepted and without effect;

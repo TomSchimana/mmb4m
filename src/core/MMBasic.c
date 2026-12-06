@@ -2781,6 +2781,9 @@ MmResult ClearRuntime(void) {
     mmb_flags = 0;
     mmb_option_escape = false;
     mmb_option_milliseconds = false;
+    mmb_option_logging = false;
+    mmb_option_crlf = 0;
+    mmb_option_crlf_lf = false;
 
     // LOG_DEBUG("mmb_options.console=%d", mmb_options.console);
     RETURN_RESULT(kOk);
