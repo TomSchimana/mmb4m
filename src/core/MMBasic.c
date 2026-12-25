@@ -68,6 +68,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vartbl.h"
 #include "../commands/cmd_frame.h"
 #include "../commands/cmd_draw3d.h"
+#include "../commands/cmd_ray.h"
+#include "../commands/cmd_tilemap.h"
 #include "../common/audio.h"
 #include "../common/cstring.h"
 #include "../common/console.h"
@@ -3031,6 +3033,8 @@ MmResult ClearRuntime(void) {
     mmb_turtle_started = false;
     frame_reset();
     draw3d_reset();
+    ray_reset();
+    tilemap_reset();
 
     // LOG_DEBUG("mmb_options.console=%d", mmb_options.console);
     RETURN_RESULT(kOk);

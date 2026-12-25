@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "cmd_turtle.h"
 
 // TURTLE as version 8 has it: heading 0 is up, RIGHT turns clockwise.
 
@@ -58,7 +59,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define TURTLE_SAVE_SIDE    (2 * TURTLE_MAX_CURSOR + 8)
 #define TURTLE_STACK        16
 #define TURTLE_POINTS       128
-#define TURTLE_PATTERNS     32
 #define TURTLE_WIDTH        14        // the picture STAMP draws
 #define TURTLE_HEIGHT       19
 
@@ -90,7 +90,7 @@ static struct {
 } cursor;
 
 // 8 x 8 fill patterns, a bit per pixel.
-static const uint8_t PATTERNS[TURTLE_PATTERNS][8] = {
+const uint8_t TURTLE_FILL_PATTERNS[TURTLE_PATTERNS][8] = {
     {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}, // 0: Solid
     {0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55}, // 1: Checkerboard
     {0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88}, // 2: Vertical lines
@@ -244,7 +244,7 @@ static void circle(int x, int y, int radius, int width, MmGraphicsColour colour,
 static void pattern_span(int x1, int x2, int y, MmGraphicsColour colour, int pattern) {
     if (x1 < 0) x1 = 0;
     if (x2 >= graphics_current->width) x2 = graphics_current->width - 1;
-    const uint8_t row = PATTERNS[pattern][y & 7];
+    const uint8_t row = TURTLE_FILL_PATTERNS[pattern][y & 7];
     for (int x = x1; x <= x2; ++x) {
         if (row & (1 << (x & 7))) graphics_draw_pixel(graphics_current, x, y, colour);
     }
