@@ -103,6 +103,13 @@ Language features both machines have and a program may use anywhere.
 - [x] A program can tell a Mac from Linux. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
 - [x] On Linux, file names in upper or lower case, as on the machines. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
 
+## Still to come from version 8
+
+- [ ] Speech: `PLAY TTS` and `PLAY PHONETIC`.
+- [ ] The network: the `WEB` commands.
+- [ ] The PicoMite's HDMI resolutions other than 640 by 480.
+- [ ] GIF images opened from the file manager.
+
 ## 1.0: MMBasic version 8
 
 MMB4M 1.0 stands where MMBasic version 8 stands, and comes only when everything has been checked and works. Until then versions stay at 0.9. What version 8 adds in the meantime is added here.
@@ -114,7 +121,8 @@ MMB4M 1.0 stands where MMBasic version 8 stands, and comes only when everything 
 Ideas that are not decided yet.
 
 - [ ] Limits of a chosen PicoMite model, so a program written for it runs into the same limits on the Mac.
-- [ ] Speech, if a speech program with a licence that allows it is found. The one the Colour Maximite 2 uses carries none.
+- [ ] Joysticks macOS does not recognise as a game controller.
+- [ ] Version 8's commands for hardware a Mac has in its own way, such as `CAMERA` and `BLUETOOTH`.
 
 ## Not planned
 
