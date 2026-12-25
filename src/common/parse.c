@@ -684,6 +684,8 @@ MmResult parse_page(const char *p, MmSurfaceId *page_id) {
     MmResult result = kOk;
     if (mmb_features.has_cmd_framebuffer) {
         result = parse_picomite_page(p, page_id);
+    } else if (mmb_features.has_cmd_page && checkstring(p, "FRAMEBUFFER")) {
+        *page_id = GRAPHICS_SURFACE_WORLD;
     } else {
         *page_id = getint(p, 0, GRAPHICS_MAX_ID);
         result = kOk;

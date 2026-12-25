@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
@@ -74,6 +75,23 @@ typedef struct {
     int argc;
 } Buffers;
 
+/** The Colour Maximite 2's FRAMEBUFFER names its buffers N, the screen, and F. */
+static MmResult get_cmm2_buffer(const char *p, MmSurfaceId *id) {
+    skipspace(p);
+    const char *letter = checkstring(p, "N") ? "N" : checkstring(p, "F") ? "F" : NULL;
+    if (!letter) letter = getCstring(p);
+    if (strcasecmp(letter, "N") == 0) {
+        *id = 0;
+    } else if (strcasecmp(letter, "F") != 0) {
+        return kSyntax;
+    } else if (graphics_surface_exists(GRAPHICS_SURFACE_WORLD)) {
+        *id = GRAPHICS_SURFACE_WORLD;
+    } else {
+        return mmresult_ex(kError, "Framebuffer not created");
+    }
+    return kOk;
+}
+
 static MmResult get_buffers(const char *from, const char *to, bool may_be_same, bool pages,
                             Buffers *b) {
     MmSurfaceId src_id = -1;
@@ -86,8 +104,13 @@ static MmResult get_buffers(const char *from, const char *to, bool may_be_same, 
             return mmresult_ex(kInvalidMode, "Not available in mode 1");
         }
     }
-    ON_FAILURE_RETURN(parse_read_page(from, &src_id));
-    ON_FAILURE_RETURN(parse_write_page(to, &dst_id));
+    if (!pages && !mmb_features.has_cmd_framebuffer) {
+        ON_FAILURE_RETURN(get_cmm2_buffer(from, &src_id));
+        ON_FAILURE_RETURN(get_cmm2_buffer(to, &dst_id));
+    } else {
+        ON_FAILURE_RETURN(parse_read_page(from, &src_id));
+        ON_FAILURE_RETURN(parse_write_page(to, &dst_id));
+    }
     const MmSurface *src = &graphics_surfaces[src_id];
     MmSurface *dst = &graphics_surfaces[dst_id];
     if (mmb_features.has_cmd_framebuffer

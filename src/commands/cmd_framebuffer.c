@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmtime.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "cmd_framebuffer_cmm2.h"
 #include "cmd_framebuffer_warp.h"
 
 /** Is this one of the PicoMites whose screen is an LCD panel? */
@@ -271,6 +272,10 @@ static MmResult cmd_framebuffer_write(const char *p) {
 }
 
 void cmd_framebuffer(void) {
+    if (mmb_features.has_cmd_page) {  // the Colour Maximite 2 and MMB4W have their own
+        cmd_framebuffer_cmm2();
+        return;
+    }
     if (!mmb_features.has_cmd_framebuffer) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
 
     MmResult result = kOk;

@@ -203,7 +203,13 @@ void cmd_page(void) {
     MmResult result = kOk;
     const char *p;
     if ((p = checkstring(cmdline, "WRITE"))) {
-        result = cmd_graphics_write(p);
+        if (checkstring(p, "FRAMEBUFFER")) {
+            result = graphics_surface_exists(GRAPHICS_SURFACE_WORLD)
+                    ? graphics_surface_write(GRAPHICS_SURFACE_WORLD)
+                    : mmresult_ex(kError, "Framebuffer not created");
+        } else {
+            result = cmd_graphics_write(p);
+        }
     } else if ((p = checkstring(cmdline, "COPY"))) {
         result = cmd_page_copy(p);
     } else if ((p = checkstring(cmdline, "DISPLAY"))) {
