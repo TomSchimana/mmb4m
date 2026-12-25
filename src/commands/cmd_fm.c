@@ -49,6 +49,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // ones, which report a failure instead of leaving by longjmp(): a failure ends
 // up on the status line.
 
+// For FNM_CASEFOLD of glibc.
+#if !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
+
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -382,7 +387,7 @@ static void fm_scroll_to_selection(FmPanel *panel) {
 }
 
 static void fm_format_entry(const FmEntry *entry, int width, char *out, size_t out_sz) {
-    char size[16] = "";
+    char size[24] = "";
     if (entry->is_dir) {
         strcpy(size, "<DIR>");
     } else if (entry->size < 100000) {
