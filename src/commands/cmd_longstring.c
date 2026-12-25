@@ -66,7 +66,7 @@ static void longstring_append(const char *tp) {
         q = (char *)&dest[1];
         q += dest[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     p = getstring(argv[2]);
     nbr = i = *p++;
     if (j * 8 < dest[0] + i) ERROR_INTEGER_ARRAY_TOO_SMALL;
@@ -107,7 +107,7 @@ static void longstring_copy(const char *tp) {
         dest[0] = 0;
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     ptr2 = findvar(argv[2], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr2);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -140,7 +140,7 @@ static void longstring_concat(const char *tp) {
         d = dest[0];
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     ptr2 = findvar(argv[2], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr2);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -195,7 +195,7 @@ static void longstring_left(const char *tp) {
         dest = (int64_t *)ptr1;
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     ptr2 = findvar(argv[2], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr2);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -231,7 +231,7 @@ static void longstring_load(const char *tp) {
         dest[0] = 0;
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     p = getstring(argv[4]);
     if (nbr > *p) nbr = *p;
     // fixed in PicoMite 8d44510
@@ -261,7 +261,7 @@ static void longstring_mid(const char *tp) {
         dest = (int64_t *)ptr1;
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     ptr2 = findvar(argv[2], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr2);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -373,7 +373,7 @@ static void longstring_resize(const char *tp) {
     if (vartbl[VarIndex].type & T_INT) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
-        j = (vartbl[VarIndex].dims[0] - mmb_options.base) * 8;
+        j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
         dest = (int64_t *)ptr1;
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
 
@@ -398,7 +398,7 @@ static void longstring_right(const char *tp) {
         dest = (int64_t *)ptr1;
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     ptr2 = findvar(argv[2], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr2);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -431,7 +431,7 @@ void longstring_setbyte(const char *tp) {
     if (vartbl[VarIndex].type & T_INT) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
-        j = (vartbl[VarIndex].dims[0] - mmb_options.base) * 8 - 1;
+        j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8 - 1;
         dest = (int64_t *)ptr1;
         q = (uint8_t *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);

@@ -2220,7 +2220,7 @@ void *findvar(const char *p, int action) {
             return NULL;
         }
         for (int i = 0; i < dnbr; i++) {
-            if (dim[i] > vartbl[var_idx].dims[i] || dim[i] < mmb_options.base) {
+            if (dim[i] > DimUpper(vartbl[var_idx].dims[i]) || dim[i] < mmb_options.base) {
                 error("Index out of bounds");
                 return NULL;
             }
@@ -2230,7 +2230,7 @@ void *findvar(const char *p, int action) {
         int nbr = dim[0] - mmb_options.base;
         int j = 1;
         for (int i = 1; i < dnbr; i++) {
-            j *= (vartbl[var_idx].dims[i - 1] + 1 - mmb_options.base);
+            j *= (DimUpper(vartbl[var_idx].dims[i - 1]) + 1 - mmb_options.base);
             nbr += (dim[i] - mmb_options.base) * j;
         }
         // finally return a pointer to the value
@@ -2286,14 +2286,15 @@ void *findvar(const char *p, int action) {
         }
     }
 
-    // If we are declaring a new array then the bound of the first dimension must
-    // be greater than OPTION BASE. This isn't caught inside vartbl_add()
-    // because it uses a value of dim[0] == 0 to mean a scalar variable.
+    // If we are declaring a new array then no bound may be below OPTION BASE. A
+    // bound equal to it is a dimension of one element, as in version 8; 0 means
+    // "no such dimension" to vartbl_add(), so it is passed as DIM_ONE.
     for (int i = 0; i < dnbr; ++i) {
-        if (dim[i] <= mmb_options.base) {
+        if (dim[i] < mmb_options.base) {
             error_throw(kInvalidArrayDimensions);
             return NULL;
         }
+        dim[i] = DimEncode(dim[i]);
     }
 
     // If it is an array we must be dimensioning it.
@@ -3344,10 +3345,10 @@ void getargaddress(char *p, MMINTEGER **ip, MMFLOAT **fp, int *n) {
             return;
         } else {  // array or array element
             if (*n == 0)
-                *n = vartbl[VarIndex].dims[0] + 1 - mmb_options.base;
+                *n = DimUpper(vartbl[VarIndex].dims[0]) + 1 - mmb_options.base;
             else
-                *n = (vartbl[VarIndex].dims[0] + 1 - mmb_options.base) < *n
-                         ? (vartbl[VarIndex].dims[0] + 1 - mmb_options.base)
+                *n = (DimUpper(vartbl[VarIndex].dims[0]) + 1 - mmb_options.base) < *n
+                         ? (DimUpper(vartbl[VarIndex].dims[0]) + 1 - mmb_options.base)
                          : *n;
             skipspace(p);
             do {

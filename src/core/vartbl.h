@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(MMB4L_VARTBL_H)
 #define MMB4L_VARTBL_H
 
+#include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -59,7 +60,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // TODO: change to int16_t
 #define DIMTYPE       int
-#define DIMTYPE_MAX   INT_MAX
+#define DIMTYPE_MAX   (INT_MAX - 1)
+
+// In the dims[] of a variable 0 means "no such dimension", so an upper bound
+// of 0 (DIM a(0) under OPTION BASE 0, an array of one element) is held as
+// DIM_ONE. It is positive, as every real bound is: only code that uses the
+// bound itself has to decode it.
+#define DIM_ONE       INT_MAX
+#define DimUpper(d)   ((d) == DIM_ONE ? 0 : (d))   // the upper bound a dims[] entry stands for
+#define DimEncode(d)  ((d) == 0 ? DIM_ONE : (d))   // an upper bound as dims[] holds it
 
 typedef int16_t VarHashValue;
 
@@ -145,7 +154,8 @@ void vartbl_init();
  * @param  level  Subroutine depth for a local variable,
  *                or 0 for a global variable.
  * @param  dims   Upper bounds for up to 8 dimensions. If dims[0] == 0
- *                then it is a scalar variable.
+ *                 then it is a scalar variable; an upper
+ *                bound of 0 is given as DIM_ONE.
  * @param  slen   Maximum length for a string variable, only really relevant
  *                for arrays since scalar strings always require at least
  *                255 + 1 bytes of heap storage.

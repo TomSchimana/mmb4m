@@ -103,7 +103,7 @@ void cmd_lmid(void) {
     if (vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
     int64_t *dest = (int64_t *) ptr1;
     char *ls = (char *) &dest[1];
-    const int capacity = (vartbl[VarIndex].dims[0] - mmb_options.base) * 8;
+    const int capacity = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
     const int length = (int) dest[0];
     const int start = getint(argv[2], 1, length) - 1;  // 0-based from here
     int num = (argc == 5) ? getint(argv[4], 0, length) : -1;

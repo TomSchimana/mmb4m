@@ -185,7 +185,7 @@ void cmd_dim(void) {
                     if(vartbl[VarIndex].dims[0] > 0 && *p == '(') {
                         // calculate the overall size of the array
                         for(j = 1, k = 0; k < MAXDIM && vartbl[VIndexSave].dims[k]; k++) {
-                            j *= (vartbl[VIndexSave].dims[k] + 1 - mmb_options.base);
+                            j *= (DimUpper(vartbl[VIndexSave].dims[k]) + 1 - mmb_options.base);
                         }
                         do {
                             p++;                                    // step over the opening bracket or terminating comma

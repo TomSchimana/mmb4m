@@ -166,7 +166,7 @@ void fun_json(void) {
     if (!(vartbl[VarIndex].type & T_INT)) ERROR_ARG_NOT_INTEGER_ARRAY(1);
     if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
     if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    const int64_t capacity = (int64_t) (vartbl[VarIndex].dims[0] - mmb_options.base) * 8;
+    const int64_t capacity = (int64_t) (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
 
     // Second argument is the key to lookup in the JSON.
     char *key = getCstring(argv[2]);

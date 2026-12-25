@@ -57,7 +57,7 @@ void fun_bound(void) {
     }
     g_integer_rtn = (which == 0)
             ? mmb_options.base
-            : g_var_tbl[g_current_var_idx].dims[which - 1];
+            : DimUpper(g_var_tbl[g_current_var_idx].dims[which - 1]);
     if (g_integer_rtn == -1) g_integer_rtn = 0;  // unbound empty array parameter
     g_rtn_type = T_INT;
 }

@@ -72,9 +72,9 @@ static void redim_parse(char *old, DIMTYPE *dims, char *bounds) {
         memcpy(expr, p, (size_t) (end - p));
         expr[end - p] = '\0';
         MMINTEGER v = getinteger(expr);
-        if (v <= mmb_options.base || v > DIMTYPE_MAX) error_throw(kInvalidArrayDimensions);
-        dims[n] = (DIMTYPE) v;
-        b += (size_t) sprintf(bounds + b, "%s%d", n ? "," : "", dims[n]);
+        if (v < mmb_options.base || v > DIMTYPE_MAX) error_throw(kInvalidArrayDimensions);
+        dims[n] = DimEncode((DIMTYPE) v);
+        b += (size_t) sprintf(bounds + b, "%s%d", n ? "," : "", (int) v);
         n++;
         p = end;
         skipspace(p);
@@ -89,7 +89,7 @@ static void redim_parse(char *old, DIMTYPE *dims, char *bounds) {
 // The bytes an array of these bounds holds.
 static size_t redim_bytes(const struct s_vartbl *var) {
     size_t n = 1;
-    for (int k = 0; k < MAXDIM && var->dims[k]; k++) n *= (size_t) (var->dims[k] + 1 - mmb_options.base);
+    for (int k = 0; k < MAXDIM && var->dims[k]; k++) n *= (size_t) (DimUpper(var->dims[k]) + 1 - mmb_options.base);
     if (var->type & T_STR) return n * (var->size + 1);
     return n * sizeof(MMINTEGER);
 }

@@ -825,7 +825,7 @@ int parseintegerarray(const char *tp, int64_t **a1int, int argno, int dimensions
 	if(dimensions==1 && (dims[0]<=0 || dims[1]>0))error_throw_legacy("Argument % must be a 1D integer point array",argno);
 	if(dimensions==2 && (dims[0]<=0 || dims[1]<=0 || dims[2]>0))error_throw_legacy("Argument % must be a 2D integer point array",argno);
 	for(i=0;i<MAXDIM;i++){
-		j=(dims[i] - mmb_options.base + 1);
+		j=(DimUpper(dims[i]) - mmb_options.base + 1);
 		if(j)card *= j;
 	}
 	return card;
@@ -845,7 +845,7 @@ int parsenumberarray(const char *tp, MMFLOAT **a1float, int64_t **a1int, int arg
 	if(dimensions==1 && (dims[0]<=0 || dims[1]>0))error_throw_legacy("Argument % must be a 1D numerical array",argno);
 	if(dimensions==2 && (dims[0]<=0 || dims[1]<=0 || dims[2]>0))error_throw_legacy("Argument % must be a 2D numerical array",argno);
 	for(i=0;i<MAXDIM;i++){
-		j=(dims[i] - mmb_options.base + 1);
+		j=(DimUpper(dims[i]) - mmb_options.base + 1);
 		if(j)card *= j;
 	}
 	return card;
@@ -865,7 +865,7 @@ int parsefloatrarray(const char *tp, MMFLOAT **a1float, int argno, int dimension
 	if(dimensions==1 && (dims[0]<=0 || dims[1]>0))error_throw_legacy("Argument % must be a 1D floating point array",argno);
 	if(dimensions==2 && (dims[0]<=0 || dims[1]<=0 || dims[2]>0))error_throw_legacy("Argument % must be a 2D floating point array",argno);
 	for(i=0;i<MAXDIM;i++){
-		j=(dims[i] - mmb_options.base + 1);
+		j=(DimUpper(dims[i]) - mmb_options.base + 1);
 		if(j)card *= j;
 	}
 	return card;
@@ -889,7 +889,7 @@ int parseany(const char *tp, MMFLOAT **a1float, int64_t **a1int, char ** a1str, 
 		if(vartbl[VarIndex].dims[0] <= 0) {		// Not an array
 			error_throw_legacy("Argument 1 must be a numerical array");
 		}
-		arraylength=vartbl[VarIndex].dims[0] - mmb_options.base + 1;
+		arraylength=DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base + 1;
 		if(*length==0)*length=arraylength;
 		if(*length>arraylength)error_throw_legacy("Array size");
 		*a1float = (MMFLOAT *)ptr1;
@@ -899,7 +899,7 @@ int parseany(const char *tp, MMFLOAT **a1float, int64_t **a1int, char ** a1str, 
 		if(vartbl[VarIndex].dims[0] <= 0) {		// Not an array
 			error_throw_legacy("Argument 1 must be a numerical array");
 		}
-		arraylength=vartbl[VarIndex].dims[0] - mmb_options.base + 1;
+		arraylength=DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base + 1;
 		if(*length==0)*length=arraylength;
 		if(*length>arraylength)error_throw_legacy("Array size");
 		*a1int = (int64_t *)ptr1;
@@ -913,7 +913,7 @@ int parseany(const char *tp, MMFLOAT **a1float, int64_t **a1int, char ** a1str, 
 		if(vartbl[VarIndex].dims[0] <= 0) {		// Not an array
 			error_throw_legacy("Argument 1 must be a string array");
 		}
-		arraylength=vartbl[VarIndex].dims[0] - mmb_options.base + 1;
+		arraylength=DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base + 1;
 		if(*length==0)*length=arraylength;
 		if(*length>arraylength)error_throw_legacy("Array size");
 		*a1str=(char *)ptr1;
@@ -1247,7 +1247,7 @@ static bool math_nn(const char *cmd) {
 		const int n = parsefloatrarray(argv[0], &a, 1, 1, dims, false);
 		const int m = parsefloatrarray(argv[2], &b, 2, 1, dims, false);
 		parsefloatrarray(argv[4], &c, 3, 2, dims, true);
-		if(dims[0] - mmb_options.base + 1 != n || dims[1] - mmb_options.base + 1 != m) {
+		if(DimUpper(dims[0]) - mmb_options.base + 1 != n || DimUpper(dims[1]) - mmb_options.base + 1 != m) {
 			error_throw_legacy("Array size mismatch");
 		}
 		if(c == a || c == b) error_throw_legacy("Destination array same as source");
@@ -1263,12 +1263,12 @@ static bool math_nn(const char *cmd) {
 	int kw, kh, step = 1, n, m;
 	bool average = false;
 	parsefloatrarray(argv[0], &a, 1, 2, dims, false);
-	const int w = dims[0] - mmb_options.base + 1;
-	const int h = dims[1] - mmb_options.base + 1;
+	const int w = DimUpper(dims[0]) - mmb_options.base + 1;
+	const int h = DimUpper(dims[1]) - mmb_options.base + 1;
 	if(conv) {
 		parsefloatrarray(argv[2], &b, 2, 2, dims, false);
-		kw = dims[0] - mmb_options.base + 1;
-		kh = dims[1] - mmb_options.base + 1;
+		kw = DimUpper(dims[0]) - mmb_options.base + 1;
+		kh = DimUpper(dims[1]) - mmb_options.base + 1;
 		if(kw > w || kh > h) error_throw_legacy("Kernel larger than the array");
 		if(argc == 7) step = getint(argv[6], 1, 65535);
 		n = (w - kw) / step + 1;
@@ -1283,7 +1283,7 @@ static bool math_nn(const char *cmd) {
 		}
 	}
 	parsefloatrarray(argv[4], &c, 3, 2, dims, true);
-	if(dims[0] - mmb_options.base + 1 != n || dims[1] - mmb_options.base + 1 != m) {
+	if(DimUpper(dims[0]) - mmb_options.base + 1 != n || DimUpper(dims[1]) - mmb_options.base + 1 != m) {
 		error_throw_legacy("Array size mismatch");
 	}
 	if(c == a || c == b) error_throw_legacy("Destination array same as source");
@@ -1444,9 +1444,9 @@ void cmd_math(void){
 			parsenumberarray(argv[0],&a1float,&a1int,1,0,dims, false);
 			if(dims[1]<=0)error_throw_legacy("Argument 1 must be a 2D or more numerical array");
 			for(i=0;i<MAXDIM;i++){
-				if(dims[i]-mmb_options.base>0){
+				if(dims[i]!=0){
 					dimcount++;
-					dim[i]=dims[i]-mmb_options.base;
+					dim[i]=DimUpper(dims[i])-mmb_options.base;
 				} else dim[i]=0;
 			}
 			if(((argc-1)/2-1)!=dimcount)error_throw_legacy("Argument count");
@@ -1662,12 +1662,12 @@ void cmd_math(void){
 			getargs(&tp, 5, DELIM_COMMA);
 			if(!(argc == 5)) error_throw_legacy("Argument count");
 			parsefloatrarray(argv[0],&a1float,1,2,dims,false);
-			numcols=dims[0] - mmb_options.base;
-			numrows=dims[1] - mmb_options.base;
+			numcols=DimUpper(dims[0]) - mmb_options.base;
+			numrows=DimUpper(dims[1]) - mmb_options.base;
 			parsefloatrarray(argv[2],&a2float,1,1,dims,false);
-			if((dims[0] - mmb_options.base) != numcols)error_throw_legacy("Array size mismatch");
+			if((DimUpper(dims[0]) - mmb_options.base) != numcols)error_throw_legacy("Array size mismatch");
 			parsefloatrarray(argv[4],&a3float,1,1,dims,true);
-			if((dims[0] - mmb_options.base) != numrows)error_throw_legacy("Array size mismatch");
+			if((DimUpper(dims[0]) - mmb_options.base) != numrows)error_throw_legacy("Array size mismatch");
 			if(a3float==a1float || a3float==a2float)error_throw_legacy("Destination array same as source");
 			a2sfloat=a2float;
 			numcols++;
@@ -1792,10 +1792,10 @@ void cmd_math(void){
 			getargs(&tp, 3, DELIM_COMMA);
 			if(!(argc == 3)) error_throw_legacy("Argument count");
 			parsefloatrarray(argv[0], &a1float, 1,2,dims, false);
-			numcols=dims[0] - mmb_options.base;
-			numrows=dims[1] - mmb_options.base;
+			numcols=DimUpper(dims[0]) - mmb_options.base;
+			numrows=DimUpper(dims[1]) - mmb_options.base;
 			parsefloatrarray(argv[2], &a2float, 2,2,dims, true);
-			if(dims[0] - mmb_options.base != numcols || dims[1] - mmb_options.base!= numrows)error_throw_legacy("Array size mismatch");
+			if(DimUpper(dims[0]) - mmb_options.base != numcols || DimUpper(dims[1]) - mmb_options.base!= numrows)error_throw_legacy("Array size mismatch");
 			if(numcols!=numrows)error_throw_legacy("Array must be square");
 			if(a1float==a2float)error_throw_legacy("Same array specified for input and output");
 			n=numrows+1;
@@ -1829,11 +1829,11 @@ void cmd_math(void){
 			getargs(&tp, 3, DELIM_COMMA);
 			if(!(argc == 3)) error_throw_legacy("Argument count");
 			parsefloatrarray(argv[0], &a1float, 1,2,dims, false);
-			numcols1=numrows2=dims[0] - mmb_options.base;
-			numrows1=numcols2=dims[1] - mmb_options.base;
+			numcols1=numrows2=DimUpper(dims[0]) - mmb_options.base;
+			numrows1=numcols2=DimUpper(dims[1]) - mmb_options.base;
 			parsefloatrarray(argv[2], &a2float,2,2,dims, true);
-			if(numcols2 !=dims[0] - mmb_options.base)error_throw_legacy("Array size mismatch");
-			if(numrows2 !=dims[1] - mmb_options.base)error_throw_legacy("Array size mismatch");
+			if(numcols2 !=DimUpper(dims[0]) - mmb_options.base)error_throw_legacy("Array size mismatch");
+			if(numrows2 !=DimUpper(dims[1]) - mmb_options.base)error_throw_legacy("Array size mismatch");
 			numcols1++;
 			numrows1++;
 			numcols2++;
@@ -1867,15 +1867,15 @@ void cmd_math(void){
 			getargs(&tp, 5, DELIM_COMMA);
 			if(!(argc == 5)) error_throw_legacy("Argument count");
 			parsefloatrarray(argv[0], &a1float, 1, 2, dims, false);
-			numcols1=numrows2=dims[0] - mmb_options.base + 1;
-			numrows1=dims[1] - mmb_options.base + 1;
+			numcols1=numrows2=DimUpper(dims[0]) - mmb_options.base + 1;
+			numrows1=DimUpper(dims[1]) - mmb_options.base + 1;
 			parsefloatrarray(argv[2], &a2float, 2, 2, dims, false);
-			numcols2=dims[0] - mmb_options.base + 1;
-			numrows2=dims[1] - mmb_options.base + 1;
+			numcols2=DimUpper(dims[0]) - mmb_options.base + 1;
+			numrows2=DimUpper(dims[1]) - mmb_options.base + 1;
 			if(numrows2!=numcols1)error_throw_legacy("Input array size mismatch");
 			parsefloatrarray(argv[4], &a3float, 3, 2, dims, true);
-			numcols3=dims[0] - mmb_options.base + 1;
-			numrows3=dims[1] - mmb_options.base + 1;
+			numcols3=DimUpper(dims[0]) - mmb_options.base + 1;
+			numrows3=DimUpper(dims[1]) - mmb_options.base + 1;
 			if(numcols3!=numcols2 || numrows3!=numrows1)error_throw_legacy("Output array size mismatch");
 			if(a3float==a1float || a3float==a2float)error_throw_legacy("Destination array same as source");
 //			MMFLOAT **matrix1=alloc2df(numcols1,numrows1);
@@ -1920,8 +1920,8 @@ void cmd_math(void){
 			getargs(&tp, 1, DELIM_COMMA);
 			if(!(argc == 1)) error_throw_legacy("Argument count");
 			parsenumberarray(argv[0],&a1float,&a1int,1,2,dims, false);
-			numcols=dims[0]+1-mmb_options.base;
-			numrows=dims[1]+1-mmb_options.base;
+			numcols=DimUpper(dims[0])+1-mmb_options.base;
+			numrows=DimUpper(dims[1])+1-mmb_options.base;
 //			MMFLOAT **matrix=alloc2df(numcols,numrows);
 //			int64_t **imatrix= (int64_t **)matrix;
 			if(a1float!=NULL){
@@ -2296,9 +2296,9 @@ void cmd_math(void){
 			parsenumberarray(argv[0],&a1float,&a1int,1,0,dims, false);
 			if(dims[1]<=0)error_throw_legacy("Argument 1 must be a 2D or more numerical array");
 			for(i=0;i<MAXDIM;i++){
-				if(dims[i]-mmb_options.base>0){
+				if(dims[i]!=0){
 					dimcount++;
-					dim[i]=dims[i]-mmb_options.base;
+					dim[i]=DimUpper(dims[i])-mmb_options.base;
 				} else dim[i]=0;
 			}
 			if(((argc-1)/2-1)!=dimcount)error_throw_legacy("Argument count");
@@ -2314,7 +2314,7 @@ void cmd_math(void){
 			// fixed in PicoMite 9749c83
 			// The omitted index is the dimension inserted into: without one, nothing was done.
 			if(target==-1)error_throw_legacy("One index must be omitted");
-			if(dim[target]+mmb_options.base!=dims[0])error_throw_legacy("Size mismatch between insert and target array");
+			if(dim[target]+mmb_options.base!=DimUpper(dims[0]))error_throw_legacy("Size mismatch between insert and target array");
 			i=dimcount-1;
 
 			DIAGNOSTIC_IGNORE_ARRAY_BOUNDS
@@ -2884,8 +2884,8 @@ void fun_math(void){
 				if(!(argc == 1)) error_throw_legacy("Argument count");
 				parsenumberarray(argv[0],&a1float,&a1int,1,2,dims, false);
 				// fixed in PicoMite ee680d4
-				numcols=dims[0]+1-mmb_options.base;
-				numrows=dims[1]+1-mmb_options.base;
+				numcols=DimUpper(dims[0])+1-mmb_options.base;
+				numrows=DimUpper(dims[1])+1-mmb_options.base;
 				df=(numcols-1)*(numrows-1);
 				if(df<1)error_throw_legacy("Needs at least 2 rows and 2 columns");
 				if(df>50)error_throw_legacy("Too many degrees of freedom (max 50)");
@@ -2986,8 +2986,8 @@ void fun_math(void){
 			getargs(&tp, 1, DELIM_COMMA);
 			if(!(argc == 1)) error_throw_legacy("Argument count");
 			parsefloatrarray(argv[0],&a1float,1,2,dims, false);
-			numcols=dims[0]+1-mmb_options.base;
-			numrows=dims[1]+1-mmb_options.base;
+			numcols=DimUpper(dims[0])+1-mmb_options.base;
+			numrows=DimUpper(dims[1])+1-mmb_options.base;
 			if(numcols!=numrows)error_throw_legacy("Array must be square");
 			n=numrows;
 			MMFLOAT **matrix=alloc2df(n,n);
@@ -3399,8 +3399,8 @@ void cmd_FFT(const char *pp){
 		card1=parsefloatrarray(argv[0],&a4float,1,2,dims, false);
 		// fixed in PicoMite 9749c83
 		// A real and an imaginary part per element: the array is 2 x n.
-		if(dims[0] - mmb_options.base + 1 != 2) error_throw_legacy("Argument 1 must be a 2 x n array");
-		int size=dims[1] - mmb_options.base +1;
+		if(DimUpper(dims[0]) - mmb_options.base + 1 != 2) error_throw_legacy("Argument 1 must be a 2 x n array");
+		int size=DimUpper(dims[1]) - mmb_options.base +1;
 		a1cplx=(cplx *)a4float;
 		card2=parsefloatrarray(argv[2],&a3float,2,1,dims, true);
 		if(card2 !=size)error_throw_legacy("Array size mismatch");
@@ -3423,9 +3423,9 @@ void cmd_FFT(const char *pp){
 	card2=parsefloatrarray(argv[2],&a4float,2,2,dims, true);
 	// fixed in PicoMite 9749c83
 	// A real and an imaginary part per element: the array is 2 x n.
-	if(dims[0] - mmb_options.base + 1 != 2) error_throw_legacy("Argument 2 must be a 2 x n array");
+	if(DimUpper(dims[0]) - mmb_options.base + 1 != 2) error_throw_legacy("Argument 2 must be a 2 x n array");
     a2cplx = (cplx *)a4float;
-    if((dims[1] - mmb_options.base + 1) !=card1)error_throw_legacy("Array size mismatch");
+    if((DimUpper(dims[1]) - mmb_options.base + 1) !=card1)error_throw_legacy("Array size mismatch");
     for(i=1;i<65536;i*=2){
     	if(card1==i)powerof2=1;
     }
@@ -3646,7 +3646,7 @@ static ArrayRef array_ref(const char *arg, int argno, bool disallow_const) {
     a.elsize = (a.type & T_STR) ? vartbl[VarIndex].size + 1 : 8;
     a.count = 1;
     for (int i = 0; i < MAXDIM && vartbl[VarIndex].dims[i] != 0; i++) {
-        a.dim[i] = vartbl[VarIndex].dims[i] - mmb_options.base;
+        a.dim[i] = DimUpper(vartbl[VarIndex].dims[i]) - mmb_options.base;
         a.count *= a.dim[i] + 1;
         a.ndims++;
     }

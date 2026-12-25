@@ -267,7 +267,7 @@ void cmd_sort(void) {
     } else ERROR_ARG_NOT_ARRAY(1);
     //if ((uint32_t)ptr1 != (uint32_t)vartbl[VarIndex].val.s)
     if (ptr1 != vartbl[VarIndex].val.s) ERROR_ARG_NOT_ARRAY(1);
-    truesize = size = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    truesize = size = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     if (argc >= 3 && *argv[2]) {
         ptr2 = findvar(argv[2], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
         if (vartbl[VarIndex].type & T_INT) {
@@ -275,7 +275,7 @@ void cmd_sort(void) {
             if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(2);
             a4int = (int64_t *)ptr2;
         } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
-        if ((vartbl[VarIndex].dims[0] - mmb_options.base) != size) ERROR_ARRAY_SIZE_MISMATCH;
+        if ((DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) != size) ERROR_ARRAY_SIZE_MISMATCH;
         // if ((uint32_t)ptr2 != (uint32_t)vartbl[VarIndex].val.s)
         if (ptr2 != vartbl[VarIndex].val.s) ERROR_ARG_NOT_INTEGER_ARRAY(2);
     }

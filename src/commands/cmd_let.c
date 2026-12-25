@@ -63,7 +63,7 @@ static char *let_whole_array(const char *p, int *type, int *size, int64_t *bytes
     *size = vartbl[VarIndex].size;
     int64_t n = 1;
     for (int i = 0; i < MAXDIM && vartbl[VarIndex].dims[i] != 0; i++) {
-        n *= vartbl[VarIndex].dims[i] + 1 - mmb_options.base;
+        n *= DimUpper(vartbl[VarIndex].dims[i]) + 1 - mmb_options.base;
     }
     *bytes = n * ((*type & T_STR) ? *size + 1 : 8);
     return base;

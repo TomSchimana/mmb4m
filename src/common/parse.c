@@ -787,7 +787,7 @@ int parse_number_array(char *tp, MMFLOAT **a1float, MMINTEGER **a1int, int argno
 
     int card = 1;
     for (int i = 0; i < MAXDIM; i++){
-        const int j = dims[i] - mmb_options.base + 1;
+        const int j = DimUpper(dims[i]) - mmb_options.base + 1;
         if (j) card *= j;
     }
     return card;

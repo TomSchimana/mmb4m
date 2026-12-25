@@ -126,8 +126,8 @@ MmResult vartbl_add(
             }
 
             for (int ii = 0; ii < MAXDIM && dims[ii] != 0; ++ii) {
-                if (dims[ii] <= mmb_options.base) return kInvalidArrayDimensions;
-                heap_sz *= (dims[ii] + 1 - mmb_options.base);
+                if (DimUpper(dims[ii]) < mmb_options.base) return kInvalidArrayDimensions;
+                heap_sz *= (DimUpper(dims[ii]) + 1 - mmb_options.base);
                 // With int bounds the product can pass what size_t holds;
                 // anything beyond the heap cannot be allocated anyway.
                 if (heap_sz > memory_get_heap_size()) return kOutOfMemory;

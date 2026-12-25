@@ -68,7 +68,7 @@ void fun_linstr(void) {
         dest = (int64_t *)ptr1;
         str = (char *)&dest[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base);
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     srch = getstring(argv[2]);
     slen = *srch;
     iret = 0;

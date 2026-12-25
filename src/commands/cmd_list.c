@@ -465,7 +465,7 @@ static MmResult cmd_list_variables(const char *p) {
             for (int j = 0; j < MAXDIM; ++j) {
                 if (var->dims[j] == 0) break;
                 if (j != 0) cstring_cat(dimensions, ",", STRINGSIZE);
-                cstring_cat_int64(dimensions, var->dims[j], STRINGSIZE);
+                cstring_cat_int64(dimensions, DimUpper(var->dims[j]), STRINGSIZE);
             }
         }
 

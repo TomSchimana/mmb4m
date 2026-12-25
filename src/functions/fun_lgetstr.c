@@ -62,7 +62,7 @@ void fun_lgetstr(void) {
         src = (int64_t *)ptr1;
         s = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    j = (vartbl[VarIndex].dims[0] - mmb_options.base) * 8;
+    j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
     start = getint(argv[2], 1, j);
     nbr = getinteger(argv[4]);
     if (nbr < 1 || nbr > MAXSTRLEN) ERROR_NUMBER_OUT_OF_BOUNDS;
@@ -95,7 +95,7 @@ void fun_linput(void) {
     if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
     if (vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
     int64_t *dest = (int64_t *) ptr1;
-    const int capacity = (vartbl[VarIndex].dims[0] - mmb_options.base) * 8;
+    const int capacity = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
     const int fnbr = parse_file_number(argv[2], true);
     if (fnbr == -1) ON_FAILURE_ERROR(kFileInvalidFileNumber);
     const int nbr = getint(argv[4], 0, capacity);

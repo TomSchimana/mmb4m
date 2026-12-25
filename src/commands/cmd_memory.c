@@ -312,7 +312,7 @@ static char *memory_file_target(char *arg, int64_t *size) {
         }
         int64_t n = 1;
         for (int i = 0; i < MAXDIM && vartbl[VarIndex].dims[i] != 0; i++) {
-            n *= vartbl[VarIndex].dims[i] + 1 - mmb_options.base;
+            n *= DimUpper(vartbl[VarIndex].dims[i]) + 1 - mmb_options.base;
         }
         *size = n * 8;
         return a;
