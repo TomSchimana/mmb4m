@@ -58,6 +58,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "file_private.h"
 #include "fonttbl.h"
 #include "graphics.h"
+#include "screen_colours.h"
 #include "logger.h"
 #include "memory.h"
 #include "mmb4l.h"
@@ -231,6 +232,9 @@ MmResult graphics_term() {
     return kOk;
 }
 
+/** The CMM2's colour depth is 8 bits, the one with a palette: 32 bits here either way. */
+static bool graphics_cmm2_8_bit = true;
+
 /** The pages PAGE DISPLAY has chosen for the Colour Maximite 2's two layers. */
 static MmSurfaceId graphics_display_page[2] = { 0, 1 };
 static bool graphics_display_changed = false;
@@ -248,6 +252,8 @@ static void graphics_reset_display_pages(void) {
 
 MmResult graphics_reset() {
     graphics_frame_task = NULL;  // an animation of the program before
+    screen_colours_reset();
+    graphics_cmm2_8_bit = true;
     if (!graphics_initialised) return kOk;
 
     MmSurfaceId start_id = 0;
@@ -343,7 +349,9 @@ static MmResult graphics_refresh_display_pages() {
                                min(page->height, window->height) };
         const SDL_Rect dst = { 0, 0, src.w * output_w / window->width,
                                src.h * output_h / window->height };
-        SDL_UpdateTexture(texture, &src, page->pixels, page->width * 4);
+        SDL_UpdateTexture(texture, &src,
+                          screen_colours_apply(page->pixels, page->width, page->height),
+                          page->width * 4);
         SDL_RenderCopy(renderer, texture, &src, &dst);
         page->dirty = false;
     }
@@ -620,15 +628,18 @@ void graphics_refresh_windows() {
         // Upload pixels to GPU. Uses streaming texture + LockTexture for better performance
         // than SDL_UpdateTexture. Each surface has its own renderer so RenderPresent is
         // called per-window. pitch may differ from width*4 due to GPU row alignment.
+        // The screen shows MAP's and TILE's colours in place of those drawn.
+        const uint32_t *source =
+                id == 0 ? screen_colours_apply(s->pixels, s->width, s->height) : s->pixels;
         void *pixels;
         int pitch;
         SDL_LockTexture((SDL_Texture *) s->texture, NULL, &pixels, &pitch);
         if (pitch == s->width * 4) {
-            memcpy(pixels, s->pixels, s->height * pitch);
+            memcpy(pixels, source, s->height * pitch);
         } else {
             for (int y = 0; y < s->height; y++) {
                 memcpy((uint8_t*)pixels    + y * pitch,      // dest: GPU stride
-                    (uint8_t*)s->pixels + y * s->width * 4,  // src: tight stride
+                    (const uint8_t*)source + y * s->width * 4,  // src: tight stride
                     s->width * 4);                           // copy only real pixels
             }
         }
@@ -2325,6 +2336,7 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
 }
 
 MmResult graphics_cls(MmSurface *surface, MmGraphicsColour colour) {
+    if (graphics_mode == 1) screen_colours_tiles_reset();
     surface->cursor_x = 0;
     surface->cursor_y = 0;
     return graphics_draw_rectangle(surface, 0, 0, surface->width - 1, surface->height - 1, colour);
@@ -2928,7 +2940,16 @@ static MmResult graphics_set_mode_mmb4l(unsigned mode) {
     return kOk;
 }
 
+bool graphics_cmm2_is_8_bit(void) {
+    return graphics_cmm2_8_bit;
+}
+
+void graphics_cmm2_set_8_bit(bool eight) {
+    graphics_cmm2_8_bit = eight;
+}
+
 MmResult graphics_set_mode(unsigned mode, unsigned colour_depth, MmGraphicsColour background) {
+    screen_colours_reset();
     switch (colour_depth) {
         case 12:
             if (mmb_features.graphics_type != kGraphicsTypeCmm2) return kGraphicsInvalidColourDepth;

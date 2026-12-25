@@ -57,6 +57,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/gamepad.h"
 #include "../common/gpio.h"
 #include "../common/graphics.h"
+#include "../common/screen_colours.h"
 #include "../common/keyboard.h"
 #include "../common/audio.h"
 #include "../common/memory.h"
@@ -1140,6 +1141,10 @@ void fun_mminfo(void) {
         mminfo_sound(p);
     } else if ((p = checkstring(ep, "TRACK"))) {
         mminfo_track(p);
+    } else if ((p = checkstring(ep, "TILE HEIGHT"))) {
+        if (!parse_is_end(p)) ERROR_SYNTAX;
+        targ = T_INT;
+        iret = screen_colours_get_tile_height();
     } else if ((p = checkstring(ep, "MAX PAGES"))) {
         if (!parse_is_end(p)) ERROR_SYNTAX;
         if (!mmb_features.has_cmd_page) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
@@ -1159,7 +1164,7 @@ void fun_mminfo(void) {
         // Version 8's selectors not built yet.
         static const char *const unimplemented[] = {
             "BBC BUFFER", "DISPLAY", "FRAMEBUFFER", "FRAMEH", "FRAMEV",
-            "PAGE ADDRESS", "SAMPLE PLAYING", "SEARCH PATH", "TILE HEIGHT", "WRITE PAGE", NULL };
+            "PAGE ADDRESS", "SAMPLE PLAYING", "SEARCH PATH", "WRITE PAGE", NULL };
         error_if_unimplemented(ep, "MM.INFO(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");
     }

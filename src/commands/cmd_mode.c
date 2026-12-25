@@ -72,12 +72,16 @@ static MmResult cmd_mode_cmm2(void) {
 
     const unsigned mode = getint(argv[0], MIN_CMM2_MODE, MAX_CMM2_MODE);
     unsigned colour_depth = (argc >= 3) ? getint(argv[2], 0, 32) : 32;
+    // Without a depth the CMM2's is 8 bits.
+    const bool eight_bit = argc < 3 || colour_depth == 8;
     if (colour_depth == 8 || colour_depth == 16) colour_depth = 32;
     const MmGraphicsColour background = (argc >= 5)
             ? getint(argv[4], RGB_BLACK, RGB_WHITE)
             : RGB_BLACK;
     // 'interrupt' parameter is ignored by MMB4L.
-    return graphics_set_mode(mode, colour_depth, background);
+    ON_FAILURE_RETURN(graphics_set_mode(mode, colour_depth, background));
+    graphics_cmm2_set_8_bit(eight_bit);
+    return kOk;
 }
 
 static MmResult cmd_mode_picomite_hdmi(void) {

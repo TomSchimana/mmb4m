@@ -672,6 +672,10 @@ MmResult graphics_get_pixel(MmSurface *surface, int x, int y, MmGraphicsColour *
 MmResult graphics_load_sprite(const char *filename, MmSurfaceId start_sprite_id,
                               uint8_t colour_mode);
 
+/** Whether the Colour Maximite 2's colour depth is 8 bits, the one MAP works in. */
+bool graphics_cmm2_is_8_bit(void);
+void graphics_cmm2_set_8_bit(bool eight);
+
 /** The pages the current mode of the Colour Maximite 2 has, numbered from 0. */
 int graphics_page_count(void);
 
