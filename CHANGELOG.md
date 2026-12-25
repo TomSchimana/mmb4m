@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.9.1
+
+Paste a whole program into the editor and it arrives as you copied it. `A:/`, `B:/` and `C:/` are folders of their own, so a game can keep its scores where it did on the Colour Maximite 2.
+
+```basic
+OPTION ERROR CONTINUE
+OPEN "A:/scores.txt" FOR INPUT AS #1
+IF MM.ERRNO THEN PRINT "No scores yet"
+```
+
+### New
+
+**Drives.** `A:/`, `B:/` and `C:/` are three folders in MMBasic's directory, `~/.config/mmbasic/`. Before, `A:/scores.txt` meant the top folder of your Mac, where a program may not write.
+
+**Editor.** Text you paste into `EDIT` goes in at once, with its indents and line breaks as they were.
+
+**File errors.** After `OPTION ERROR CONTINUE` a missing file no longer stops the program. It goes on with the next statement, and `MM.ERRNO` and `MM.ERRMSG$` say what happened. `OPTION ERROR ABORT` switches back.
+
+**Which machine.** `MM.DEVICE$` and `MM.INFO$(DEVICE)` answer `MMB4M` on a Mac, so a program can tell it from Linux.
+
+**On Linux.** With `-s`, a program finds `Data/Level1.map` when it asks for `data/level1.MAP`, as on the machines and on a Mac. `EDIT` opens MMBasic's own editor, `OPTION EDITOR NANO` brings nano back.
+
+`MM.INFO(HARDWARE)` works with `-s CMM2`.
+
+### Changes that can affect your programs
+
+- A program that asks for `MMB4L` and doesn't know `MMB4M` still gets `MMB4L` on a Mac.
+- `A:`, `B:` and `C:` in a file name no longer mean the top folder of the disk.
+
+### Fixed
+
+- `mmbasic "my game.bas"` runs a program with a space in its name.
+- Cmd-Q closes the window and ends the program.
+- `RUN "game"` runs `game.bas` when there is a folder `game` beside it.
+- MMB4M builds on a Linux with a glibc older than 2.36.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.9.0
 
 Your programs can use the mouse, put buttons and sliders in the window and play MIDI files. A compiler makes loops and calculations about twice as fast.
