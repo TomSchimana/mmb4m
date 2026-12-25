@@ -85,8 +85,14 @@ void mouse_reset(void);
 /** The window the mouse is in, else the one drawn to, else the first; NULL if there is none. */
 MmSurface *mouse_screen(void);
 
-/** Puts the mouse at x, y, and the computer's pointer with it when it is in the window. */
-void mouse_move_to(int x, int y);
+/** The window drawn to, where a program puts the mouse, else mouse_screen(). */
+MmSurface *mouse_write_screen(void);
+
+/** Puts the mouse at x, y of a window, which may be NULL; the computer's pointer stays. */
+void mouse_set_point(const MmSurface *screen, int x, int y);
+
+/** The same, and the computer's pointer with it when it is in the window. */
+void mouse_move_to(const MmSurface *screen, int x, int y);
 
 /** A new screen: the mouse is at its centre. */
 void mouse_centre(int width, int height);

@@ -104,11 +104,11 @@ static MmResult mouse_set(const char *p) {
     getargs(&p, 7, DELIM_COMMA);
     if (argc != 5 && argc != 7) return kSyntax;
     (void) getint(argv[0], 0, 4);
-    const MmSurface *screen = mouse_screen();
+    const MmSurface *screen = mouse_write_screen();
     const int x = getint(argv[2], 0, (screen ? screen->width : WINDOW_MAX_WIDTH) - 1);
     const int y = getint(argv[4], 0, (screen ? screen->height : WINDOW_MAX_HEIGHT) - 1);
     if (argc == 7) mouse_state.wheel = getint(argv[6], -1000000, 1000000);
-    mouse_move_to(x, y);
+    mouse_move_to(screen, x, y);
     return kOk;
 }
 

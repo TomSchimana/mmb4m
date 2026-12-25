@@ -122,10 +122,11 @@ static struct {
     bool linked;
     bool by_program;  // turned on by a program, not at the prompt
     int shape;
+    MmSurfaceId window;  // where it was turned on; with a link it is where the mouse is
     int x;
     int y;
     MmGraphicsColour colour;
-} pointer = { .colour = RGB_WHITE };
+} pointer = { .window = GRAPHICS_NONE, .colour = RGB_WHITE };
 
 /** What the window shows, and whether the computer's own pointer is hidden for it. */
 static struct {
@@ -230,7 +231,18 @@ bool pointer_is_on(void) {
     return pointer.on;
 }
 
+MmSurface *pointer_screen(void) {
+    if (pointer.linked) return mouse_screen();
+    if (pointer.on && graphics_surface_exists(pointer.window)
+            && graphics_surfaces[pointer.window].type == kGraphicsWindow) {
+        return &graphics_surfaces[pointer.window];
+    }
+    return mouse_write_screen();
+}
+
 void pointer_on(int shape, int x, int y) {
+    const MmSurface *screen = mouse_write_screen();
+    pointer.window = screen ? screen->id : GRAPHICS_NONE;
     pointer.on = true;
     pointer.hidden = false;
     pointer.by_program = CurrentLinePtr != NULL;
@@ -259,17 +271,20 @@ void pointer_colour(MmGraphicsColour colour) {
 }
 
 void pointer_link(bool link) {
+    const MmSurface *screen = pointer_screen();
     pointer_position(&pointer.x, &pointer.y);
     pointer.linked = link;
-    if (link && (mouse_state.x != pointer.x || mouse_state.y != pointer.y)) {
-        mouse_move_to(pointer.x, pointer.y);
+    if (screen) pointer.window = screen->id;
+    if (link && (mouse_state.x != pointer.x || mouse_state.y != pointer.y
+                 || screen != mouse_screen())) {
+        mouse_move_to(screen, pointer.x, pointer.y);
     }
 }
 
 void pointer_move_to(int x, int y) {
     pointer.x = x;
     pointer.y = y;
-    if (pointer.linked) mouse_move_to(x, y);
+    if (pointer.linked) mouse_move_to(mouse_screen(), x, y);
 }
 
 void pointer_position(int *x, int *y) {
@@ -483,7 +498,7 @@ void pointer_refresh(void) {
     pointer_update();
     if (!pointer.on && !pointer_shown.visible && !pointer_shown.system_hidden) return;
 
-    const MmSurface *screen = mouse_screen();
+    const MmSurface *screen = pointer_screen();
     const bool visible = pointer.on && !pointer.hidden && screen;
     const MmSurfaceId window = screen ? screen->id : GRAPHICS_NONE;
     int x, y;
@@ -538,7 +553,8 @@ void pointer_render(const MmSurface *window) {
             if (!colour || first >= last) continue;
             const int x0 = first * output_w / window->width;
             const int x1 = last * output_w / window->width;
-            const SDL_Rect rect = { x0, y0, x1 - x0, y1 - y0 };
+            // In a window smaller than its pixels one of them can be less than a point.
+            const SDL_Rect rect = { x0, y0, max(1, x1 - x0), max(1, y1 - y0) };
             SDL_SetRenderDrawColor(renderer, (colour >> 16) & 0xFF, (colour >> 8) & 0xFF,
                                    colour & 0xFF, SDL_ALPHA_OPAQUE);
             SDL_RenderFillRect(renderer, &rect);

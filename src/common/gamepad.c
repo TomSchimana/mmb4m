@@ -238,7 +238,11 @@ static void gamepad_check_nunchuk(GamepadDevice *gamepad) {
     const bool z = gamepad->buttons & NUNCHUK_Z;
     const bool c = gamepad->buttons & NUNCHUK_C;
     if (z && !gamepad->nunchuk_z) interrupt_fire(kInterruptGamepad1 + gamepad->id - 1);
-    if (c && !gamepad->nunchuk_c) interrupt_fire(kInterruptNunchukC1 + gamepad->id - 1);
+    if (c && !gamepad->nunchuk_c) {
+        // Both together are one call then, as on the PicoMite.
+        interrupt_fire((gamepad->nunchuk_any ? kInterruptGamepad1 : kInterruptNunchukC1)
+                       + gamepad->id - 1);
+    }
     gamepad->nunchuk_z = z;
     gamepad->nunchuk_c = c;
 }
@@ -428,12 +432,14 @@ static bool gamepad_sdl_sensor(GamepadDevice *gamepad, GamepadSensor sensor, flo
 #endif
 }
 
-MmResult gamepad_open_nunchuk(MmGamepadId id, const char *z_interrupt, const char *c_interrupt) {
+MmResult gamepad_open_nunchuk(MmGamepadId id, const char *z_interrupt, const char *c_interrupt,
+                              bool any_button) {
     ON_FAILURE_RETURN(gamepad_open(id));
     GamepadDevice *gamepad = &gamepad_devices[id];
     float unused[3];
     (void) gamepad_sdl_sensor(gamepad, kGamepadAccelerometer, unused);  // starts it
     gamepad->is_nunchuk = true;
+    gamepad->nunchuk_any = any_button;
     gamepad_check_nunchuk(gamepad);  // what is down already does not count
     interrupt_enable(kInterruptGamepad1 + id - 1, z_interrupt);
     interrupt_enable(kInterruptNunchukC1 + id - 1, c_interrupt);

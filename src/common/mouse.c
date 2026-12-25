@@ -85,10 +85,19 @@ MmSurface *mouse_screen(void) {
     return NULL;
 }
 
-void mouse_move_to(int x, int y) {
+MmSurface *mouse_write_screen(void) {
+    if (graphics_current && graphics_current->type == kGraphicsWindow) return graphics_current;
+    return mouse_screen();
+}
+
+void mouse_set_point(const MmSurface *screen, int x, int y) {
+    if (screen) mouse_state.window = screen->id;
     mouse_state.x = x;
     mouse_state.y = y;
-    MmSurface *screen = mouse_screen();
+}
+
+void mouse_move_to(const MmSurface *screen, int x, int y) {
+    mouse_set_point(screen, x, y);
     if (!screen || SDL_GetMouseFocus() != (SDL_Window *) screen->window) return;
     int w = 0, h = 0;
     SDL_GetWindowSize((SDL_Window *) screen->window, &w, &h);

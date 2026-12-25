@@ -61,7 +61,8 @@ static bool mouse_value_mmb4w(const char *what, const char *scale) {
     if (checkstring(what, "M")) {
         iret = (mouse_state.buttons & MOUSE_BUTTON_MIDDLE) != 0;
     } else if (checkstring(what, "W")) {
-        iret = mouse_state.wheel / (scale ? getint(scale, 1, 100) : 1);
+        // Windows counts 120 for a notch, and MMB4W passes that on.
+        iret = mouse_state.wheel * INT64_C(120) / (scale ? getint(scale, 1, 100) : 1);
         mouse_state.wheel = 0;
     } else {
         return false;
@@ -77,7 +78,8 @@ void fun_mouse(void) {
     const char *what = argv[0];
     if (mmb_features.gamepad_type == kGamepadTypeMmb4w) {
         if (mouse_value_mmb4w(what, argc == 3 ? argv[2] : NULL)) return;
-        if (argc == 1 && pointer_value(what)) return;
+        const bool is_position = checkstring(what, "X") || checkstring(what, "Y");
+        if (argc == 1 && !is_position && pointer_value(what)) return;
     }
     if (argc == 3) (void) getint(argv[2], 0, 3);
     if (checkstring(what, "X")) {

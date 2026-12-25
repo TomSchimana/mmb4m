@@ -53,18 +53,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/thread.h"
 #include "cmd_mouse.h"
 
-/** The size of the window the pointer is in; without one yet any point will do. */
-static void cursor_screen_size(int *width, int *height) {
-    const MmSurface *screen = mouse_screen();
+/** The size of the pointer's window; without one yet any point will do. */
+static void cursor_screen_size(const MmSurface *screen, int *width, int *height) {
     *width = screen ? screen->width : WINDOW_MAX_WIDTH;
     *height = screen ? screen->height : WINDOW_MAX_HEIGHT;
 }
 
 /** ON [shape [, x, y [, colour]]] */
 static MmResult cursor_on(const char *p) {
-    if (!mouse_screen()) return kGraphicsInvalidWriteSurface;
+    const MmSurface *screen = mouse_write_screen();
+    if (!screen) return kGraphicsInvalidWriteSurface;
     int width, height;
-    cursor_screen_size(&width, &height);
+    cursor_screen_size(screen, &width, &height);
     getargs(&p, 7, DELIM_COMMA);
     if (argc && argc != 1 && argc != 5 && argc != 7) return kSyntax;
     const int shape = has_arg(0)
@@ -74,7 +74,7 @@ static MmResult cursor_on(const char *p) {
     const int y = argc >= 5 ? getint(argv[4], 0, height - 1) : height / 2;
     if (argc == 7) pointer_colour(getint(argv[6], RGB_BLACK, RGB_WHITE));
     pointer_on(shape, x, y);
-    if (argc < 5) mouse_move_to(x, y);  // a known place to start from
+    if (argc < 5) mouse_move_to(screen, x, y);  // a known place to start from
     return kOk;
 }
 
@@ -101,7 +101,7 @@ MmResult cmd_gui_cursor(const char *cmd) {
         pointer_link(false);
     } else {
         int width, height;
-        cursor_screen_size(&width, &height);
+        cursor_screen_size(pointer_screen(), &width, &height);
         getargs(&cmd, 3, DELIM_COMMA);
         if (argc != 3) return kSyntax;
         const int x = getint(argv[0], 0, width - 1);
@@ -109,6 +109,14 @@ MmResult cmd_gui_cursor(const char *cmd) {
         pointer_move_to(x, y);
     }
     return kOk;
+}
+
+/** Presses at the pointer; the mouse is there then, the computer's own pointer stays. */
+static void click_down(void) {
+    int x, y;
+    pointer_position(&x, &y);
+    mouse_set_point(pointer_screen(), x, y);
+    pointer_click(true);
 }
 
 /**
@@ -122,6 +130,7 @@ MmResult cmd_gui_click(const char *cmd) {
     static int64_t until_ns = 0;
     static const char *interrupted = NULL;  // the copy of the statement that goes on
 
+    thread_main_only();
     thread_resume_statement();
     if (interrupt_running()) {
         return mmresult_ex(kError, "GUI CLICK / DOWN / UP cannot be used in an interrupt routine");
@@ -130,7 +139,7 @@ MmResult cmd_gui_click(const char *cmd) {
     interrupted = NULL;
 
     if (checkstring(cmd, "DOWN")) {
-        pointer_click(true);
+        click_down();
         return kOk;
     } else if (checkstring(cmd, "UP")) {
         pointer_click(false);
@@ -139,7 +148,7 @@ MmResult cmd_gui_click(const char *cmd) {
 
     if (phase == kNew) {
         int width, height;
-        cursor_screen_size(&width, &height);
+        cursor_screen_size(pointer_screen(), &width, &height);
         getargs(&cmd, 3, DELIM_COMMA);
         if (argc != 0 && argc != 3) return kSyntax;
         if (argc == 3) {
@@ -152,7 +161,7 @@ MmResult cmd_gui_click(const char *cmd) {
     const char *statement = thread_keep_statement();
     while (true) {
         if (phase == kNew) {
-            pointer_click(true);
+            click_down();
             phase = kPress;
             until_ns = mmtime_now_ns() + MILLISECONDS_TO_NANOSECONDS(50);
         } else if (mmtime_now_ns() >= until_ns) {

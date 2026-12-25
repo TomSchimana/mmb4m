@@ -51,10 +51,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #define PICOMITE_CONNECTOR  3
 
-static MmResult open_nunchuk(int i2c, const char *z_interrupt, const char *c_interrupt) {
+static MmResult open_nunchuk(int i2c, const char *z_interrupt, const char *c_interrupt,
+                             bool any_button) {
     const MmGamepadId id = gamepad_transform_wii_i2c(i2c);
     if (gamepad_is_open(id)) return mmresult_ex(kError, "I2C already OPEN");
-    return gamepad_open_nunchuk(id, z_interrupt, c_interrupt);
+    return gamepad_open_nunchuk(id, z_interrupt, c_interrupt, any_button);
 }
 
 static MmResult close_controller(int i2c, bool is_nunchuk) {
@@ -90,7 +91,7 @@ MmResult cmd_wii_nunchuck_do(const char *p) {
         const char *interrupt = has_arg(0) ? GetIntAddress(argv[0]) : NULL;
         // On the CMM2 it is the Z button's only.
         const bool is_cmm2 = mmb_features.gamepad_type == kGamepadTypeCmm2;
-        return open_nunchuk(PICOMITE_CONNECTOR, interrupt, is_cmm2 ? NULL : interrupt);
+        return open_nunchuk(PICOMITE_CONNECTOR, interrupt, NULL, !is_cmm2);
     } else if ((p2 = checkstring(p, "CLOSE"))) {
         if (!parse_is_end(p2)) return kUnexpectedText;
         return close_controller(PICOMITE_CONNECTOR, true);
@@ -107,7 +108,7 @@ MmResult cmd_controller_nunchuk(const char *p) {
         const int i2c = has_arg(0) ? getint(argv[0], 1, 3) : 3;
         const char *z_interrupt = has_arg(2) ? GetIntAddress(argv[2]) : NULL;
         const char *c_interrupt = has_arg(4) ? GetIntAddress(argv[4]) : NULL;
-        return open_nunchuk(i2c, z_interrupt, c_interrupt);
+        return open_nunchuk(i2c, z_interrupt, c_interrupt, false);
     } else if ((p2 = checkstring(p, "CLOSE"))) {
         getargs(&p2, 1, DELIM_COMMA);
         return close_controller(has_arg(0) ? getint(argv[0], 1, 3) : 3, true);

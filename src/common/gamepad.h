@@ -104,9 +104,11 @@ MmResult gamepad_on_button_up(int32_t sdlId, uint8_t sdlButton);
 
 /**
  * Opens a gamepad as a Nunchuk: the left stick or the d-pad is its stick, A or a trigger its Z,
- * B or a shoulder button its C. Either interrupt may be NULL.
+ * B or a shoulder button its C. Either interrupt may be NULL; with any_button the
+ * first is for both, and both pressed together are one call.
  */
-MmResult gamepad_open_nunchuk(MmGamepadId id, const char *z_interrupt, const char *c_interrupt);
+MmResult gamepad_open_nunchuk(MmGamepadId id, const char *z_interrupt, const char *c_interrupt,
+                              bool any_button);
 
 bool gamepad_is_open(MmGamepadId id);
 bool gamepad_is_nunchuk(MmGamepadId id);

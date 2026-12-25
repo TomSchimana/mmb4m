@@ -97,6 +97,9 @@ void pointer_link(bool link);
 /** GUI CURSOR LOAD: a file like a sprite's, with the active point in its first line. */
 MmResult pointer_load(const char *filename);
 
+/** The window it is in, or, not being on, the one GUI CURSOR ON would show it in; NULL if none. */
+MmSurface *pointer_screen(void);
+
 /** The pointer's active point; with a link to the mouse, the mouse goes there too. */
 void pointer_move_to(int x, int y);
 void pointer_position(int *x, int *y);

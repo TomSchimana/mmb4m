@@ -70,6 +70,7 @@ typedef struct {
     int64_t right_analog_y;
     uint16_t interrupt_bitmask;
     bool is_nunchuk;
+    bool nunchuk_any;  // one interrupt for both buttons, that of Z
     bool nunchuk_z;  // as last seen, for the interrupts
     bool nunchuk_c;
 } GamepadDevice;
