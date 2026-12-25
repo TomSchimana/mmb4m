@@ -50,8 +50,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/cstring.h"
 #include "../common/error.h"
 #include "../common/mmb4l.h"
+#include "../common/mmtime.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "../core/MMBasic.h"
 #include "../core/maths.h"
 
 /**
@@ -146,6 +148,40 @@ static MmResult cmd_play_array(const char *p) {
 
     return audio_play_array((const int16_t *)left, (const int16_t *)right, start, end, rate,
                             interrupt);
+}
+
+/** PLAY BBC SOUND channel, amplitude, pitch, duration */
+static MmResult cmd_play_bbc_sound(const char *p) {
+    getargs(&p, 7, DELIM_COMMA);
+    if (argc != 7) return kArgumentCount;
+    const int channel = getint(argv[0], 0, 0xFFFF);
+    const int amplitude = getint(argv[2], -15, 16);
+    const int pitch = getint(argv[4], 0, 255);
+    const int duration = getint(argv[6], 0, 255);
+
+    // As on the BBC, a full queue makes the program wait.
+    bool queued = false;
+    for (;;) {
+        ON_FAILURE_RETURN(audio_play_bbc_sound(channel, amplitude, pitch, duration, &queued));
+        if (queued) return kOk;
+        perform_background_tasks();
+        mmtime_sleep_ns(MILLISECONDS_TO_NANOSECONDS(1));
+    }
+}
+
+/** PLAY BBC ENVELOPE n, T, PI1, PI2, PI3, PN1, PN2, PN3, AA, AD, AS, AR, ALA, ALD */
+static MmResult cmd_play_bbc_envelope(const char *p) {
+    static const int16_t limits[BBC_ENVELOPE_SIZE][2] = {
+        {0, 255}, {-128, 127}, {-128, 127}, {-128, 127}, {0, 255}, {0, 255}, {0, 255},
+        {-127, 127}, {-127, 127}, {-127, 127}, {-127, 127}, {0, 126}, {0, 126}};
+    getargs(&p, 27, DELIM_COMMA);
+    if (argc != 27) return kArgumentCount;
+    const int number = getint(argv[0], 1, 16);
+    uint8_t values[BBC_ENVELOPE_SIZE];
+    for (int i = 0; i < BBC_ENVELOPE_SIZE; ++i) {
+        values[i] = (uint8_t) getint(argv[(i + 1) * 2], limits[i][0], limits[i][1]);
+    }
+    return audio_set_bbc_envelope(number, values);
 }
 
 /** Attack, decay, sustain and release of PLAY SAMPLE. */
@@ -495,10 +531,10 @@ void cmd_play(void) {
         result = cmd_play_wav(p);
     } else if ((p = checkstring(cmdline, "ARRAY"))) {
         result = cmd_play_array(p);
-    } else if (checkstring(cmdline, "BBC ENVELOPE")) {
-        ERROR_UNIMPLEMENTED("PLAY BBC ENVELOPE");
-    } else if (checkstring(cmdline, "BBC SOUND")) {
-        ERROR_UNIMPLEMENTED("PLAY BBC SOUND");
+    } else if ((p = checkstring(cmdline, "BBC ENVELOPE"))) {
+        result = cmd_play_bbc_envelope(p);
+    } else if ((p = checkstring(cmdline, "BBC SOUND"))) {
+        result = cmd_play_bbc_sound(p);
     } else if (checkstring(cmdline, "OPL")) {
         ERROR_UNIMPLEMENTED("PLAY OPL");
     } else if ((p = checkstring(cmdline, "RELEASE"))) {

@@ -46,6 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define MMBASIC_AUDIO_H
 
 #include "audio_array.h"
+#include "audio_bbc.h"
 #include "mmresult.h"
 
 #include <stdbool.h>
@@ -175,6 +176,19 @@ MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length
 
 /** Sends the envelopes of audio_play_sample() to their release. */
 MmResult audio_release_sample(void);
+
+/**
+ * Queues a note as audio_bbc_queue() does and plays the queues.
+ *
+ * @param[out] queued  false if the queue of the channel is full: try again later.
+ */
+MmResult audio_play_bbc_sound(int channel, int amplitude, int pitch, int duration, bool *queued);
+
+/** Defines an envelope for audio_play_bbc_sound(). */
+MmResult audio_set_bbc_envelope(int number, const uint8_t values[BBC_ENVELOPE_SIZE]);
+
+/** Free places in the queue of a channel, or of the fullest (-1), for MM.INFO(BBC BUFFER). */
+int audio_get_bbc_free(int channel);
 
 /**
  * Plays a simple sine-wave tone.

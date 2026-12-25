@@ -53,6 +53,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "audio.h"
 #include "audio_array.h"
+#include "audio_bbc.h"
 #include "audio_tables.h"
 #include "cstring.h"
 #include "display.h"
@@ -106,7 +107,9 @@ typedef enum {
     P_ARRAY,
     P_PAUSE_ARRAY,
     P_SAMPLE,
-    P_PAUSE_SAMPLE
+    P_PAUSE_SAMPLE,
+    P_BBC,
+    P_PAUSE_BBC
 } AudioState;
 
 typedef struct {
@@ -117,7 +120,7 @@ typedef struct {
 static bool audio_initialised = false;
 static AudioState audio_state = P_NOTHING;
 
-/** Set by the callback when PLAY ARRAY or PLAY SAMPLE has ended. */
+/** Set by the callback when PLAY ARRAY, PLAY SAMPLE or PLAY BBC SOUND has ended. */
 static bool audio_source_ended = false;
 
 /** The last 5 ms of a stopped sound, fading; mixed into whatever plays next. */
@@ -412,6 +415,7 @@ static bool audio_is_sounding(void) {
         case P_MOD:
         case P_ARRAY:
         case P_SAMPLE:
+        case P_BBC:
             return true;
         default:
             return false;
@@ -448,6 +452,7 @@ MmResult audio_stop() {
     audio_free_buffers();
     audio_effect_free_buffers();
     audio_free_mod_buf();
+    audio_bbc_reset();
     for (int snd = 0; snd < MAXSOUNDS; ++snd) {
         for (int channel = LEFT_CHANNEL; channel <= RIGHT_CHANNEL; ++channel) {
             audio_phase_m[channel][snd] = 0.0f;
@@ -475,6 +480,7 @@ MmResult audio_term() {
         SDL_CloseAudio();
     }
     audio_fade_pos = FADE_FRAMES;
+    audio_bbc_clear();
     audio_initialised = false;
     return result;
 }
@@ -601,9 +607,10 @@ static float audio_callback_sound(int channel) {
 
 /** Makes the next frame of what is playing. */
 static void audio_render_frame(float frame[2]) {
-    if (audio_state == P_ARRAY || audio_state == P_SAMPLE) {
-        const bool more = audio_state == P_ARRAY ? audio_array_frame(frame)
-                                                 : audio_sample_frame(frame);
+    if (audio_state == P_ARRAY || audio_state == P_SAMPLE || audio_state == P_BBC) {
+        const bool more = audio_state == P_ARRAY    ? audio_array_frame(frame)
+                          : audio_state == P_SAMPLE ? audio_sample_frame(frame)
+                                                    : audio_bbc_frame(frame);
         if (!more) audio_source_ended = true;
         for (int c = LEFT_CHANNEL; c <= RIGHT_CHANNEL; ++c) frame[c] *= audio_filter_volume[c];
         return;
@@ -737,6 +744,9 @@ MmResult audio_pause() {
             break;
         case P_SAMPLE:
             audio_state = P_PAUSE_SAMPLE;
+            break;
+        case P_BBC:
+            audio_state = P_PAUSE_BBC;
             break;
         default:
             result = kAudioNothingToPause;
@@ -1324,6 +1334,50 @@ MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length
     return result;
 }
 
+MmResult audio_play_bbc_sound(int channel, int amplitude, int pitch, int duration, bool *queued) {
+    *queued = false;
+    ON_FAILURE_RETURN(audio_init());
+
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_play_bbc_sound");
+
+    if (audio_state != P_NOTHING && audio_state != P_BBC && audio_state != P_PAUSE_BBC) {
+        result = kAudioInUse;
+    } else if (audio_bbc_queue(channel, amplitude, pitch, duration)) {
+        *queued = true;
+        audio_source_ended = false;
+        if (audio_state == P_NOTHING) {
+            result = audio_configure(AUDIO_SAMPLE_RATE, 2);
+            if (SUCCEEDED(result)) {
+                audio_state = P_BBC;
+                interrupt_enable(kInterruptAudio1, NULL);
+            }
+        }
+    } else if (audio_state == P_PAUSE_BBC) {
+        // It would never get a place.
+        result = mmresult_ex(kError, "Sound queue full");
+    }
+
+    UNLOCK_AUDIO("audio_play_bbc_sound");
+    return result;
+}
+
+MmResult audio_set_bbc_envelope(int number, const uint8_t values[BBC_ENVELOPE_SIZE]) {
+    ON_FAILURE_RETURN(audio_init());
+    LOCK_AUDIO("audio_set_bbc_envelope");
+    audio_bbc_envelope(number, values);
+    UNLOCK_AUDIO("audio_set_bbc_envelope");
+    return kOk;
+}
+
+int audio_get_bbc_free(int channel) {
+    if (!audio_initialised) return audio_bbc_free(channel);
+    LOCK_AUDIO("audio_get_bbc_free");
+    const int places = audio_bbc_free(channel);
+    UNLOCK_AUDIO("audio_get_bbc_free");
+    return places;
+}
+
 MmResult audio_release_sample(void) {
     MmResult result = kOk;
     if (!audio_initialised) return mmresult_ex(kError, "Not playing a sample");
@@ -1423,6 +1477,9 @@ MmResult audio_resume() {
         case P_PAUSE_SAMPLE:
             audio_state = P_SAMPLE;
             break;
+        case P_PAUSE_BBC:
+            audio_state = P_BBC;
+            break;
         default:
             result = kAudioNothingToResume;
             break;
@@ -1484,6 +1541,7 @@ MmResult audio_background_tasks() {
             return kOk;
         case P_ARRAY:
         case P_SAMPLE:
+        case P_BBC:
             if (audio_source_ended) {
                 interrupt_fire(kInterruptAudio1);
                 (void) audio_stop();
@@ -1619,6 +1677,8 @@ const char *audio_state_name(void) {
         case P_PAUSE_ARRAY: return "PAUSED ARRAY";
         case P_SAMPLE:      return "SAMPLE";
         case P_PAUSE_SAMPLE: return "PAUSED SAMPLE";
+        case P_BBC:         return "BBC";
+        case P_PAUSE_BBC:   return "PAUSED BBC";
         default:            return "OFF";
     }
 }

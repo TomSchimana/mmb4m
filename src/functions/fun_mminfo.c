@@ -975,6 +975,12 @@ static void mminfo_sample_playing(const char *p) {
     g_rtn_type = T_INT;
 }
 
+/** MM.INFO(BBC BUFFER [n]): free places in the queue of a PLAY BBC SOUND channel, or of the fullest. */
+static void mminfo_bbc_buffer(const char *p) {
+    g_integer_rtn = audio_get_bbc_free(parse_is_end(p) ? -1 : (int) getint(p, 0, 3));
+    g_rtn_type = T_INT;
+}
+
 /** MM.INFO(TRACK): the file playing, "OFF" if none. */
 static void mminfo_track(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
@@ -1169,6 +1175,8 @@ void fun_mminfo(void) {
         mminfo_fast_time(p);
     } else if ((p = checkstring(ep, "FONTCOUNT"))) {
         mminfo_fontcount(p);
+    } else if ((p = checkstring(ep, "BBC BUFFER"))) {
+        mminfo_bbc_buffer(p);
     } else if ((p = checkstring(ep, "SAMPLE PLAYING"))) {
         mminfo_sample_playing(p);
     } else if (thread_mminfo(ep)) {
@@ -1178,7 +1186,7 @@ void fun_mminfo(void) {
     } else {
         // Version 8's selectors not built yet.
         static const char *const unimplemented[] = {
-            "BBC BUFFER", "DISPLAY", "FRAMEBUFFER", "FRAMEH", "FRAMEV",
+            "DISPLAY", "FRAMEBUFFER", "FRAMEH", "FRAMEV",
             "PAGE ADDRESS", "SEARCH PATH", "WRITE PAGE", NULL };
         error_if_unimplemented(ep, "MM.INFO(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");
