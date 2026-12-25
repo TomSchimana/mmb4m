@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/context.h"
 #include "../core/thread.h"
 #include "../common/features.h"
+#include "../common/bmp_save.h"
 #include "../common/graphics.h"
 #include "../common/image.h"
 #include "../common/cstring.h"
@@ -79,6 +80,9 @@ static MmResult cmd_save_image(const char *p, BmpFormat format) {
     const int w = has_arg(6) ? getinteger(argv[6]) : graphics_current->width;
     const int h = has_arg(8) ? getinteger(argv[8]) : graphics_current->height;
 
+    if (format == kBmpFormatFewestColours) {
+        return bmp_save(graphics_current, filename, x, graphics_top_row(graphics_current, y, h), w, h);
+    }
     return image_save_bmp(graphics_current, filename, format, x,
                           graphics_top_row(graphics_current, y, h), w, h);
 }
@@ -196,16 +200,9 @@ void cmd_save(void) {
         mmb_persistent = getinteger(p);
         return;
     } else if ((p = checkstring(cmdline, "COMPRESSED IMAGE"))) {
-        result = cmd_save_image(p, kBmpFormat4bppRgb121Rle4);
+        result = cmd_save_image(p, kBmpFormatFewestColours);
     } else if ((p = checkstring(cmdline, "IMAGE"))) {
-        if (!mmb_features.has_cmd_page
-                && (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi
-                    || mmb_features.graphics_type == kGraphicsTypePicomiteLcd
-                    || mmb_features.graphics_type == kGraphicsTypePicomiteVga)) {
-            result = cmd_save_image(p, kBmpFormat4bppRgb121);
-        } else {
-            result = cmd_save_image(p, kBmpFormat24bpp);
-        }
+        result = cmd_save_image(p, kBmpFormatFewestColours);
     } else if ((p = checkstring(cmdline, "1BPP"))) {
         result = cmd_save_image(p, kBmpFormat1bpp);
     } else if ((p = checkstring(cmdline, "RGB121"))) {

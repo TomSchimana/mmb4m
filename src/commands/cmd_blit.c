@@ -312,6 +312,9 @@ MmResult cmd_blit_read(const char *p, bool sprite) {
 MmResult cmd_blit_resize(const char *p) {
     getargs(&p, 21, DELIM_COMMA);
     if (argc != 19 && argc != 21) RETURN_RESULT(kSyntax);
+    if (mmb_features.graphics_type == kGraphicsTypeCmm2 && !mmb_features.has_cmd_framebuffer) {
+        return mmresult_ex(kInvalidMode, "Invalid for this screen mode");
+    }
 
     MmSurface *src_surface = NULL;
     {

@@ -107,7 +107,22 @@ static void set_colours(PaletteKind kind, int first, int count, const uint32_t *
     for (int i = 0; i < count; i++) screen_colours_map(kind, first + i, colours[i]);
 }
 
-/** MAP {SET | RESET | GREYSCALE | GRAYSCALE | MAXIMITE} */
+/** MAP n = rgb%, the older form of MAP(n) = */
+static bool map_entry_without_brackets(PaletteKind kind) {
+    const char *p = cmdline, *equals = NULL;
+    while (*p && !equals) {
+        const char *at = p;
+        if (tokentbl_read_text(&p) == tokenEQUAL) equals = at;
+    }
+    if (!equals || equals - cmdline >= STRINGSIZE) return false;
+    char number[STRINGSIZE] = { 0 };
+    memcpy(number, cmdline, equals - cmdline);
+    const int n = getint(number, 0, kind == kPalette16 ? 15 : 255);
+    screen_colours_map(kind, n, graphics_get_colour(p, RGB_BLACK));
+    return true;
+}
+
+/** MAP {SET | RESET | GREYSCALE | GRAYSCALE | MAXIMITE} | n = rgb% */
 void cmd_map(void) {
     PaletteKind kind;
     ON_FAILURE_ERROR(get_palette(&kind));
@@ -141,6 +156,8 @@ void cmd_map(void) {
             set_colours(kind, 48, 8, cmm1);
         }
         screen_colours_commit();
+    } else if (map_entry_without_brackets(kind)) {
+        return;
     } else {
         ERROR_UNKNOWN_SUBCOMMAND("MAP");
     }

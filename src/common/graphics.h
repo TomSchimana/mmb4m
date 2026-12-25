@@ -140,6 +140,7 @@ typedef enum {
     kBmpFormat16bppRgb565,
     kBmpFormat24bpp,
     kBmpFormat32bpp,
+    kBmpFormatFewestColours,  // 4, 8 or 24 bits, without loss: bmp_save()
 } BmpFormat;
 
 typedef enum {
