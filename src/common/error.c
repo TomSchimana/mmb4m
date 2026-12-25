@@ -114,7 +114,10 @@ void error_get_line_and_file(int *line, char *file_path) {
     assert(CurrentLinePtr < (char *) ProgMemory + PROG_FLASH_SIZE);
 
     // We now have CurrentLinePtr pointing to the start of the line.
-    llist(tknbuf, CurrentLinePtr);
+    // Not into tknbuf: a statement EXECUTE runs is still there, and goes on
+    // after a skipped error.
+    char listing[TKNBUF_SIZE];
+    llist(listing, CurrentLinePtr);
     // p = tknbuf;
     // skipspace(p);
 
@@ -122,7 +125,7 @@ void error_get_line_and_file(int *line, char *file_path) {
     // which file the statement originated from. Note that if the name of the
     // file from which the statement was sourced contains a '|' then all bets
     // are off.
-    char *pipe_pos = strrchr(tknbuf, '|');
+    char *pipe_pos = strrchr(listing, '|');
     if (!pipe_pos) return;
 
     char *comma_pos = strchr(pipe_pos, ',');
