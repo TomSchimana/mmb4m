@@ -151,7 +151,7 @@ static MmResult cmd_framebuffer_create(const char *p) {
  */
 MmGraphicsColour framebuffer_transparent(const char *p) {
     if (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi) {
-        if (graphics_mode == 4) return getint(p, RGB_BLACK, RGB_WHITE);
+        if (graphics_mode == 4) return graphics_get_colour(p, RGB_BLACK);
         if (graphics_mode == 5) {
             return graphics_rgb332_colour(getint(p, 0, 255));
         }

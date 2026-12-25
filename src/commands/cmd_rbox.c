@@ -80,8 +80,8 @@ void cmd_rbox(void) {
         wmod = (w > 0 ? -1 : 1);
         hmod = (h > 0 ? -1 : 1);
         if (argc > 7 && *argv[8]) r = getint(argv[8], 0, 100);
-        if (argc > 9 && *argv[10]) c = getint(argv[10], RGB_BLACK, RGB_WHITE);
-        if (argc == 13) f = getint(argv[12], -1, RGB_WHITE);
+        if (argc > 9 && *argv[10]) c = graphics_get_colour(argv[10], RGB_BLACK);
+        if (argc == 13) f = graphics_get_colour(argv[12], -1);
         if (w != 0 && h != 0) {
             ON_FAILURE_ERROR(graphics_draw_rbox(graphics_current, x1, y1, x1 + w + wmod,
                                                 y1 + h + hmod, r, c, f));
@@ -105,11 +105,11 @@ void cmd_rbox(void) {
         if (argc > 9 && *argv[10]) {
             getargaddress(argv[10], &cptr, &cfptr, &nc);
             if (nc == 1) {
-                c = getint(argv[10], RGB_BLACK, RGB_WHITE);
+                c = graphics_get_colour(argv[10], RGB_BLACK);
             } else if (nc > 1) {
                 if (nc > 1 && nc < n) n = nc;  // adjust the dimensionality
                 for (i = 0; i < nc; i++) {
-                    c = (cfptr == NULL ? cptr[i] : (MmGraphicsColour) cfptr[i]);
+                    c = graphics_colour_at(cptr, cfptr, i);
                     if (c < RGB_BLACK || c > RGB_WHITE) {
                         ERROR_INVALID_INTEGER_RANGE(c, RGB_BLACK, RGB_WHITE);
                     }
@@ -119,11 +119,11 @@ void cmd_rbox(void) {
         if (argc == 13) {
             getargaddress(argv[12], &fptr, &ffptr, &nf);
             if (nf == 1) {
-                f = getint(argv[12], RGB_BLACK, RGB_WHITE);
+                f = graphics_get_colour(argv[12], RGB_BLACK);
             } else if (nf > 1) {
                 if (nf > 1 && nf < n) n = nf;  // adjust the dimensionality
                 for (i = 0; i < nf; i++) {
-                    f = (ffptr == NULL ? fptr[i] : (MmGraphicsColour) ffptr[i]);
+                    f = graphics_colour_at(fptr, ffptr, i);
                     if (f < -1 || f > RGB_WHITE) ERROR_INVALID_INTEGER_RANGE(f, -1, RGB_WHITE);
                 }
             }
@@ -136,8 +136,8 @@ void cmd_rbox(void) {
             wmod = (wi > 0 ? -1 : 1);
             hmod = (h > 0 ? -1 : 1);
             if (nw > 1) w = (wfptr == NULL ? wptr[i] : (int)wfptr[i]);
-            if (nc > 1) c = (cfptr == NULL ? cptr[i] : (int)cfptr[i]);
-            if (nf > 1) f = (ffptr == NULL ? fptr[i] : (int)ffptr[i]);
+            if (nc > 1) c = graphics_colour_at(cptr, cfptr, i);
+            if (nf > 1) f = graphics_colour_at(fptr, ffptr, i);
             if (wi != 0 && h != 0) {
                 ON_FAILURE_ERROR(graphics_draw_rbox(graphics_current, x1, y1, x1 + wi + wmod,
                                                     y1 + h + hmod, w, c, f));

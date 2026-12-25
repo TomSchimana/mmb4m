@@ -185,7 +185,7 @@ static MmResult cmd_page_merge(const char *p) {
     ON_FAILURE_RETURN(get_three_pages(argv, first_hidden_page(), &a, &b, &to));
     const uint32_t mask = graphics_colour_depth == 12 ? 0xFFFFFFFF : 0xFFFFFF;
     const uint32_t colour =
-            (argc == 7 ? (uint32_t) getint(argv[6], RGB_BLACK, RGB_WHITE) : 0) & mask;
+            (argc == 7 ? (uint32_t) graphics_get_colour(argv[6], RGB_BLACK) : 0) & mask;
     const size_t n = (size_t) to->width * to->height;
     for (size_t i = 0; i < n; i++) {
         const uint32_t over = b->pixels[i];

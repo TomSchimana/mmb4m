@@ -71,9 +71,9 @@ static MmResult cmd_polygon_single(int argc, char **argv) {
     if (ny < n) return mmresult_ex(kInvalidArray, "Y Dimensions %d", ny);
 
     MmGraphicsColour c =
-        (argc > 5 && *argv[6]) ? getint(argv[6], RGB_BLACK, RGB_WHITE) : graphics_fcolour;
+        (argc > 5 && *argv[6]) ? graphics_get_colour(argv[6], RGB_BLACK) : graphics_fcolour;
     MmGraphicsColour f =
-        (argc > 7 && *argv[8]) ? getint(argv[8], -1, RGB_WHITE) : -1;
+        (argc > 7 && *argv[8]) ? graphics_get_colour(argv[8], -1) : -1;
 
     float *px = (float *) GetTempMemory((n + 1) * sizeof(float));
     for (int i = 0; i < n; ++i) {
@@ -138,11 +138,11 @@ static MmResult cmd_polygon_multiple(int argc, char **argv) {
     if (argc > 5 && *argv[6]) {
       getargaddress(argv[6], &pc, &pfc, &nc);
       if (nc == 1) {
-        c = getint(argv[6], RGB_BLACK, RGB_WHITE);
+        c = graphics_get_colour(argv[6], RGB_BLACK);
       } else {
         if (nc < count) return mmresult_ex(kInvalidArray, "Line colour Dimensions %d", nc);
         for (int i = 0; i < nc; ++i) {
-            c = pfc ? (MmGraphicsColour) pfc[i] : (MmGraphicsColour) pc[i];
+            c = graphics_colour_at(pc, pfc, i);
             // fixed in PicoMite 6aa8870
             if (c < RGB_BLACK || c > RGB_WHITE)
                 return mmresult_ex(kInvalidValue, "%" PRId64 " is invalid (valid is %" PRIu32 " to %" PRIu32 ")", c,
@@ -160,11 +160,11 @@ static MmResult cmd_polygon_multiple(int argc, char **argv) {
     if (argc > 7 && *argv[8]) {
       getargaddress(argv[8], &pf, &pff, &nf);
       if (nf == 1) {
-        f = getint(argv[8], -1, RGB_WHITE);
+        f = graphics_get_colour(argv[8], -1);
       } else {
         if (nf < count) return mmresult_ex(kInvalidArray, "Fill colour Dimensions %d", nf);
         for (int i = 0; i < nf; ++i) {
-            f = pff ? (MmGraphicsColour) pff[i] : (MmGraphicsColour) pf[i];
+            f = graphics_colour_at(pf, pff, i);
             // fixed in PicoMite 6aa8870
             if (f < -1 || f > RGB_WHITE)
                 return mmresult_ex(kInvalidValue, "%" PRId64 " is invalid (valid is -1 to %" PRIu32 ")", f,
@@ -195,8 +195,8 @@ static MmResult cmd_polygon_multiple(int argc, char **argv) {
             n++;
         }
 
-        c = pc ? (MmGraphicsColour) pc[i] : (pfc ? (MmGraphicsColour) pfc[i] : c);
-        f = pf ? (MmGraphicsColour) pf[i] : (pff ? (MmGraphicsColour) pff[i] : f);
+        if (pc || pfc) c = graphics_colour_at(pc, pfc, i);
+        if (pf || pff) f = graphics_colour_at(pf, pff, i);
 
         result = (f == -1)
             ? graphics_draw_polyline(graphics_current, n, px, py, c)

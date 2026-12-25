@@ -71,7 +71,7 @@ static MmResult cmd_graphics_cls(const char *p) {
     const MmSurfaceId id = getint(argv[0], 0, GRAPHICS_MAX_ID);
     MmSurface *surface = &graphics_surfaces[id];
     MmGraphicsColour colour = has_arg(2)
-            ? getint(argv[2], RGB_BLACK, RGB_WHITE)
+            ? graphics_get_colour(argv[2], RGB_BLACK)
             : graphics_cls_colour(surface);
 
     return graphics_cls(surface, colour);

@@ -116,8 +116,8 @@ static void cmd_triangle_default(const char *p) {
         y2 = getinteger(argv[6]);
         x3 = getinteger(argv[8]);
         y3 = getinteger(argv[10]);
-        if (argc >= 13 && *argv[12]) colour = getint(argv[12], RGB_BLACK, RGB_WHITE);
-        if (argc == 15) fill = getint(argv[14], -1, RGB_WHITE);
+        if (argc >= 13 && *argv[12]) colour = graphics_get_colour(argv[12], RGB_BLACK);
+        if (argc == 15) fill = graphics_get_colour(argv[14], -1);
         ON_FAILURE_ERROR(graphics_draw_triangle(graphics_current, x1, y1, x2, y2, x3, y3, colour,
                                                 fill));
         return;
@@ -128,11 +128,11 @@ static void cmd_triangle_default(const char *p) {
     if (argc >= 13 && *argv[12]) {
         getargaddress(argv[12], &cptr, &cfptr, &nc);
         if (nc == 1) {
-            colour = getint(argv[12], RGB_BLACK, RGB_WHITE);
+            colour = graphics_get_colour(argv[12], RGB_BLACK);
         } else if (nc > 1) {
             if (nc > 1 && nc < n) n = nc;  // adjust the dimensionality
             for (int i = 0; i < nc; i++) {
-                colour = (cfptr == NULL ? cptr[i] : (MmGraphicsColour) cfptr[i]);
+                colour = graphics_colour_at(cptr, cfptr, i);
                 if (colour < RGB_BLACK || colour > RGB_WHITE) {
                     ERROR_INVALID_INTEGER_RANGE(colour, RGB_BLACK, RGB_WHITE);
                 }
@@ -145,11 +145,11 @@ static void cmd_triangle_default(const char *p) {
     if (argc == 15) {
         getargaddress(argv[14], &fptr, &ffptr, &nf);
         if (nf == 1) {
-            fill = getint(argv[14], -1, RGB_WHITE);
+            fill = graphics_get_colour(argv[14], -1);
         } else if (nf > 1) {
             if (nf > 1 && nf < n) n = nf;  // adjust the dimensionality
             for (int i = 0; i < nf; i++) {
-                fill = (ffptr == NULL ? fptr[i] : (MmGraphicsColour) ffptr[i]);
+                fill = graphics_colour_at(fptr, ffptr, i);
                 if (fill < -1 || fill > RGB_WHITE) {
                     ERROR_INVALID_INTEGER_RANGE(fill, -1, RGB_WHITE);
                 }
@@ -165,8 +165,8 @@ static void cmd_triangle_default(const char *p) {
         x3 = (x3fptr == NULL ? x3ptr[i] : (int)x3fptr[i]);
         y3 = (y3fptr == NULL ? y3ptr[i] : (int)y3fptr[i]);
         if (x1 == x2 && x1 == x3 && y1 == y2 && y1 == y3 && x1 == -1 && y1 == -1) return;
-        if (nc > 1) colour = (cfptr == NULL ? cptr[i] : (MmGraphicsColour) cfptr[i]);
-        if (nf > 1) fill = (ffptr == NULL ? fptr[i] : (MmGraphicsColour) ffptr[i]);
+        if (nc > 1) colour = graphics_colour_at(cptr, cfptr, i);
+        if (nf > 1) fill = graphics_colour_at(fptr, ffptr, i);
         ON_FAILURE_ERROR(graphics_draw_triangle(graphics_current, x1, y1, x2, y2, x3, y3, colour,
                                                 fill));
     }

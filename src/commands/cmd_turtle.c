@@ -578,7 +578,7 @@ static void no_argument(const char *p) {
 }
 
 static MmGraphicsColour colour_argument(const char *p) {
-    return getint(p, RGB_BLACK, RGB_WHITE);
+    return graphics_get_colour(p, RGB_BLACK);
 }
 
 /**

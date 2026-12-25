@@ -74,8 +74,8 @@ MmResult cmd_gui_bitmap(const char *p) {
     int width = (argc > 5 && *argv[6]) ? getint(argv[6], 1, graphics_current->width) : 8;
     int height = (argc > 7 && *argv[8]) ? getint(argv[8], 1, graphics_current->height) : 8;
     int scale = (argc > 9 && *argv[10]) ? getint(argv[10], 1, 15) : 1;
-    int fcolour = (argc > 11 && *argv[12]) ? getint(argv[12], RGB_BLACK, RGB_WHITE) : graphics_fcolour;
-    int bcolour = (argc == 15) ? getint(argv[14], -1, RGB_WHITE) : graphics_bcolour;
+    int fcolour = (argc > 11 && *argv[12]) ? graphics_get_colour(argv[12], RGB_BLACK) : graphics_fcolour;
+    int bcolour = (argc == 15) ? graphics_get_colour(argv[14], -1) : graphics_bcolour;
     if (height * width > num_bytes * 8) return kNotEnoughData;
 
     return graphics_draw_bitmap(graphics_current, x, y, width, height, scale, fcolour, bcolour,

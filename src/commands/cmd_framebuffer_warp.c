@@ -142,13 +142,13 @@ static MmResult get_buffers(const char *from, const char *to, bool may_be_same, 
 
 /** An edge or fill colour, or -1. */
 static int64_t get_edge(const char *p) {
-    return getint(p, -1, RGB_WHITE);
+    return graphics_get_colour(p, -1);
 }
 
 static int64_t get_trans(const char *p) {
     if (mmb_features.has_cmd_framebuffer) return framebuffer_transparent(p) & 0xFFFFFF;
     if (graphics_cmm2_is_8_bit()) return WARP_RGB332 | getint(p, 0, 255);
-    const int64_t colour = getint(p, RGB_BLACK, RGB_WHITE);
+    const int64_t colour = graphics_get_colour(p, RGB_BLACK);
     return graphics_colour_depth == 12 ? WARP_ALPHA : colour & 0xFFFFFF;
 }
 

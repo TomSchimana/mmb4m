@@ -363,7 +363,7 @@ static void gui_recolour(bool foreground, const char *p) {
     getargs(&p, MAX_ARG_COUNT, DELIM_COMMA);
     if (!(argc & 1) || argc < 3) ERROR_ARGUMENT_COUNT;
     gui_start();
-    const MmGraphicsColour colour = getint(argv[0], RGB_BLACK, RGB_WHITE);
+    const MmGraphicsColour colour = graphics_get_colour(argv[0], RGB_BLACK);
     for (int i = 2; i < argc; i += 2) {
         const int n = control_number(argv[i]);
         GuiControl *c = existing_control(n);

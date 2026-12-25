@@ -202,6 +202,42 @@ static unsigned graphics_cmm2_bits = 8;
 static unsigned graphics_cmm2_mode = 0;
 
 bool graphics_y_up = false;
+bool graphics_legacy = false;
+int graphics_legacy_x = 0;
+int graphics_legacy_y = 0;
+
+static const MmGraphicsColour LEGACY_COLOURS[] = {
+    RGB_BLACK, RGB_BLUE, RGB_GREEN, RGB_CYAN, RGB_RED, RGB_MAGENTA, RGB_YELLOW, RGB_WHITE
+};
+
+MmGraphicsColour graphics_get_colour(const char *p, MMINTEGER lowest) {
+    if (!graphics_legacy) return getint(p, lowest, RGB_WHITE);
+    const int colour = getint(p, lowest < 0 ? -1 : 0, 7);
+    return colour < 0 ? -1 : LEGACY_COLOURS[colour];
+}
+
+MmGraphicsColour graphics_colour_at(const MMINTEGER *integers, const MMFLOAT *floats, int n) {
+    const MmGraphicsColour colour = floats ? (MmGraphicsColour) floats[n] : integers[n];
+    if (!graphics_legacy || colour == -1) return colour;
+    if (colour < 0 || colour > 7) ERROR_INVALID_INTEGER_RANGE((int) colour, 0, 7);
+    return LEGACY_COLOURS[colour];
+}
+
+void graphics_get_legacy_point(const char **p, int *x, int *y) {
+    const char *start = *p, *end = NULL;
+    if (*start != '(') error_throw_legacy("Expected opening bracket");
+    end = getclosebracket(start);
+    char *point = GetTempStrMemory();
+    if (end - start > MAXSTRLEN) ON_FAILURE_ERROR(kStringTooLong);
+    memcpy(point, start + 1, end - start - 1);
+    point[end - start - 1] = '\0';
+    for (*p = end + 1; **p == ' ';) ++*p;
+    const char *q = point;
+    getargs(&q, 3, DELIM_COMMA);
+    if (argc != 3) ERROR_SYNTAX;
+    *x = getinteger(argv[0]);
+    *y = getinteger(argv[2]);
+}
 void (*graphics_frame_task)(uint32_t now_ms) = NULL;
 static uint64_t graphics_frame_end = 0;
 
@@ -1367,7 +1403,8 @@ MmResult graphics_draw_box(MmSurface *surface, int x1, int y1, int x2, int y2, i
 
     // Make sure the coordinates are in the right sequence.
     if (x1 > x2) SWAP(int, x1, x2);
-    if (y1 > y2) SWAP(int, x1, x2);
+    // Not x again: a box drawn upwards had no border.
+    if (y1 > y2) SWAP(int, y1, y2);
 
     width = min(min(width, x2 - x1), y2 - y1);
     if (width > 0) {

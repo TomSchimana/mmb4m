@@ -121,6 +121,11 @@ static const NameOrdinalPair options_editor_map[] = {
     { NULL,      -1 }
 };
 
+/** The fonts the CMM2 V8 has for its editor, by their numbers. */
+static const NameOrdinalPair options_edit_font_map[] = {
+    { "Normal", 1 }, { "Large", 2 }, { "Very Large", 3 }, { "Medium", 4 }, { "Small", 7 }, { NULL, -1 }
+};
+
 static const NameOrdinalPair options_printscreen_map[] = {
     { "Default", kPrintScreenDefault },
     { "Bmp",     kPrintScreenBmp },
@@ -219,7 +224,7 @@ const char *const options_hardware[] = {
 // CMM2 V8 8ef0bc3 Src/MM_Misc.c and MiscSTM32.c): OPTION and MM.INFO(OPTION)
 // stop with "Unimplemented: OPTION NAME" until each is built.
 const char *const options_unimplemented[] = {
-    "EDIT FONT", "LEGACY", "PICOMITE",
+    "PICOMITE",
     NULL
 };
 
@@ -248,6 +253,7 @@ OptionsDefinition options_definitions[] = {
     { "Default Colours", kOptionDefaultColours, kOptionTypeString, true, "",                    NULL },
     { "Default Mode", kOptionDefaultMode, kOptionTypeString,  true,  "",                        NULL },
     { "Default",     kOptionDefaultType,  kOptionTypeString,  false, "Float",                   options_default_type_map },
+    { "Edit Font",   kOptionEditFont,     kOptionTypeString,  true,  "Normal",                  options_edit_font_map },
 #if defined(__ANDROID__) || defined(_WIN32) || defined(__APPLE__)
     { "Editor",      kOptionEditor,       kOptionTypeString,  true,  "Internal",                options_editor_map },
 #else
@@ -921,6 +927,12 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
                 svalue);
             break;
 
+        case kOptionEditFont:
+            for (const NameOrdinalPair *entry = options_edit_font_map; entry->name; ++entry) {
+                if (entry->ordinal == options->edit_font) strcpy(svalue, entry->name);
+            }
+            break;
+
         case kOptionScreenKeyboard:
             sprintf(svalue, options->screen_keyboard_hold ? "%d, M" : "%d", options->screen_keyboard);
             break;
@@ -1233,6 +1245,16 @@ static MmResult options_set_log(Options *options, const char *svalue) {
     return kInvalidValue;
 }
 
+static MmResult options_set_edit_font(Options *options, const char *svalue) {
+    for (const NameOrdinalPair *entry = options_edit_font_map; entry->name; ++entry) {
+        if (cstring_casecmp(svalue, entry->name) == 0) {
+            options->edit_font = entry->ordinal;
+            return kOk;
+        }
+    }
+    return kInvalidValue;
+}
+
 /** "30" or "30, M". */
 static MmResult options_set_screen_keyboard(Options *options, const char *svalue) {
     char *end = NULL;
@@ -1465,6 +1487,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionDefaultMode:  return options_set_default_mode(options, svalue);
         case kOptionAutorun:      return options_set_autorun(options, svalue);
         case kOptionDefaultType:  return options_set_default_type(options, svalue);
+        case kOptionEditFont:     return options_set_edit_font(options, svalue);
         case kOptionEditor:       return options_set_editor(options, svalue);
         case kOptionExplicitType: return options_set_explicit_type(options, svalue);
         case kOptionF1:

@@ -54,6 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/display.h"
 #include "../common/error.h"
 #include "../common/flash.h"
+#include "../common/fonttbl.h"
 #include "../common/graphics.h"
 #include "../common/gui.h"
 #include "../common/parse.h"
@@ -640,6 +641,17 @@ void cmd_option(void) {
         if (!up && !(q = checkstring(p, "DOWN"))) ERROR_SYNTAX;
         if (!parse_is_end(q)) ERROR_SYNTAX;
         graphics_y_up = up;
+    } else if ((p = checkstring(cmdline, "LEGACY"))) {
+        // The commands and colours of the first Colour Maximite, until the program ends.
+        const char *q;
+        const bool cmm2 = mmb_options.simulate == kSimulateCmm2;
+        if (cmm2 && !CurrentLinePtr) error_throw_legacy("Only valid in a program");
+        if (cmm2 && !graphics_cmm2_is_8_bit()) error_throw_legacy("Display must be in 8-bit mode for legacy use");
+        const bool on = (q = checkstring(p, "ON")) != NULL;
+        if (!on && !(q = checkstring(p, "OFF"))) ERROR_SYNTAX;
+        if (!parse_is_end(q)) ERROR_SYNTAX;
+        graphics_legacy = on;
+        if (cmm2) font_set_legacy(on);
     } else if ((p = checkstring(cmdline, "NOCHECK"))) {
         // As on the CMM2 V8: the PicoMite's switch for skipping the Ctrl-C and
         // interrupt checks between statements, accepted and without effect;

@@ -3213,7 +3213,7 @@ static MmResult editor_handle_error(Editor *self, MmResult error) {
     return kOk;
 }
 
-MmResult editor_show(const char *filename, int line, bool *run_on_exit) {
+static MmResult editor_show_in_font(const char *filename, int line, bool *run_on_exit) {
     int width = -1, height = -1;
     ON_FAILURE_RETURN(display_get_size(false, &width, &height));
     if (width < 2 * EDITOR_HOFFSET) {
@@ -3236,5 +3236,15 @@ MmResult editor_show(const char *filename, int line, bool *run_on_exit) {
 
     ON_FAILURE_LOG(editor_destruct(&editor));
 
+    return result;
+}
+
+MmResult editor_show(const char *filename, int line, bool *run_on_exit) {
+    const uint32_t font = graphics_font;
+    if (graphics_current && (mmb_options.console & kScreen) && mmb_options.edit_font > 1) {
+        ON_FAILURE_RETURN(graphics_set_font(mmb_options.edit_font, 1));
+    }
+    const MmResult result = editor_show_in_font(filename, line, run_on_exit);
+    graphics_font = font;
     return result;
 }

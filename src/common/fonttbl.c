@@ -45,6 +45,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "fonttbl.h"
 
 #include "../fonts/ArialNumFontPlus.h"
+#include "../fonts/CMMfontOne.h"
+#include "../fonts/CMMfontTwo.h"
+#include "../fonts/CMMfontZero.h"
 #include "../fonts/Fnt_10x16.h"
 #include "../fonts/font1.h"
 #include "../fonts/Font_8x6.h"
@@ -95,6 +98,13 @@ void font_clear_user_defined() {
     }
     free(font_loaded);
     font_loaded = NULL;
+}
+
+void font_set_legacy(bool on) {
+    font_keep_builtin();
+    FontTable[1] = on ? (unsigned char *) CMMfontZero : font_builtin[1];
+    FontTable[2] = on ? (unsigned char *) CMMfontOne : font_builtin[2];
+    FontTable[3] = on ? (unsigned char *) CMMfontTwo : font_builtin[3];
 }
 
 void font_set_loaded(unsigned char *data) {

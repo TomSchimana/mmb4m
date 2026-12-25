@@ -68,7 +68,7 @@ static MmResult cmd_cls_default(const char *p) {
     }
 
     const MmGraphicsColour colour = has_arg(0)
-            ? getint(argv[0], RGB_BLACK, RGB_WHITE)
+            ? graphics_get_colour(argv[0], RGB_BLACK)
             : graphics_cls_colour(graphics_current);
     if (!mmb_features.has_cmd_page) gui_hide_all();  // the CMM2 keeps them
     ON_FAILURE_RETURN(graphics_cls(graphics_current, colour));

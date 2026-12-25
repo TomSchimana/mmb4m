@@ -472,6 +472,14 @@ static void mminfo_option(const char *p) {
         }
     }
 
+    if (checkstring(p, "LEGACY")) {
+        g_rtn_type = T_STR;
+        g_string_rtn = GetTempStrMemory();
+        strcpy(g_string_rtn, graphics_legacy ? "On" : "Off");
+        CtoM(g_string_rtn);
+        return;
+    }
+
     if (checkstring(p, "Y_AXIS")) {
         g_rtn_type = T_STR;
         g_string_rtn = GetTempStrMemory();

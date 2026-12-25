@@ -72,7 +72,7 @@ static MmResult cursor_on(const char *p) {
             : pointer_shape();
     const int x = argc >= 5 ? getint(argv[2], 0, width - 1) : width / 2;
     const int y = argc >= 5 ? getint(argv[4], 0, height - 1) : height / 2;
-    if (argc == 7) pointer_colour(getint(argv[6], RGB_BLACK, RGB_WHITE));
+    if (argc == 7) pointer_colour(graphics_get_colour(argv[6], RGB_BLACK));
     pointer_on(shape, x, y);
     if (argc < 5) mouse_move_to(screen, x, y);  // a known place to start from
     return kOk;
@@ -90,7 +90,7 @@ MmResult cmd_gui_cursor(const char *cmd) {
     } else if (checkstring(cmd, "SHOW")) {
         pointer_hide(false);
     } else if ((p = checkstring(cmd, "COLOUR")) || (p = checkstring(cmd, "COLOR"))) {
-        pointer_colour(getint(p, RGB_BLACK, RGB_WHITE));
+        pointer_colour(graphics_get_colour(p, RGB_BLACK));
     } else if ((p = checkstring(cmd, "LOAD"))) {
         getargs(&p, 1, DELIM_COMMA);
         if (argc != 1) return kSyntax;

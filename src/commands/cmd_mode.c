@@ -75,8 +75,9 @@ static MmResult cmd_mode_cmm2(void) {
     const unsigned mode = getint(argv[0], MIN_CMM2_MODE, MAX_CMM2_MODE);
     // Without a depth the CMM2's is 8 bits.
     const unsigned bits = has_arg(2) ? getint(argv[2], 1, 32) : 8;
+    if (graphics_legacy && bits != 8) return mmresult_ex(kError, "Display must be in 8-bit mode for legacy use");
     const MmGraphicsColour background = has_arg(4)
-            ? getint(argv[4], RGB_BLACK, RGB_WHITE)
+            ? graphics_get_colour(argv[4], RGB_BLACK)
             : RGB_BLACK;
     // 'interrupt' parameter is ignored by MMB4L.
     return graphics_set_mode_cmm2_bits(mode, bits, background);

@@ -48,23 +48,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "../core/MMBasic.h"
+#include "../core/tokentbl.h"
 
-static MmResult cmd_pixel_cmm1(const char *p) {
-    ERROR_UNIMPLEMENTED("cmd_pixel_cmm1");
-    return kUnimplemented;
-#if 0
-    int x, y, value;
-    getcoord((char *)cmdline, &x, &y);
-    cmdline = getclosebracket(cmdline) + 1;
-    while (*cmdline && tokenfunction(*cmdline) != op_equal) cmdline++;
-    if (!*cmdline) error("Invalid syntax");
-    ++cmdline;
-    if (!*cmdline) error("Invalid syntax");
-    value = getColour((char *)cmdline, 0);
-    DrawPixel(x, y, value);
-    lastx = x;
-    lasty = y;
-#endif
+/** PIXEL(x, y) = colour, with OPTION LEGACY ON. */
+static MmResult cmd_pixel_legacy(const char *p) {
+    int x, y;
+    skipspace(p);
+    graphics_get_legacy_point(&p, &x, &y);
+    const FunctionToken equal = tokentbl_read(&p);
+    if (tokenfunction(equal) != op_equal) return kSyntax;
+    const MmGraphicsColour colour = graphics_get_colour(p, RGB_BLACK);
+    graphics_legacy_x = x;
+    graphics_legacy_y = y;
+    return graphics_draw_pixel(graphics_current, x, y, colour);
 }
 
 /**
@@ -86,18 +83,18 @@ static MmResult cmd_pixel_default(const char *p) {
     if (n == 1) {  // just a single point
         const int x = getinteger(argv[0]);
         const int y = getinteger(argv[2]);
-        MmGraphicsColour colour = (argc == 5) ? getint(argv[4], RGB_BLACK, RGB_WHITE) : graphics_fcolour;
+        MmGraphicsColour colour = (argc == 5) ? graphics_get_colour(argv[4], RGB_BLACK) : graphics_fcolour;
         result = graphics_draw_pixel(graphics_current, x, y, colour);
     } else {
         MmGraphicsColour colour = graphics_fcolour;
         if (argc == 5) {
             getargaddress(argv[4], &cptr, &cfptr, &nc);
             if (nc == 1)
-                colour = getint(argv[4], RGB_BLACK, RGB_WHITE);
+                colour = graphics_get_colour(argv[4], RGB_BLACK);
             else if (nc > 1) {
                 if (nc < n) n = nc;  // adjust the dimensionality
                 for (int i = 0; i < nc; i++) {
-                    colour = (cfptr == NULL ? cptr[i] : (MmGraphicsColour) cfptr[i]);
+                    colour = graphics_colour_at(cptr, cfptr, i);
                     if (colour < RGB_BLACK || colour > RGB_WHITE) {
                         ERROR_INVALID_INTEGER_RANGE(colour, RGB_BLACK, RGB_WHITE);
                     }
@@ -107,7 +104,7 @@ static MmResult cmd_pixel_default(const char *p) {
         for (int i = 0; SUCCEEDED(result) && i < n; ++i) {
             const int x = (x1fptr == NULL ? x1ptr[i] : (int)x1fptr[i]);
             const int y = (y1fptr == NULL ? y1ptr[i] : (int)y1fptr[i]);
-            if (nc > 1) colour = (cfptr == NULL ? cptr[i] : (MmGraphicsColour) cfptr[i]);
+            if (nc > 1) colour = graphics_colour_at(cptr, cfptr, i);
             result = graphics_draw_pixel(graphics_current, x, y, colour);
         }
     }
@@ -121,7 +118,7 @@ static MmResult cmd_pixel_fill(const char *p) {
     if (argc != 5) return kArgumentCount;
     const int x = getint(argv[0], 0, graphics_current->width - 1);
     const int y = getint(argv[2], 0, graphics_current->height - 1);
-    const MmGraphicsColour colour = getint(argv[4], RGB_BLACK, RGB_WHITE);
+    const MmGraphicsColour colour = graphics_get_colour(argv[4], RGB_BLACK);
     return graphics_fill(graphics_current, x, y, colour, -1);
 }
 
@@ -132,8 +129,8 @@ void cmd_pixel(void) {
     const char *p;
     if ((p = checkstring(cmdline, "FILL"))) {
         result = cmd_pixel_fill(p);
-    } else if (false /* CMM1 */) {
-        result = cmd_pixel_cmm1(cmdline);
+    } else if (graphics_legacy) {
+        result = cmd_pixel_legacy(cmdline);
     } else {
         result = cmd_pixel_default(cmdline);
     }

@@ -78,7 +78,7 @@ void cmd_arc(void) {
     while (arcrad2 < arcrad1) arcrad2 += 360;
     if (arcrad1 == arcrad2) error_throw_ex(kInvalidArgument, "Radials");
     const MmGraphicsColour colour =
-        (argc == 13) ? getint(argv[12], RGB_BLACK, RGB_WHITE) : graphics_fcolour;
+        (argc == 13) ? graphics_get_colour(argv[12], RGB_BLACK) : graphics_fcolour;
 
     ON_FAILURE_ERROR(graphics_draw_arc(graphics_current, x, y, r1, r2, arcrad1, arcrad2, colour));
 }

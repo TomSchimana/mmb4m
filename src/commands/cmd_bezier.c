@@ -76,7 +76,7 @@ void cmd_bezier(void) {
         }
     }
     const MmGraphicsColour colour = has_arg(6)
-            ? getint(argv[6], RGB_BLACK, RGB_WHITE)
+            ? graphics_get_colour(argv[6], RGB_BLACK)
             : (mmb_options.simulate == kSimulateCmm2 ? graphics_fcolour : RGB_WHITE);
 
     ON_FAILURE_ERROR(graphics_draw_bezier(graphics_current, n, x, y, colour));

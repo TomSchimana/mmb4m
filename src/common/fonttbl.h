@@ -45,12 +45,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(MMBASIC_FONTTBL_H)
 #define MMBASIC_FONTTBL_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define FONT_BUILTIN_NBR  9
 #define FONT_TABLE_SIZE   16
 
 extern unsigned char* FontTable[];
+
+/** Fonts 1 to 3 are those of the first Colour Maximite: the CMM2's OPTION LEGACY ON. */
+void font_set_legacy(bool on);
 
 /** The font LOAD FONT replaces. */
 #define FONT_LOADED  8

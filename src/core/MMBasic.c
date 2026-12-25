@@ -3078,6 +3078,8 @@ MmResult ClearRuntime(void) {
     mmb_flags = 0;
     mmb_option_escape = false;
     graphics_y_up = false;
+    graphics_legacy = false;
+    graphics_legacy_x = graphics_legacy_y = 0;
     mmb_option_milliseconds = false;
     mmb_option_logging = false;
     mmb_option_crlf = 0;

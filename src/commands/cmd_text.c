@@ -139,9 +139,9 @@ void cmd_text(void) {
 
     if (has_arg(10)) scale = (uint32_t)getint(argv[10], 1, 15);
 
-    if (has_arg(12)) fcolour = (MmGraphicsColour) getint(argv[12], RGB_BLACK, RGB_WHITE);
+    if (has_arg(12)) fcolour = (MmGraphicsColour) graphics_get_colour(argv[12], RGB_BLACK);
 
-    if (has_arg(14)) bcolour = (MmGraphicsColour) getint(argv[14], -1, RGB_WHITE);
+    if (has_arg(14)) bcolour = (MmGraphicsColour) graphics_get_colour(argv[14], -1);
 
     ON_FAILURE_ERROR(graphics_draw_string(graphics_current, x, y, (font_id << 4) | scale, jh,
                                           jv, jo, fcolour, bcolour, s));

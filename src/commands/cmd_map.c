@@ -87,7 +87,7 @@ void cmd_map_entry(void) {
     if (argc != 1) ERROR_ARGUMENT_COUNT;
     const int n = getint(argv[0], 0, kind == kPalette16 ? 15 : 255);
     cmdline = GetAssignedValue(cmdline);
-    screen_colours_map(kind, n, getint(cmdline, RGB_BLACK, RGB_WHITE));
+    screen_colours_map(kind, n, graphics_get_colour(cmdline, RGB_BLACK));
 }
 
 /** rgb% = MAP(n) */
@@ -173,8 +173,8 @@ void cmd_tile(void) {
                 / screen_colours_get_tile_height();
         const int x = getint(argv[0], 0, columns - 1);
         const int y = getint(argv[2], 0, rows - 1);
-        const int64_t fg = has_arg(4) ? getint(argv[4], RGB_BLACK, RGB_WHITE) : -1;
-        const int64_t bg = has_arg(6) ? getint(argv[6], RGB_BLACK, RGB_WHITE) : -1;
+        const int64_t fg = has_arg(4) ? graphics_get_colour(argv[4], RGB_BLACK) : -1;
+        const int64_t bg = has_arg(6) ? graphics_get_colour(argv[6], RGB_BLACK) : -1;
         const int w = has_arg(8) ? getint(argv[8], 1, columns - x) : 1;
         const int h = has_arg(10) ? getint(argv[10], 1, rows - y) : 1;
         screen_colours_tile(x, y, w, h, fg, bg);

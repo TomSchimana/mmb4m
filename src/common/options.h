@@ -80,6 +80,7 @@ typedef enum {
     kOptionDefaultColours, // Ahead of kOptionDefaultType, so "Default" does not take its name.
     kOptionDefaultMode,    // Likewise.
     kOptionDefaultType,
+    kOptionEditFont,
     kOptionEditor,
     kOptionExplicitType,
     kOptionF1,
@@ -210,6 +211,7 @@ typedef struct {
     OptionsCompile compile;  // OPTION COMPILE, saved; programs run as text all the same
     OptionsConsole console;
     char default_type;
+    int edit_font;            // OPTION EDIT FONT: the font of the editor in the window, 1 for the prompt's
     char editor[STRINGSIZE];  // TODO: should probably be shorter
     char explicit_type;
     char fn_keys[OPTIONS_NUM_FN_KEYS][OPTIONS_MAX_FN_KEY_LEN + 1];

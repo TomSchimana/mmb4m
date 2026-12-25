@@ -55,7 +55,7 @@ static MmGraphicsColour getColour(char *p, bool allow_minus) {
     // 	colour = getint((unsigned char *)c,(minus ? -1: 0),15);
     // 	if (colour>=0) colour = CMM1map[colour];
     // }
-    return getint(p, (allow_minus ? -1 : (MMINTEGER) RGB_BLACK), RGB_WHITE);
+    return graphics_get_colour(p, allow_minus ? -1 : (MMINTEGER) RGB_BLACK);
 }
 
 /**

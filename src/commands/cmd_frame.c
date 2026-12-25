@@ -234,7 +234,7 @@ static uint8_t to_rgb121(MmGraphicsColour c) {
 }
 
 static uint8_t get_colour(const char *arg) {
-    return to_rgb121(getint(arg, RGB_BLACK, RGB_WHITE));
+    return to_rgb121(graphics_get_colour(arg, RGB_BLACK));
 }
 
 static bool is_double_arg(const char *arg) {

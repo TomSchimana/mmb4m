@@ -210,6 +210,23 @@ extern uint32_t graphics_font;
 extern unsigned graphics_mode;
 extern unsigned graphics_colour_depth;
 
+/**
+ * OPTION LEGACY ON: PIXEL, LINE and CIRCLE as on the first Colour Maximite, and colours 0 to 7 for all that
+ * draws. The point is where the last one of them ended.
+ */
+extern bool graphics_legacy;
+extern int graphics_legacy_x;
+extern int graphics_legacy_y;
+
+/** "(x, y)" at 'p', which is then behind it. */
+void graphics_get_legacy_point(const char **p, int *x, int *y);
+
+/** A colour in an argument, from 'lowest', RGB_BLACK or -1 for none. */
+MmGraphicsColour graphics_get_colour(const char *p, MMINTEGER lowest);
+
+/** Element n of an array of colours, of integers or else of floats. */
+MmGraphicsColour graphics_colour_at(const MMINTEGER *integers, const MMFLOAT *floats, int n);
+
 /** OPTION Y_AXIS UP: y counts from the bottom row of a surface up. */
 extern bool graphics_y_up;
 

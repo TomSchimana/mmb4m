@@ -48,51 +48,32 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "../core/MMBasic.h"
+#include "../core/tokentbl.h"
 
 #define HRes  graphics_current->width
 #define VRes  graphics_current->height
 
-static MmResult cmd_line_cmm1(const char *p) {
-    ERROR_UNIMPLEMENTED("cmd_line_cmm1");
-    return kUnimplemented;
-#if 0
-    int x1, y1, x2, y2, colour, box, fill;
-    getargs(&cmdline, 5, DELIM_COMMA);
-
-    // check if it is actually a LINE INPUT command
-    if (argc < 1) ERROR_SYNTAX;
-    x1 = lastx;
-    y1 = lasty;
-    colour = graphics_current->fcolour;
-    box = false;
-    fill = false;  // set the defaults
-    for
-        optional components p = argv[0];
-    if (tokenfunction(*p) != op_subtract) {
-        // the start point is specified - get the coordinates and step over to where the minus token should be
-        if (*p != '(') error("Expected opening bracket");
-        getcoord((char *)p, &x1, &y1);
-        p = getclosebracket(p) + 1;
-        skipspace(p);
+/** LINE [(x1, y1)] - (x2, y2) [, colour] [, B | BF], with OPTION LEGACY ON. */
+static MmResult cmd_line_legacy(const char *p) {
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc < 1) return kSyntax;
+    int x1 = graphics_legacy_x, y1 = graphics_legacy_y, x2, y2;
+    const char *q = argv[0];
+    skipspace(q);
+    if (tokenfunction(tokentbl_peek(q)) != op_subtract) graphics_get_legacy_point(&q, &x1, &y1);
+    const FunctionToken minus = tokentbl_read(&q);
+    if (tokenfunction(minus) != op_subtract) return kSyntax;
+    skipspace(q);
+    graphics_get_legacy_point(&q, &x2, &y2);
+    const MmGraphicsColour colour = has_arg(2) ? graphics_get_colour(argv[2], RGB_BLACK) : graphics_fcolour;
+    graphics_legacy_x = x2;
+    graphics_legacy_y = y2;
+    if (argc == 5 && strpbrk(argv[4], "bB")) {
+        const bool fill = strpbrk(argv[4], "fF") != NULL;
+        return graphics_draw_box(graphics_current, x1, y1, x2, y2, 1, colour, fill ? colour : -1);
     }
-    if (tokenfunction(*p) != op_subtract) ERROR_SYNTAX;
-    p++;
-    skipspace(p);
-    if (*p != '(') error("Expected opening bracket");
-    getcoord((char *)p, &x2, &y2);
-    if (argc > 1 && *argv[2]) {
-        colour = getColour((char *)argv[2], 0);
-    }
-    if (argc == 5) {
-        box = (strchr((char *)argv[4], 'b') != NULL || strchr((char *)argv[4], 'B') != NULL);
-        fill = (strchr((char *)argv[4], 'f') != NULL || strchr((char *)argv[4], 'F') != NULL);
-    }
-    if (box) DrawBox(x1, y1, x2, y2, 1, colour, (fill ? colour : -1));  // draw a box
-    else DrawLine(x1, y1, x2, y2, 1, colour); // or just a line
-
-    lastx = x2;
-    lasty = y2;  // save in case the user wants the last value
-#endif
+    return graphics_draw_line(graphics_current, x1, y1, x2, y2, 1, colour);
 }
 
 /** LINE PLOT ydata() [, nbr] [, xstart] [, xinc] [, ystart] [, yinc] [, colour] */
@@ -113,7 +94,7 @@ static MmResult cmd_line_plot(const char *p) {
     if (argc >= 9 && *argv[8]) ys = getint(argv[8], 0, n - 1);
     if (argc >= 11 && *argv[10]) yinc = getint(argv[10], 1, n - 1);
     int w = 1;  // setup the defaults
-    MmGraphicsColour colour = (argc == 13) ? getint(argv[12], RGB_BLACK, RGB_WHITE) : graphics_fcolour;
+    MmGraphicsColour colour = (argc == 13) ? graphics_get_colour(argv[12], RGB_BLACK) : graphics_fcolour;
 
     MmResult result = kOk;
     for (int i = 0; SUCCEEDED(result) && i < nc - 1; i += xinc) {
@@ -153,7 +134,7 @@ static MmResult cmd_line_graph(const char *p) {
     getargaddress(argv[2], &py, &pfy, &ny);
     if (ny != nx) return mmresult_ex(kInvalidArray, "Y Dimensions %d", ny);
 
-    MmGraphicsColour c = (argc == 5) ? getint(argv[4], RGB_BLACK, RGB_WHITE) : graphics_fcolour;
+    MmGraphicsColour c = (argc == 5) ? graphics_get_colour(argv[4], RGB_BLACK) : graphics_fcolour;
 
     MmResult result = kOk;
     for (int i = 0; SUCCEEDED(result) && i < nx - 1; ++i) {
@@ -177,7 +158,7 @@ static MmResult cmd_line_aa(const char *p) {
     y2 = getnumber(argv[6]);
     int width = (argc > 7 && *argv[8]) ? getint(argv[8], 1, 100) : 1;
     MmGraphicsColour colour = (argc == 11)
-            ? getint(argv[10], RGB_BLACK, RGB_WHITE)
+            ? graphics_get_colour(argv[10], RGB_BLACK)
             : graphics_fcolour;
     return graphics_draw_aa_line(graphics_current, x1, y1, x2, y2, width, colour);
 }
@@ -208,7 +189,7 @@ static MmResult cmd_line_default(const char *p) {
         int x2 = getinteger(argv[4]);
         int y2 = getinteger(argv[6]);
         int w = (argc > 7 && *argv[8]) ? getint(argv[8], 1, 100) : 1;
-        MmGraphicsColour colour = (argc == 11) ? getint(argv[10], RGB_BLACK, RGB_WHITE) : graphics_fcolour;
+        MmGraphicsColour colour = (argc == 11) ? graphics_get_colour(argv[10], RGB_BLACK) : graphics_fcolour;
         return graphics_draw_line(graphics_current, x1, y1, x2, y2, w, colour);
     } else {
         int nc = 0, nw = 0;
@@ -233,11 +214,11 @@ static MmResult cmd_line_default(const char *p) {
         if (argc == 11) {
             getargaddress(argv[10], &cptr, &cfptr, &nc);
             if (nc == 1) {
-                colour = getint(argv[10], RGB_BLACK, RGB_WHITE);
+                colour = graphics_get_colour(argv[10], RGB_BLACK);
             } else if (nc > 1) {
                 if (nc > 1 && nc < n) n = nc;  // adjust the dimensionality
                 for (int i = 0; i < nc; i++) {
-                    colour = cfptr ? (MmGraphicsColour) cfptr[i] : cptr[i];
+                    colour = graphics_colour_at(cptr, cfptr, i);
                     if (colour < RGB_BLACK || colour > RGB_WHITE) {
                         ERROR_INVALID_INTEGER_RANGE(colour, RGB_BLACK, RGB_WHITE);
                     }
@@ -252,7 +233,7 @@ static MmResult cmd_line_default(const char *p) {
             x2 = x2fptr ? (int) x2fptr[i] : x2ptr[i];
             y2 = y2fptr ? (int) y2fptr[i] : y2ptr[i];
             if (nw > 1) w = wfptr ? (int32_t) wfptr[i] : wptr[i];
-            if (nc > 1) colour = cfptr ? (MmGraphicsColour) cfptr[i] : cptr[i];
+            if (nc > 1) colour = graphics_colour_at(cptr, cfptr, i);
             // fixed in PicoMite 6aa8870
             if (w) result = graphics_draw_line(graphics_current, x1, y1, x2, y2, w, colour);
         }
@@ -265,8 +246,8 @@ void cmd_line(void) {
 
     MmResult result = kOk;
     const char *p;
-    if (false /* CMM1 */) {
-        result = cmd_line_cmm1(cmdline);
+    if (graphics_legacy) {
+        result = cmd_line_legacy(cmdline);
     } else if ((p = checkstring(cmdline, "PLOT"))) {
         result = cmd_line_plot(p);
     } else if ((p = checkstring(cmdline, "GRAPH"))) {

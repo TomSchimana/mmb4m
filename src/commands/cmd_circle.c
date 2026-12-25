@@ -49,57 +49,25 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
 
-#if 0
-static void getcoord(const char *p, int *x, int *y) {
-    char b[STRINGSIZE];
-    char savechar;
-    char *tp = getclosebracket(p);
-    savechar = *tp;
-    *tp = 0;         // remove the closing brackets
-    strcpy(b, p);    // copy the coordinates to the temp buffer
-    *tp = savechar;  // put back the closing bracket
-    const char *ttp = b + 1;
-    // kludge (todo: fix this)
-    {
-        getargs(&ttp, 3, DELIM_COMMA);
-        if (argc != 3) ERROR_SYNTAX;
-        *x = getinteger(argv[0]);
-        *y = getinteger(argv[2]);
-    }
-}
-#endif
-
-static void cmd_circle_cmm1(void) {
-    ERROR_UNIMPLEMENTED("cmd_circle_cmm1");
-#if 0
-    int x, y, radius, colour, fill;
-    float aspect;
-    getargs(&cmdline, 9, DELIM_COMMA);
-    if (argc % 2 == 0 || argc < 3) ERROR_SYNTAX;
-    if (*argv[0] != '(') ERROR_SYNTAX;  // Expected opening bracket.
-    if (toupper(*argv[argc - 1]) == 'F') {
-        argc -= 2;
-        fill = true;
-    } else
-        fill = false;
-    getcoord((char *)argv[0], &x, &y);
-    radius = getinteger(argv[2]);
-    if (radius == 0) return;  // nothing to draw
-    if (radius < 1) ERROR_INVALID_ARGUMENT;
-    if (argc > 3 && *argv[4])
-        colour = getColour((char *)argv[4], 0);
-    else
-        colour = graphics_current->fcolour;
-
-    if (argc > 5 && *argv[6])
-        aspect = getnumber(argv[6]);
-    else
-        aspect = 1;
-
-    graphics_draw_circle(x, y, radius, (fill ? 0 : 1), colour, (fill ? colour : -1), aspect);
-    // lastx = x;
-    // lasty = y;
-#endif
+/** CIRCLE (x, y), radius [, colour] [, aspect_ratio] [, F], with OPTION LEGACY ON. */
+static MmResult cmd_circle_legacy(const char *p) {
+    getargs(&p, 9, DELIM_COMMA);
+    if (argc % 2 == 0 || argc < 3) return kSyntax;
+    const char *letter = checkstring(argv[argc - 1], "F");
+    const bool fill = letter && parse_is_end(letter);
+    if (fill) argc -= 2;
+    int x, y;
+    const char *q = argv[0];
+    skipspace(q);
+    graphics_get_legacy_point(&q, &x, &y);
+    const int radius = getinteger(argv[2]);
+    if (radius == 0) return kOk;
+    if (radius < 0) return kInvalidArgument;
+    const MmGraphicsColour colour = has_arg(4) ? graphics_get_colour(argv[4], RGB_BLACK) : graphics_fcolour;
+    const MMFLOAT aspect = has_arg(6) ? getnumber(argv[6]) : 1;
+    graphics_legacy_x = x;
+    graphics_legacy_y = y;
+    return graphics_draw_circle(graphics_current, x, y, radius, fill ? 0 : 1, colour, fill ? colour : -1, aspect);
 }
 
 /**
@@ -129,8 +97,8 @@ static void cmd_circle_default(void) {
         r = getinteger(argv[4]);
         if (argc > 5 && *argv[6]) w = getint(argv[6], 0, 100);
         if (argc > 7 && *argv[8]) a = getnumber(argv[8]);
-        if (argc > 9 && *argv[10]) colour = getint(argv[10], RGB_BLACK, RGB_WHITE);
-        if (argc > 11) fill = getint(argv[12], -1, RGB_WHITE);
+        if (argc > 9 && *argv[10]) colour = graphics_get_colour(argv[10], RGB_BLACK);
+        if (argc > 11) fill = graphics_get_colour(argv[12], -1);
         ON_FAILURE_ERROR(graphics_draw_circle(graphics_current, x, y, r, w, colour, fill, a));
     } else {
         int w = 1;
@@ -157,11 +125,11 @@ static void cmd_circle_default(void) {
         if (argc > 9 && *argv[10]) {
             getargaddress(argv[10], &cptr, &cfptr, &nc);
             if (nc == 1) {
-                colour = getint(argv[10], RGB_BLACK, RGB_WHITE);
+                colour = graphics_get_colour(argv[10], RGB_BLACK);
             } else if (nc > 1) {
                 if (nc > 1 && nc < n) n = nc;  // adjust the dimensionality
                 for (int i = 0; i < nc; i++) {
-                    colour = (cfptr == NULL ? cptr[i] : (MmGraphicsColour) cfptr[i]);
+                    colour = graphics_colour_at(cptr, cfptr, i);
                     if (colour < RGB_BLACK || colour > RGB_WHITE) {
                         ERROR_INVALID_INTEGER_RANGE(colour, RGB_BLACK, RGB_WHITE);
                     }
@@ -171,11 +139,11 @@ static void cmd_circle_default(void) {
         if (argc > 11) {
             getargaddress(argv[12], &fptr, &ffptr, &nf);
             if (nf == 1) {
-                fill = getint(argv[12], -1, RGB_WHITE);
+                fill = graphics_get_colour(argv[12], -1);
             } else if (nf > 1) {
                 if (nf > 1 && nf < n) n = nf;  // adjust the dimensionality
                 for (int i = 0; i < nf; i++) {
-                    fill = (ffptr == NULL ? fptr[i] : (MmGraphicsColour) ffptr[i]);
+                    fill = graphics_colour_at(fptr, ffptr, i);
                     // -1 is no fill, as in the scalar form above and in BOX's array form.
                     if (fill < -1 || fill > RGB_WHITE) {
                         ERROR_INVALID_INTEGER_RANGE(fill, -1, RGB_WHITE);
@@ -188,8 +156,8 @@ static void cmd_circle_default(void) {
             y = (yfptr == NULL ? yptr[i] : (int)yfptr[i]);
             r = (rfptr == NULL ? rptr[i] : (int)rfptr[i]) - 1;
             if (nw > 1) w = (wfptr == NULL ? wptr[i] : (int) wfptr[i]);
-            if (nc > 1) colour = (cfptr == NULL ? cptr[i] : (MmGraphicsColour) cfptr[i]);
-            if (nf > 1) fill = (ffptr == NULL ? fptr[i] : (MmGraphicsColour) ffptr[i]);
+            if (nc > 1) colour = graphics_colour_at(cptr, cfptr, i);
+            if (nf > 1) fill = graphics_colour_at(fptr, ffptr, i);
             if (na > 1) a = (afptr == NULL ? (MMFLOAT)aptr[i] : afptr[i]);
             ON_FAILURE_ERROR(graphics_draw_circle(graphics_current, x, y, r, w, colour, fill, a));
         }
@@ -199,8 +167,8 @@ static void cmd_circle_default(void) {
 void cmd_circle(void) {
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
 
-    if (false /*CMM1*/) {
-        cmd_circle_cmm1();
+    if (graphics_legacy) {
+        ON_FAILURE_ERROR(cmd_circle_legacy(cmdline));
     } else {
         cmd_circle_default();
     }
