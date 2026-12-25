@@ -1207,6 +1207,104 @@ static void math_aes128(const char *tp) {
 	}
 }
 
+// MATH SIGMOID, TANH, SOFTMAX, V_OUTER, CONV2D and POOL: array commands for neural networks, floating
+// point arrays only, as on the PicoMite and the CMM2 V8. Returns false when the command is another.
+//   MATH SIGMOID in(), out()           1 / (1 + e^-x) of every element; any shape, the same number
+//   MATH TANH in(), out()              of elements, in place allowed
+//   MATH SOFTMAX in(), out()           e^x / the sum of e^x
+//   MATH V_OUTER a(), b(), out()       out(i, j) = a(i) * b(j)
+//   MATH CONV2D in(), k(), out() [, s] the kernel not turned round, no padding, step s
+//   MATH POOL in(), n, out() [, AVERAGE | MAX]   the largest or the average of each n x n square
+static bool math_nn(const char *cmd) {
+	const char *tp;
+	int dims[MAXDIM] = {0};
+	MMFLOAT *a = NULL, *b = NULL, *c = NULL;
+	enum { kSigmoid, kTanh, kSoftmax, kNone } which = kNone;
+	if((tp = checkstring(cmd, "SIGMOID"))) which = kSigmoid;
+	else if((tp = checkstring(cmd, "TANH"))) which = kTanh;
+	else if((tp = checkstring(cmd, "SOFTMAX"))) which = kSoftmax;
+	if(which != kNone) {
+		getargs(&tp, 3, DELIM_COMMA);
+		if(argc != 3) error_throw_legacy("Argument count");
+		const int n = parsefloatrarray(argv[0], &a, 1, 0, dims, false);
+		if(parsefloatrarray(argv[2], &b, 2, 0, dims, true) != n) error_throw_legacy("Array size mismatch");
+		if(which == kSigmoid) {
+			for(int i = 0; i < n; i++) b[i] = 1.0 / (1.0 + exp(-a[i]));
+		} else if(which == kTanh) {
+			for(int i = 0; i < n; i++) b[i] = tanh(a[i]);
+		} else {
+			// The largest is taken off first, so that e^x cannot overflow.
+			MMFLOAT largest = a[0], total = 0;
+			for(int i = 1; i < n; i++) if(a[i] > largest) largest = a[i];
+			for(int i = 0; i < n; i++) total += (b[i] = exp(a[i] - largest));
+			for(int i = 0; i < n; i++) b[i] /= total;
+		}
+		return true;
+	}
+	if((tp = checkstring(cmd, "V_OUTER"))) {
+		getargs(&tp, 5, DELIM_COMMA);
+		if(argc != 5) error_throw_legacy("Argument count");
+		const int n = parsefloatrarray(argv[0], &a, 1, 1, dims, false);
+		const int m = parsefloatrarray(argv[2], &b, 2, 1, dims, false);
+		parsefloatrarray(argv[4], &c, 3, 2, dims, true);
+		if(dims[0] - mmb_options.base + 1 != n || dims[1] - mmb_options.base + 1 != m) {
+			error_throw_legacy("Array size mismatch");
+		}
+		if(c == a || c == b) error_throw_legacy("Destination array same as source");
+		for(int j = 0; j < m; j++) {
+			for(int i = 0; i < n; i++) *c++ = a[i] * b[j];
+		}
+		return true;
+	}
+	const bool conv = (tp = checkstring(cmd, "CONV2D")) != NULL;
+	if(!conv && !(tp = checkstring(cmd, "POOL"))) return false;
+	getargs(&tp, 7, DELIM_COMMA);
+	if(argc != 5 && argc != 7) error_throw_legacy("Argument count");
+	int kw, kh, step = 1, n, m;
+	bool average = false;
+	parsefloatrarray(argv[0], &a, 1, 2, dims, false);
+	const int w = dims[0] - mmb_options.base + 1;
+	const int h = dims[1] - mmb_options.base + 1;
+	if(conv) {
+		parsefloatrarray(argv[2], &b, 2, 2, dims, false);
+		kw = dims[0] - mmb_options.base + 1;
+		kh = dims[1] - mmb_options.base + 1;
+		if(kw > w || kh > h) error_throw_legacy("Kernel larger than the array");
+		if(argc == 7) step = getint(argv[6], 1, 65535);
+		n = (w - kw) / step + 1;
+		m = (h - kh) / step + 1;
+	} else {
+		kw = kh = step = getint(argv[2], 1, w < h ? w : h);
+		n = w / step;
+		m = h / step;
+		if(argc == 7) {
+			average = checkstring(argv[6], "AVERAGE") != NULL;
+			if(!average && !checkstring(argv[6], "MAX")) ERROR_SYNTAX;
+		}
+	}
+	parsefloatrarray(argv[4], &c, 3, 2, dims, true);
+	if(dims[0] - mmb_options.base + 1 != n || dims[1] - mmb_options.base + 1 != m) {
+		error_throw_legacy("Array size mismatch");
+	}
+	if(c == a || c == b) error_throw_legacy("Destination array same as source");
+	for(int y = 0; y < m; y++) {
+		for(int x = 0; x < n; x++) {
+			const MMFLOAT *corner = a + (size_t) (y * step) * w + x * step;
+			MMFLOAT v = conv || average ? 0 : *corner;
+			for(int j = 0; j < kh; j++) {
+				for(int i = 0; i < kw; i++) {
+					const MMFLOAT t = corner[(size_t) j * w + i];
+					if(conv) v += t * b[j * kw + i];
+					else if(average) v += t;
+					else if(t > v) v = t;
+				}
+			}
+			*c++ = average ? v / (kw * kh) : v;
+		}
+	}
+	return true;
+}
+
 void cmd_math(void){
 	const char *tp;
     int t = T_NBR;
@@ -1216,6 +1314,7 @@ void cmd_math(void){
 	DIMTYPE dims[MAXDIM]={0};
 
 	skipspace(cmdline);
+	if(math_nn(cmdline)) return;
 	if(toupper(*cmdline)=='S'){
 		tp = checkstring(cmdline,  "SINC");
 		if(tp) {
@@ -1415,7 +1514,10 @@ void cmd_math(void){
 			if(lo > hi) error_throw_legacy("Low limit above high limit");
 			const int card2 = parsenumberarray(argv[6], &a2float, &a2int, 4, 0, dims, true);
 			if(card1 != card2) error_throw_legacy("Size mismatch");
-			const int64_t ilo = FloatToInt64(lo), ihi = FloatToInt64(hi);
+			// fixed in PicoMite 173d731
+			// The limits are integers only for integer arrays: 1E300 is a limit no integer passes.
+			const int64_t ilo = lo < -9223372036854775808.0 ? INT64_MIN : (lo >= 9223372036854775808.0 ? INT64_MAX : FloatToInt64(lo));
+			const int64_t ihi = hi >= 9223372036854775808.0 ? INT64_MAX : (hi < -9223372036854775808.0 ? INT64_MIN : FloatToInt64(hi));
 			for(int i = 0; i < card1; i++) {
 				if(a1float && a2float) {
 					const MMFLOAT v = a1float[i];
