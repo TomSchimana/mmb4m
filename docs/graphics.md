@@ -32,6 +32,36 @@ GRAPHICS COPY 1 TO 0
 
 `GRAPHICS COPY src TO dst [, when] [, transparent]`. Pass `1` as the last argument, `GRAPHICS COPY 1 TO 0, , 1`, and black pixels on the source are left out. Surfaces of different sizes can be copied to each other. The source lands at the top left, clipped if it is bigger, leaving the rest untouched if it is smaller.
 
+## Solid bodies
+
+`DRAW3D` turns and draws bodies made of flat faces, as on the PicoMite and the Colour Maximite 2, and hides what lies behind. It works in every mode. This cube turns until a key is pressed:
+
+```basic
+OPTION BASE 0
+GRAPHICS WINDOW 0, 320, 240
+GRAPHICS BUFFER 1, 320, 240
+GRAPHICS WRITE 1
+DIM v(2, 7) = (-1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1, -1,-1,1, 1,-1,1, 1,1,1, -1,1,1)
+DIM INTEGER n(5) = (4,4,4,4,4,4)
+DIM INTEGER f(23) = (0,1,2,3, 5,4,7,6, 4,0,3,7, 1,5,6,2, 3,2,6,7, 4,5,1,0)
+DIM INTEGER c(1) = (RGB(WHITE), RGB(BLUE)), edge(5), fill(5) = (1,1,1,1,1,1)
+DIM q(4)
+MATH SCALE v(), 40, v()
+DRAW3D CREATE 1, 8, 6, 1, v(), n(), f(), c(), edge(), fill()
+DRAW3D CAMERA 1, 300
+DO
+  MATH Q_CREATE RAD(a), 1, 1, 0, q()
+  DRAW3D ROTATE q(), 1
+  CLS
+  DRAW3D SHOW 1, 0, 0, 500
+  GRAPHICS COPY 1 TO 0
+  INC a, 2
+  PAUSE 20
+LOOP WHILE INKEY$ = ""
+```
+
+`v` holds the corners, `n` how many each face has, `f` which ones. `edge` and `fill` say which of the colours in `c` a face has.
+
 ## Images
 
 `LOAD IMAGE`, `LOAD PNG`, `LOAD JPG` and `LOAD GIF` draw a file on the surface. An animated GIF goes on in the background until the program ends, the next `LOAD GIF` starts, or `LOAD GIF` comes without a name. It stays on the surface it was loaded on.
@@ -49,7 +79,7 @@ IMAGE ROTATE 0, 0, 100, 100, 200, 320, 45
 
 ## Saving the screen
 
-`SAVE PNG "name.png"` saves the surface, `SAVE IMAGE` a bitmap. After `OPTION PRINTSCREEN ON`, Print Screen and Ctrl-\ save the screen as `SCREEN_yyyymmdd_hhmmss.png` in the current directory, a `.bmp` under a PicoMite simulation. `OPTION PRINTSCREEN FORMAT` chooses.
+`SAVE PNG "name.png"` saves the surface, `SAVE IMAGE` a bitmap, with a palette when it has up to 256 colours. After `OPTION PRINTSCREEN ON`, Print Screen and Ctrl-\ save the screen as `SCREEN_yyyymmdd_hhmmss.png` in the current directory, a `.bmp` under a PicoMite simulation. `OPTION PRINTSCREEN FORMAT` chooses.
 
 ## Which way y counts
 

@@ -12,7 +12,9 @@ mmbasic -s "Colour Maximite 2" prog.bas
 
 ## What comes back
 
-`MODE`, the `PAGE` commands, `FRAMEBUFFER`, `MAP`, `TILE`, `CONTROLLER CLASSIC OPEN` and `CLOSE`, and the function `CLASSIC()`. `OPTION DEFAULT MODE n [, 16]` at the prompt sets the mode every program starts in as a Colour Maximite 2, and is kept.
+`MODE`, the `PAGE` commands, `FRAMEBUFFER`, `MAP`, `TILE`, `CONTROLLER CLASSIC`, `NUNCHUK` and `MOUSE`, and `WII`. `OPTION DEFAULT MODE n [, 16]` at the prompt sets the mode every program starts in as a Colour Maximite 2, and is kept.
+
+`MODE n, 4` and `MODE n, 1` give the screen of a PicoMite in the sizes of the Colour Maximite 2, as version 8 does. `OPTION PICOMITE VGA`, `HDMI` or a PicoMite's name goes over to that device, and `OPTION PICOMITE NONE` comes back.
 
 The commands only a Colour Maximite 2 has, such as `CC`, `CAN` or `DAC`, are commands in this mode only; elsewhere their names are free for variables, see [Compatibility](compatibility.md).
 
@@ -20,11 +22,13 @@ The commands only a Colour Maximite 2 has, such as `CC`, `CAN` or `DAC`, are com
 
 Enter gives a program reading `INKEY$` a `CHR$(13)` and a `CHR$(10)`. `OPTION CRLF` changes it.
 
-USB controllers appear as Wii Classic controllers on I2C, in the order a CMM2 program expects: USB1 as I2C3, USB2 as I2C1, USB3 as I2C2.
+USB controllers appear as Wii Classic controllers or Nunchuks on I2C, in the order a CMM2 program expects: USB1 as I2C3, USB2 as I2C1, USB3 as I2C2. `CLASSIC()` and `NUNCHUK()` read them. For a Nunchuk the left stick or the d-pad is its stick, A its Z button and B its C button; it is tilted with a controller that has motion sensors. `NUNCHUK(T)` answers with the number of a Classic controller, because every controller here has all of its buttons.
+
+The first `GUI` command shows the Colour Maximite 2's drawn pointer in the window, and `CLS` leaves the GUI controls on the screen.
 
 The window is scaled up as far as your display allows. `OPTION AUTOSCALE OFF` stops that.
 
-A few things of the Colour Maximite 2 work in every mode, without `-s`. `CFUNCTION` blocks load, `>>>` shifts right keeping the sign, `MM.POS` gives the cursor's column, a `SUB MM.PROMPT` prints the prompt, and `AUTOSAVE N` takes a program without echoing it.
+A few things of the Colour Maximite 2 work in every mode, without `-s`. `CFUNCTION` blocks load, `>>>` shifts right keeping the sign, `MM.POS` gives the cursor's column, a `SUB MM.PROMPT` prints the prompt, and `AUTOSAVE N` takes a program without echoing it. `DRAW3D`, `TURTLE`, `MATH` and the sounds of `PLAY` work there too.
 
 ## What does not
 

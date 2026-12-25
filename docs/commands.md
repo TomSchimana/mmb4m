@@ -18,7 +18,7 @@ CONSOLE RESET
 
 `CONSOLE CLEAR` clears and homes the cursor. `CONSOLE BELL` rings the bell.
 
-`PRINT @(x, y) expr` prints at a position counted in pixels of a nominal 8x12 character cell, `PRINT @C(x, y)` at a position counted in characters. Both coordinates are obligatory. Both devices take `@(x [, y])` and `@(x, [y], mode)`, leaving the cursor on the current line when `y` is left out; neither form exists here.
+`PRINT @(x, y) expr` prints at a position counted in pixels of a nominal 8x12 character cell, `PRINT @C(x, y)` at a position counted in characters. `@(x)` stays on the current line. `@(x, [y], mode)` says how that one `PRINT` draws: 1 without background, 2 reversed, 5 in the background colour without background; 0, 3, 4, 6 and 7 as usual. `@C` needs both coordinates.
 
 ## The operating system
 
@@ -47,9 +47,9 @@ DEVICE GAMEPAD OPEN 1, on_button
 IF DEVICE(GAMEPAD 1, B) AND &b1 THEN PRINT "R"
 ```
 
-Up to four controllers, ids 1 to 4, read through SDL. `DEVICE GAMEPAD OPEN`, `CLOSE`, `RUMBLE`, `RUMBLE TRIGGERS`, `LED`, `INTERRUPT ENABLE` and `INTERRUPT DISABLE`, and the function `DEVICE(GAMEPAD id, funct)` where `B` returns a bitmap of the digital buttons and `LX`, `LY`, `RX`, `RY`, `L` and `R` the analog axes and triggers.
+Up to four controllers, ids 1 to 4, read through SDL. `DEVICE GAMEPAD OPEN`, `CLOSE`, `RUMBLE`, `RUMBLE TRIGGERS`, `LED`, `INTERRUPT ENABLE` and `INTERRUPT DISABLE`, and the function `DEVICE(GAMEPAD id, funct)` where `B` returns a bitmap of the digital buttons and `LX`, `LY`, `RX`, `RY`, `L` and `R` the analog axes and triggers. `H` is the d-pad, `T` the type of the controller, `GX` to `GZ` and `AX` to `AZ` its motion sensors, if it has them.
 
-A Colour Maximite 2 has none of this and reads Wii Classic controllers over I2C. A PicoMite reads USB controllers with its own `GAMEPAD` commands and the same `DEVICE(GAMEPAD ...)` function, with different subcommands: `COLOUR` and `HAPTIC` there against `LED` and `RUMBLE` here.
+A Colour Maximite 2 has none of this and reads Wii controllers over I2C, see [Colour Maximite 2 programs](cmm2.md). A PicoMite reads USB controllers with its own `GAMEPAD` commands and the same `DEVICE(GAMEPAD ...)` function, with different subcommands: `COLOUR` and `HAPTIC` there against `LED` and `RUMBLE` here.
 
 `MM.INFO$(GAMEPAD id%)` gives SDL's identification string for an attached controller, and the empty string when none is attached.
 

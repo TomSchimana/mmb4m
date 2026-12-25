@@ -48,7 +48,7 @@ ln -sfn "$PWD/bin/mmbasic" ~/bin/mmbasic
 
 ## Your settings
 
-MMBasic keeps its own things in one directory, `~/.config/mmbasic/`, or under `$XDG_CONFIG_HOME` if you set that: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration and an `AUTORUN.BAS` (see [Options](options.md)) live there too if you put them there. `LIBRARY SAVE` keeps the library there as `library.bas`, `VAR SAVE` the variables as `variables`, and the flash slots are `flash1.bas` to `flash3.bas`, with the data of `FLASH DISK LOAD` in `flash1.bin` to `flash3.bin`. If you have a `~/.mmbasic/`, MMBasic uses that instead. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
+MMBasic keeps its own things in one directory, `~/.config/mmbasic/`, or under `$XDG_CONFIG_HOME` if you set that: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration and an `AUTORUN.BAS` (see [Options](options.md)) live there too if you put them there. `LIBRARY SAVE` keeps the library there as `library.bas`, `VAR SAVE` the variables as `variables`, and the flash slots are `flash1.bas` to `flash3.bas`, with the data of `FLASH DISK LOAD` in `flash1.bin` to `flash3.bin`. The token for `GIT` is in `git-token`, see [Differences](differences.md). If you have a `~/.mmbasic/`, MMBasic uses that instead. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
 
 ## At the prompt
 
@@ -60,9 +60,11 @@ Tab completes a filename as far as it can, and rings the bell when it cannot.
 
 What follows `!` is passed on as it stands. Variables and expressions in it are not evaluated.
 
+An expression typed at the prompt prints its result, as `CALC` does, and a line that starts with an operator goes on from it: `3 * 4`, then `+ 5`.
+
 ## Files
 
-`FM` opens the file manager, as on the PicoMite: two panels to open, run, edit, copy, move, rename and delete files, described in the [FM manual](https://github.com/UKTailwind/PicoMite/blob/main/docs/FM_User_Manual.md). It has no drives `A:`, `B:` and `C:`, no track lists and no MIDI.
+`FM` opens the file manager, as on the PicoMite: two panels to open, run, edit, copy, move, rename and delete files, described in the [FM manual](https://github.com/UKTailwind/PicoMite/blob/main/docs/FM_User_Manual.md). It has no drives `A:`, `B:` and `C:`, no track lists and no MIDI. Before a file is replaced it asks: Y replaces it, N leaves it, A replaces all the rest, Esc stops.
 
 `ZMODEM SEND file$` and `ZMODEM RECEIVE` move files between MMBasic and a terminal program that speaks ZMODEM, such as Tera Term, and `XMODEM` does the same for one that speaks XMODEM.
 

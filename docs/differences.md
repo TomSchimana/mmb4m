@@ -19,6 +19,15 @@ Sound and colour go through SDL, so they are close to the real devices but not i
 - `FRAME` leaves the terminal's size as it is.
 - `DRAW3D` removes hidden lines at any distance, and `OPTION Y_AXIS UP` leaves its picture where it is.
 - The turtle's cursor does not erase lines.
+- The GUI controls need no `OPTION MAXCTRLS`; it is accepted. `CTRLVAL()` keeps all digits of a number. The controls are pressed with the mouse or on a touch screen.
+- The mouse is always there and needs no `OPEN`. The drawn pointer is not part of the picture: `PIXEL()` and `SAVE IMAGE` do not see it.
+- `PLAY OPL` plays a DRO file of version 0.1 on the chip the file names.
+- `PLAY TTS`, the speech of the Colour Maximite 2, is not there.
+- A pixel has 32 bits here in every mode. `PEEK`, `POKE`, `MEMORY`, `LOAD DATA` and `SAVE DATA` translate at the addresses `MM.INFO(WRITEBUFF)` and `MM.INFO(PAGE ADDRESS n)` give, so a program sees the bits of its mode.
+- `GETSCANLINE`, `FRAMEBUFFER WAIT` and copies with `B` go by a clock of 60 frames a second, not by the display.
+- `RESOLUTION` and `OPTION PICOMITE` know 640 by 480 only.
+- `COPY A2B` and `COPY B2A` copy a file like `COPY`; there is one drive.
+- `NN` runs models with 8-bit whole numbers, as on the Colour Maximite 2.
 
 ## Programs are files
 
@@ -40,9 +49,19 @@ MMBasic offers rates up to 4000000 baud. macOS defines nothing above 230400, so 
 
 ## Timing
 
-macOS is not a real-time system, so `PAUSE`, `SETTICK` and anything else on the clock vary more than on a microcontroller. A program tuned to the frame timing of a Colour Maximite 2 will not keep the same rhythm. `SETTICK FAST` does not exist here.
+macOS is not a real-time system, so `PAUSE`, `SETTICK` and anything else on the clock vary more than on a microcontroller. A program tuned to the frame timing of a Colour Maximite 2 will not keep the same rhythm. `SETTICK FAST` leaves out the ticks its routine was too slow for.
 
 `DATE$ =` and `TIME$ =` set the date and time MMBasic uses until you quit it. The Mac's clock does not change.
+
+## GitHub
+
+`GIT` works as on the Colour Maximite 2 and needs no `OPTION WIFI`. The access token, needed for `GIT PUSH` and for private repositories, is the first line of a file `git-token` in MMBasic's directory, see [Running MMB4M](running.md). Make the file readable for you alone:
+
+```sh
+chmod 600 ~/.config/mmbasic/git-token
+```
+
+Files keep the line endings they have in the repository.
 
 ## Threads and databases
 

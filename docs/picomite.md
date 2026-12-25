@@ -12,7 +12,7 @@ The devices are `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB`, `PicoCalc` and 
 
 ## What comes back
 
-`MODE`, which opens a window: `MODE 1` gives 640 by 480. The drawing commands, `FRAMEBUFFER`, `MAP`, `TILE`, `PLAY` and `KEYDOWN`. On `PicoMiteVGA` and `PicoMiteHDMI`, `OPTION DEFAULT MODE n` sets the mode every program starts in as that device, and is kept; each device keeps its own.
+`MODE`, which opens a window: `MODE 1` gives 640 by 480. A pixel can have any colour in it, where the device has two, coloured by `TILE`. The drawing commands, `FRAMEBUFFER`, `MAP`, `TILE`, `PLAY`, `KEYDOWN` and `WII`. `PicoMiteHDMI` also takes `RESOLUTION 640`; the other resolutions stop with `Not supported on this platform`. On `PicoMiteVGA` and `PicoMiteHDMI`, `OPTION DEFAULT MODE n` sets the mode every program starts in as that device, and is kept; each device keeps its own.
 
 The commands only a PicoMite has, such as `LCD`, `PIO` or `KEYPAD`, are commands in these modes only; elsewhere their names are free for variables, see [Compatibility](compatibility.md).
 
@@ -24,6 +24,6 @@ Enter gives a program reading `INKEY$` a `CHR$(13)`. `OPTION CRLF` changes it.
 
 `PAGE`, which a PicoMite does not have either. A program that uses it was written for a Colour Maximite 2.
 
-The `GAMEPAD` commands. Controllers are read with `DEVICE GAMEPAD` here, see [What MMB4M adds](commands.md).
+The `GAMEPAD` commands. Controllers are read with `DEVICE GAMEPAD` here, see [What MMB4M adds](commands.md). `WII NUNCHUCK OPEN` and `DEVICE(NUNCHUCK ...)` read one as a Nunchuk.
 
 Everything a Mac does differently in general, from pins and flash memory to `CSUB` and timing, is on [Differences](differences.md).
