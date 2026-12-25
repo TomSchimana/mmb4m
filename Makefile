@@ -81,7 +81,9 @@ ifeq ($(ARCH),linux)
 else
     CC_C      := clang
     CC_CXX    := clang++
-    LTO       := -flto
+    # As on Linux: without it one program took 6 percent more cycles on Apple Silicon
+    # after a patch that does not touch what it runs, with the same instructions.
+    LTO       := -flto -falign-functions=64
     PLATFORM  := -arch $(MACH) -mmacosx-version-min=$(MACOS_MIN)
     SDL_FLAGS := -I $(SDL_PREFIX)/include/SDL2 -I $(SDL_PREFIX)/include
     LIBS      := -L $(SDL_PREFIX)/lib $$($(SDL_CONFIG) --static-libs)
