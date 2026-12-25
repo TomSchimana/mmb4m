@@ -75,7 +75,7 @@ void cmd_for(void) {
         vptr = findvar(argv[0], V_FIND);                            // create the variable
         if(vartbl[VarIndex].type & T_CONST) error_throw_legacy("Cannot change a constant");
         vtype = TypeMask(vartbl[VarIndex].type);
-        if(vtype & T_STR) error_throw_legacy("Invalid variable");   // sanity check
+        if((vtype & T_STR) || (vartbl[VarIndex].type & T_STRUCT)) error_throw_legacy("Invalid variable");   // sanity check
 
         // check if the FOR variable is already in the stack and remove it if it is
         // this is necessary as the program can jump out of the loop without hitting

@@ -242,6 +242,7 @@ static void reset_console_title() {
 
 /** Handle return via longjmp(). */
 void longjmp_handler(int jmp_state) {
+    struct_write_back_count = 0;  // an END or a break in a command that had some
 
     if (mmb_args.show_prompt) {
         if (mmb_options.console == kScreen) {

@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/cstring.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "../core/structs.h"
 #include "../core/tokentbl.h"
 
 static const char *SetValue(const char *p, int t, void *v) {
@@ -87,8 +88,12 @@ void cmd_dim(void) {
     char VarName[STRINGSIZE];
     void *v, *tv;
 
-    if (tokentbl_peek(cmdline) == tokenAS) cmdline += tokensize(tokenAS); // this means that we can use DIM AS INTEGER a, b, etc
-    const char *pconst = CheckIfTypeSpecified(cmdline, &type, true);  // check for DIM FLOAT A, B, ...
+    const char *pconst = NULL;
+    if (tokentbl_peek(cmdline) == tokenAS) {                    // this means that we can use DIM AS INTEGER a, b, etc
+        cmdline += tokensize(tokenAS);
+        pconst = struct_check_type(cmdline, &type);
+    }
+    if (!pconst) pconst = CheckIfTypeSpecified(cmdline, &type, true);  // check for DIM FLOAT A, B, ...
     ImpliedType = type;
     {
         getargs(&pconst, (MAX_ARG_COUNT * 2) - 1, DELIM_COMMA);
@@ -121,8 +126,11 @@ void cmd_dim(void) {
             if (funtok == tokenAS) {                                // are we using Microsoft syntax (eg, AS INTEGER)?
                 if(ImpliedType & T_IMPLIED) error_throw_legacy("Type specified twice");
                 p += tokensize(tokenAS);                            // step over the AS token
-                p = (char *) CheckIfTypeSpecified(p, &type, true);  // and get the type
-                if(!(type & T_IMPLIED)) error_throw_legacy("Variable type");
+                char *after = (char *) struct_check_type(p, &type);
+                p = after ? after : (char *) CheckIfTypeSpecified(p, &type, true);  // and get the type
+                if(!(type & T_IMPLIED)) {
+                    error_throw_legacy(struct_type_count ? "Structure type not found" : "Variable type");
+                }
             }
 
             if(cmdtoken == cmdLOCAL) {
@@ -182,7 +190,12 @@ void cmd_dim(void) {
                 if (depth != 0) funtok = INVALID_TOKEN;
                 if (funtok == tokenEQUAL) {
                     skipspace(p);
-                    if(vartbl[VarIndex].dims[0] > 0 && *p == '(') {
+                    if(vartbl[VIndexSave].type & T_STRUCT) {
+                        for(j = 1, k = 0; k < MAXDIM && vartbl[VIndexSave].dims[k]; k++) {
+                            j *= (DimUpper(vartbl[VIndexSave].dims[k]) + 1 - mmb_options.base);
+                        }
+                        struct_initialise(vartbl[VIndexSave].val.s, vartbl[VIndexSave].size, j, p);
+                    } else if(vartbl[VarIndex].dims[0] > 0 && *p == '(') {
                         // calculate the overall size of the array
                         for(j = 1, k = 0; k < MAXDIM && vartbl[VIndexSave].dims[k]; k++) {
                             j *= (DimUpper(vartbl[VIndexSave].dims[k]) + 1 - mmb_options.base);
@@ -214,7 +227,7 @@ void cmd_dim(void) {
                 tv = findvar(argv[i], typeSave | V_LOCAL | V_NOFIND_NULL);                        // check if the local variable exists
                 if(tv != NULL) error_throw_legacy("$ already declared", argv[i]);
                 tv = findvar(argv[i], typeSave | V_LOCAL | V_FIND | V_DIM_VAR);                   // create the variable
-                if(vartbl[VIndexSave].dims[0] > 0 || (vartbl[VIndexSave].type & T_STR)) {
+                if(vartbl[VIndexSave].dims[0] > 0 || (vartbl[VIndexSave].type & (T_STR | T_STRUCT))) {
                     FreeMemory(tv);                                                               // we don't need the memory allocated to the local
                     vartbl[VarIndex].val.s = vartbl[VIndexSave].val.s;                            // point to the memory of the global variable
                 } else

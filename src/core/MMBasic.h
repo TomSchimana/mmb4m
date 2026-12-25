@@ -65,6 +65,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define T_PTR       0x08                            // the variable points to another variable's data
 #define T_IMPLIED   0x10                            // the variables type does not have to be specified with a suffix
 #define T_CONST     0x20                            // the contents of this variable cannot be changed
+#define T_STRUCT    0x40                            // a structure, see structs.h
 
 #define TypeMask(a) ((a) & (T_NBR | T_INT | T_STR)) // macro to isolate the variable type bits
 

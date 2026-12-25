@@ -60,6 +60,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/streamio.h"
 #include "../common/utility.h"
 #include "../core/Commands.h"
+#include "../core/structs.h"
 #include "../core/tokentbl.h"
 
 #define ERROR_NOTHING_TO_LIST  error_throw_ex(kError, "Nothing to list")
@@ -455,6 +456,11 @@ static MmResult cmd_list_variables(const char *p) {
             cstring_cat(type, " ", sizeof(type));
         }
         if (var->type & T_NBR) cstring_cat(type, "NBR ", sizeof(type));
+        if (var->type & T_STRUCT) {
+            // As much of its name as the column holds.
+            strncat(type, struct_type(var->size)->name, sizeof(type) - strlen(type) - 2);
+            cstring_cat(type, " ", sizeof(type));
+        }
         type[strlen(type) - 1] = '\0'; // Remove trailing space.
 
         // Dimensions.
@@ -579,9 +585,8 @@ void cmd_list(void) {
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else if ((p = checkstring(cmdline, "COLLISIONS"))) {
         result = cmd_list_collisions(p);
-    } else if (checkstring(cmdline, "TYPE")) {
-        // Version 8's structures: not built yet.
-        ERROR_UNIMPLEMENTED("LIST TYPE");
+    } else if ((p = checkstring(cmdline, "TYPE"))) {
+        struct_list(p);
     } else if ((p = checkstring(cmdline, "OPTIONS"))) {
         // LIST OPTIONS
         cmd_option_list(p);

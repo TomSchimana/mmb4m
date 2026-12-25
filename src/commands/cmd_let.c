@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/mmb4l.h"
+#include "../core/structs.h"
 #include "../core/tokentbl.h"
 
 // the LET command
@@ -59,13 +60,13 @@ static bool let_is_whole_array(const char *p, const char *end) {
 static char *let_whole_array(const char *p, int *type, int *size, int64_t *bytes) {
     char *base = findvar(p, V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
     if (vartbl[VarIndex].dims[0] <= 0 || base != vartbl[VarIndex].val.s) ERROR_SYNTAX;
-    *type = vartbl[VarIndex].type & (T_INT | T_NBR | T_STR);
+    *type = vartbl[VarIndex].type & (T_INT | T_NBR | T_STR | T_STRUCT);
     *size = vartbl[VarIndex].size;
     int64_t n = 1;
     for (int i = 0; i < MAXDIM && vartbl[VarIndex].dims[i] != 0; i++) {
         n *= DimUpper(vartbl[VarIndex].dims[i]) + 1 - mmb_options.base;
     }
-    *bytes = n * ((*type & T_STR) ? *size + 1 : 8);
+    *bytes = n * ((*type & T_STR) ? *size + 1 : (*type & T_STRUCT) ? struct_type(*size)->size : 8);
     return base;
 }
 
@@ -84,7 +85,7 @@ static void let_array(const char *lhs, const char *rhs) {
     char *dst = let_whole_array(lhs, &dtype, &dsize, &dbytes);
     if (vartbl[VarIndex].type & T_CONST) error_throw_legacy("Cannot change a constant");
     const char *src = let_whole_array(rhs, &stype, &ssize, &sbytes);
-    if (dtype != stype || ((dtype & T_STR) && dsize != ssize)) error_throw_legacy("Arrays must be the same type");
+    if (dtype != stype || ((dtype & (T_STR | T_STRUCT)) && dsize != ssize)) error_throw_legacy("Arrays must be the same type");
     if (dbytes != sbytes) error_throw_legacy("Array size mismatch");
     memmove(dst, src, dbytes);
 }
@@ -123,6 +124,10 @@ void cmd_let(void) {
 
     // step over the equals sign, evaluate the rest of the command and save in the variable
     p1 += tokensize(tokenEQUAL);
+    if(vartbl[VarIndex].type & T_STRUCT) {
+        struct_let(pvar, size, p1);
+        return;
+    }
     if(vartbl[VarIndex].type & T_STR) {
         t = T_STR;
         p1 = evaluate(p1, &f, &i64, &s, &t, false);

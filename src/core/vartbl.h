@@ -72,6 +72,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 typedef int16_t VarHashValue;
 
+// Entries past the end of the table that describe members of structures.
+#define MAX_STRUCT_VIEWS  1024
+
 struct s_vartbl {                                     // structure of the variable table
     char name[MAXVARLEN];                             // variable's name
     char type;                                        // its type (T_NBR, T_INT or T_STR)
@@ -90,8 +93,12 @@ struct s_vartbl {                                     // structure of the variab
     } ALIGNED_SUFFIX(8) val;
 };
 
+/** Bytes of one structure of each type, kept by structs.c; and see struct_write_back() there. */
+extern int struct_sizes[255];
+extern int struct_write_back_count;
+
 /** Table of variables. */
-extern struct s_vartbl vartbl[MAXVARS];
+extern struct s_vartbl vartbl[MAXVARS + MAX_STRUCT_VIEWS];  // the views: see structs.h
 
 /**
  * @brief  Has vartbl_init() been called ?

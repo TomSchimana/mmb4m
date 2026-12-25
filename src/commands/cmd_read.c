@@ -44,6 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/mmb4l.h"
 #include "../core/commandtbl.h"
+#include "../core/structs.h"
 
 #include <assert.h>
 #include <string.h>
@@ -78,6 +79,16 @@ static void cmd_read_restore(void) {
     NextData = cmd_read_sp->next_data;
 }
 
+/** Is this a(), all of the array findvar() just found, or pts().x ? */
+static bool read_is_whole_array(const char *arg) {
+    if (struct_is_strided(&vartbl[VarIndex])) return true;
+    const char *end = arg + strlen(arg);
+    while (end > arg && end[-1] == ' ') end--;
+    if (end == arg || *--end != ')') return false;
+    while (end > arg && end[-1] == ' ') end--;
+    return end > arg && end[-1] == '(';
+}
+
 void cmd_read_data(void) {
     int i, len;
     const char *p, *lineptr = NULL;
@@ -98,17 +109,13 @@ void cmd_read_data(void) {
         else {
             vtbl[vcnt] = findvar(argv[i], V_FIND | V_EMPTY_OK);
             if(vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
+            if (vartbl[VarIndex].type & T_STRUCT) error_throw_ex(kError, "A structure cannot be read, only its members");
             vtype[vcnt] = TypeMask(vartbl[VarIndex].type);
             vsize[vcnt] = vartbl[VarIndex].size;
             vcount[vcnt] = 1;
-            const char *bracket = strchr(argv[i], '(');
-            if (bracket) {
-                bracket++;
-                skipspace(bracket);
-                if (*bracket == ')') {
-                    for (int k = 0; k < MAXDIM && vartbl[VarIndex].dims[k] != 0; k++) {
-                        vcount[vcnt] *= DimUpper(vartbl[VarIndex].dims[k]) + 1 - mmb_options.base;
-                    }
+            if (read_is_whole_array(argv[i])) {
+                for (int k = 0; k < MAXDIM && vartbl[VarIndex].dims[k] != 0; k++) {
+                    vcount[vcnt] *= DimUpper(vartbl[VarIndex].dims[k]) + 1 - mmb_options.base;
                 }
             }
             vcnt++;

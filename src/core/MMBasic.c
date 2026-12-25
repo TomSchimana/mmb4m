@@ -58,6 +58,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <SDL_thread.h>
 #include <SDL_timer.h>
 
+#include "structs.h"
 #include "MMBasic.h"
 #include "Commands.h"
 #include "commandtbl.h"
@@ -307,7 +308,8 @@ void ExecuteProgram(const char *p) {
                         targ = T_CMD;
                         mmresult_clear();
                         if (mmb_profiling) profile_command(cmdtoken);
-                        commandtbl[cmdtoken].fptr();                // execute the command
+                            commandtbl[cmdtoken].fptr();                // execute the command
+                        if (__builtin_expect(struct_write_back_count, 0)) struct_write_back(MyDepth);
                     } else {
                         if (!isnamestart(*p)) error("Invalid character: %", (int)(*p));
                         i = FindSubFun(p, kSub);                    // it could be a defined command (subroutine)
@@ -320,6 +322,7 @@ void ExecuteProgram(const char *p) {
                 } else {
                     LocalIndex = SaveLocalIndex;                    // restore so that we can clean up any memory leaks
                     ExecDepth = MyDepth;                            // the error may have come from a deeper call
+                    struct_write_back_discard(MyDepth);
                     ClearTempMemory();
                 }
 
@@ -487,6 +490,10 @@ static MmResult PrepareFontTable() {
 MmResult PrepareProgram(bool abort_on_error) {
     // LOG_FN_ENTRY("abort_on_error=%d", abort_on_error);
     ON_FAILURE_RETURN(PrepareFunctionTable(abort_on_error));
+    {
+        MmResult result = struct_prepare();
+        if (FAILED(result) && abort_on_error) return result;
+    }
     ON_FAILURE_RETURN(PrepareFontTable());
     RETURN_RESULT(kOk);
 }
@@ -503,6 +510,8 @@ MmResult PrepareProgram(bool abort_on_error) {
  */
 int FindSubFun(const char *p, uint8_t type_mask) {
     assert(type_mask >= 1 || type_mask <= 3);
+
+    if (__builtin_expect(struct_type_count, 0) && struct_find_base(p, NULL) >= 0) return -1;  // name.member
 
     char name[MAXVARLEN + 1];
     MmResult result = parse_name(&p, name);
@@ -645,7 +654,9 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
         skipspace(ttp);
         if (tokentbl_peek(ttp) == tokenAS) {                        // are we using Microsoft syntax (eg, AS INTEGER)?
             tokentbl_read(&ttp);                                    // step over the AS token
-            ttp = CheckIfTypeSpecified(ttp, &FunType, true);        // get the type
+            if (!struct_type_count || !struct_check_type(ttp, &FunType)) {
+                ttp = CheckIfTypeSpecified(ttp, &FunType, true);    // get the type
+            }
             if(!(FunType & T_IMPLIED)) error("Variable type");
         }
         FunType |= (V_FIND | V_DIM_VAR | V_LOCAL | V_EMPTY_OK);
@@ -737,7 +748,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     struct s_args {
         union u_argval val[MAX_ARG_COUNT];
         int type[MAX_ARG_COUNT];
-        int varIndex[MAX_ARG_COUNT];
+        struct s_vartbl *var[MAX_ARG_COUNT];                        // the caller's variable
 
         // Arguments provided by caller.
         char buf1[STRINGSIZE];
@@ -800,7 +811,14 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
                     // Set args->value to point to the variable's data and args->type to its type.
                     args->val[i].s = findvar(args->v1[i], V_FIND | V_EMPTY_OK);     // get a pointer to the variable's data
                     args->type[i] = vartbl[VarIndex].type;                          // and the variable's type
-                    args->varIndex[i] = VarIndex;
+                    args->var[i] = &vartbl[VarIndex];
+                    if (VarIndex >= MAXVARS) {                      // a member of a structure
+                        if (struct_is_strided(&vartbl[VarIndex])) {
+                            error("A member of all elements cannot be an argument: $", args->v1[i]);
+                        }
+                        args->var[i] = (struct s_vartbl *) GetTempMemory(sizeof(struct s_vartbl));
+                        *args->var[i] = vartbl[VarIndex];
+                    }
                     if(args->type[i] & T_CONST) {
                         args->type[i] = 0;                                          // we don't want to point to a constant
                     } else {
@@ -814,11 +832,26 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
                     if ((args->type[i] & T_PTR) == 0) error("Variable required for BYREF");
                     break;
                 case kParamConventionByVal:
-                    args->type[i] = 0; // Remove any pointer flag in the caller.
+                    if (args->type[i] & T_STRUCT) args->type[i] &= ~T_PTR;  // copied below
+                    else args->type[i] = 0; // Remove any pointer flag in the caller.
                     break;
                 default:
                     // Do nothing.
                     break;
+            }
+
+            // a FUNCTION that returns a structure
+            if (args->type[i] == 0 && struct_type_count && isnamestart(*args->v1[i])) {
+                const int fun_idx = FindSubFun(args->v1[i], kFunction);
+                if (fun_idx >= 0 && strchr(args->v1[i], '(') && struct_is_function(fun_idx)
+                        && *skipvar(args->v1[i], false) == 0) {
+                    int struct_idx = 0;
+                    args->val[i].s = struct_value(args->v1[i], &struct_idx);
+                    args->type[i] = T_STRUCT;
+                    args->var[i] = (struct s_vartbl *) GetTempMemory(sizeof(struct s_vartbl));
+                    args->var[i]->type = T_STRUCT;
+                    args->var[i]->size = (uint8_t) struct_idx;
+                }
             }
 
             // if argument is present and is not a pointer to a variable then evaluate it as an expression
@@ -865,7 +898,9 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
         if (tokentbl_peek(tp2) == tokenAS) {                        // are we using Microsoft syntax (eg, AS INTEGER)?
             *tp2++ = '\0';                                          // terminate the string and step over the AS token
             for (int i = 1; i < tokensize(tokenAS); ++i) *tp2++ = ' ';
-            tp2 = (char *) CheckIfTypeSpecified(tp2, &ArgType, true);  // and get the type
+            if (!struct_type_count || !struct_check_type(tp2, &ArgType)) {
+                tp2 = (char *) CheckIfTypeSpecified(tp2, &ArgType, true);  // and get the type
+            }
             if(!(ArgType & T_IMPLIED)) error("Variable type");
         }
         ArgType |= (V_FIND | V_DIM_VAR | V_LOCAL | V_EMPTY_OK);
@@ -874,16 +909,33 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 
         CurrentLinePtr = caller_state.line_ptr;                     // report errors at the caller
 
+        // a structure takes one of its own type and nothing else does
+        if (args->type[i] && ((vartbl[VarIndex].type | args->type[i]) & T_STRUCT)) {
+            if (!(args->type[i] & T_STRUCT)) error("Expected a structure variable");
+            if (!(vartbl[VarIndex].type & T_STRUCT)) error("Incompatible type: $", args->v1[i]);
+            if (vartbl[VarIndex].size != args->var[i]->size) error("Structure type mismatch");
+            if (vartbl[VarIndex].dims[0] == 0 && args->var[i]->dims[0] != 0
+                    && args->val[i].s == args->var[i]->val.s) {
+                // The whole array for one structure, unless it is written as its first element.
+                const char *end = args->v1[i] + strlen(args->v1[i]);
+                while (end > args->v1[i] && end[-1] == ' ') end--;
+                if (end > args->v1[i] && *--end == ')') {
+                    while (end > args->v1[i] && end[-1] == ' ') end--;
+                    if (end > args->v1[i] && end[-1] == '(') error("Expected a structure variable");
+                }
+            }
+        }
+
         // if the definition called for an array, special processing and checking will be required
         if(vartbl[VarIndex].dims[0] == -1) {
             int j;
-            if(vartbl[args->varIndex[i]].dims[0] == 0) error("Expected an array");
+            if(!args->var[i] || args->var[i]->dims[0] == 0) error("Expected an array");
             if(TypeMask(vartbl[VarIndex].type) != TypeMask(args->type[i])) {
                 error("Incompatible type: $", args->v1[i]);
             }
             vartbl[VarIndex].val.s = NULL;
             for(j = 0; j < MAXDIM; j++)                             // copy the dimensions of the supplied variable into our local variable
-                vartbl[VarIndex].dims[j] = vartbl[args->varIndex[i]].dims[j];
+                vartbl[VarIndex].dims[j] = args->var[i]->dims[j];
         }
 
         // if this is a pointer and the type is NOT the same as that requested in the sub/fun definition
@@ -901,16 +953,19 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
         // if this is a pointer (note: at this point the caller type and the required type must be the same)
         if(args->type[i] & T_PTR) {
             // the argument supplied was a variable so we must setup the local variable as a pointer
-            if((vartbl[VarIndex].type & T_STR) && vartbl[VarIndex].val.s != NULL) {
+            if((vartbl[VarIndex].type & (T_STR | T_STRUCT)) && vartbl[VarIndex].val.s != NULL) {
                 FreeMemory(vartbl[VarIndex].val.s);                            // free up the local variable's memory if it is a pointer to a string
             }
             vartbl[VarIndex].val.s = args->val[i].s;                           // point to the data of the variable supplied as an argument
             vartbl[VarIndex].type |= T_PTR;                                    // set the type to a pointer
-            vartbl[VarIndex].size = vartbl[args->varIndex[i]].size;            // just in case it is a string copy the size
+            vartbl[VarIndex].size = args->var[i]->size;            // just in case it is a string copy the size
         // this is not a pointer
         } else if(args->type[i] != 0) {                                        // in getting the memory args->type[] is initialised to zero
             // the parameter was an expression or a just straight variables with different types (therefore not a pointer))
-            if((vartbl[VarIndex].type & T_STR) && (args->type[i] & T_STR)) {   // both are a string
+            if (args->type[i] & T_STRUCT) {                                     // a copy of a structure
+                if (vartbl[VarIndex].dims[0] != 0) error("Dimensions");         // not of an array
+                memcpy(vartbl[VarIndex].val.s, args->val[i].s, struct_type(vartbl[VarIndex].size)->size);
+            } else if((vartbl[VarIndex].type & T_STR) && (args->type[i] & T_STR)) {   // both are a string
                 Mstrcpy(vartbl[VarIndex].val.s, args->val[i].s);
                 ClearSpecificTempMemory(args->val[i].s);
             } else if((vartbl[VarIndex].type & T_NBR) && (args->type[i] & T_NBR)) // both are a float
@@ -958,6 +1013,15 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
         vartbl[VarIndex].type |= T_PTR;
         LocalIndex--;                                               // allocate the memory at the previous level
         vartbl[VarIndex].val.s = GetTempMemory(STRINGSIZE);         // and use our own memory
+        pvar = vartbl[VarIndex].val.s;
+        LocalIndex++;
+    }
+    if (FunType & T_STRUCT) {                                       // the same for a structure
+        FunType |= STRUCT_TYPE_BITS(vartbl[VarIndex].size);
+        FreeMemory(vartbl[VarIndex].val.s);
+        vartbl[VarIndex].type |= T_PTR;
+        LocalIndex--;
+        vartbl[VarIndex].val.s = GetTempMemory(struct_type(vartbl[VarIndex].size)->size);
         pvar = vartbl[VarIndex].val.s;
         LocalIndex++;
     }
@@ -1102,6 +1166,17 @@ void tokenise(int console) {
                 p++;
             }
             firstnonwhite = true;
+            continue;
+        }
+
+        // a member of an element of an array of structures, pts(3).x: copied
+        // as text, as it may be named like a function or start like an exponent
+        if(*p == '.' && op > tknbuf && *(op - 1) == ')' && isnamestart(p[1])) {
+            do {
+                *op++ = *p++;
+            } while(isnamechar(*p));
+            firstnonwhite = false;
+            labelvalid = false;
             continue;
         }
 
@@ -1784,6 +1859,8 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
                 if (t & T_INT) i64 = (*(MMINTEGER *)val);
                 if (t & T_STR) s = (char *)val;
             }
+            // TypeMask() leaves nothing of a structure; a FUNCTION gives the flag back.
+            if (__builtin_expect(!(t & (T_NBR | T_INT | T_STR)), 0)) error("A structure is not a value: $", p);
             p = skipvar(p, false);
         }
         // is it an ordinary numeric constant?  get its value if yes
@@ -2061,6 +2138,19 @@ void *findvar(const char *p, int action) {
     const int16_t owner = vartbl_owner;
     vartbl_owner = 0;
 
+    // name.member of a structure.
+    if (__builtin_expect(struct_type_count, 0) && !(action & (V_DIM_VAR | V_LOCAL | V_FUNCT))) {
+        const char *dot = NULL;
+        const int idx = struct_find_base(p, &dot);
+        if (idx >= 0) {
+            if (vartbl[idx].dims[0] != 0) {
+                error("Array dimensions");
+                return NULL;
+            }
+            return struct_resolve(vartbl[idx].val.s, vartbl[idx].size, dot, action, NULL);
+        }
+    }
+
     // Get the name.
     char name[MAXVARLEN + 1] = {0};
     MmResult result = parse_name(&p, name);
@@ -2116,6 +2206,11 @@ void *findvar(const char *p, int action) {
     // An index below OPTION BASE where a caller accepts "not found" is only an
     // error once an array of that name exists: SX(-24) may be a FUNCTION call.
     bool dim_error_deferred = false;
+    const char *member = NULL;  // The '.' of array(...).member.
+    if (__builtin_expect(struct_type_count, 0) && *p == '(' && !(action & (V_DIM_VAR | V_LOCAL))) {
+        member = getclosebracket(p) + 1;
+        if (*member != '.') member = NULL;
+    }
     if (*p == '(') {
         const char *pp = p + 1;
         skipspace(pp);
@@ -2223,9 +2318,17 @@ void *findvar(const char *p, int action) {
             }
         }
 
+        if (__builtin_expect(member != NULL, 0) && !(vartbl[var_idx].type & T_STRUCT)) {
+            error("$ is not a structure", name);
+            return NULL;
+        }
+        if (member && dnbr == -1) {  // pts().x: that member of all elements
+            return struct_resolve(vartbl[var_idx].val.s, vartbl[var_idx].size, member, action, &vartbl[var_idx]);
+        }
+
         // if it is a non arrayed variable or an empty array it is easy, just calculate and return a pointer to the value
         if (dnbr == -1 || vartbl[var_idx].dims[0] == 0) {
-            if (dnbr == -1 || vartbl[var_idx].type & (T_PTR | T_STR)) {
+            if (dnbr == -1 || vartbl[var_idx].type & (T_PTR | T_STR | T_STRUCT)) {
                 return vartbl[var_idx].val.s;                        // if it is a string or pointer just return the pointer to the data
             } else if (vartbl[var_idx].type & (T_INT)) {
                 return &(vartbl[var_idx].val.i);                     // must be an integer, point to its value
@@ -2261,6 +2364,10 @@ void *findvar(const char *p, int action) {
             j *= (DimUpper(vartbl[var_idx].dims[i - 1]) + 1 - mmb_options.base);
             nbr += (dim[i] - mmb_options.base) * j;
         }
+        if (vartbl[var_idx].type & T_STRUCT) {
+            char *element = vartbl[var_idx].val.s + (size_t) nbr * struct_type(vartbl[var_idx].size)->size;
+            return member ? struct_resolve(element, vartbl[var_idx].size, member, action, NULL) : element;
+        }
         // finally return a pointer to the value
         if (vartbl[var_idx].type & T_NBR) {
             return vartbl[var_idx].val.s + (nbr * sizeof(MMFLOAT));
@@ -2283,7 +2390,7 @@ void *findvar(const char *p, int action) {
     }
     if (vtype == T_NOTYPE) {
         if (action & T_IMPLIED)
-            vtype = (action & (T_NBR | T_INT | T_STR));
+            vtype = (action & (T_NBR | T_INT | T_STR | T_STRUCT));
         else
             vtype = mmb_options.default_type;
         if (vtype == T_NOTYPE) {
@@ -2372,7 +2479,7 @@ void *findvar(const char *p, int action) {
             vtype | (action & (T_IMPLIED | T_CONST)),
             (action & V_LOCAL) ? LocalIndex : 0,
             dnbr == 0 ? NULL : dim,
-            (vtype & T_STR) ? slen : 0,
+            (vtype & T_STR) ? slen : (vtype & T_STRUCT) ? STRUCT_TYPE_OF(action) : 0,
             &var_idx);
     vartbl_owner = 0;
     VarIndex = var_idx;
@@ -2963,7 +3070,8 @@ const char *skipvar(const char *p, int noerror) {
         p++;
     } while(isnamechar(*p));
 
-    if(p - tp > MAXVARLEN) {
+    // The names in name.member.member count each on their own.
+    if(p - tp > MAXVARLEN && !memchr(tp, '.', p - tp)) {
         if(noerror) return p;
         error("Variable name too long");
         return NULL;
@@ -2979,6 +3087,7 @@ const char *skipvar(const char *p, int noerror) {
     // }
 
     pp = p; skipspace(pp); if(*pp == '(') p = pp;
+again:
     if(*p == '(') {
         // this is an array - THW: actually might be a function.
 
@@ -3026,6 +3135,13 @@ const char *skipvar(const char *p, int noerror) {
             if (i > 0) p++;
         }
         p++;  // step over the closing bracket
+
+        // a member of an element of an array of structures
+        if(*p == '.' && isnamestart(p[1])) {
+            do p++; while(isnamechar(*p));
+            if(*p == '$' || *p == '%' || *p == '!') p++;
+            goto again;
+        }
     }
     return p;
 }

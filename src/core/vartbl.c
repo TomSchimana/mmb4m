@@ -50,11 +50,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string.h>
 
 bool vartbl_init_called = false;
-struct s_vartbl vartbl[MAXVARS];
+struct s_vartbl vartbl[MAXVARS + MAX_STRUCT_VIEWS];
 VarHashValue vartbl_hashmap[VARS_HASHMAP_SIZE];
 int vartbl_free_idx = 0;
 int16_t vartbl_owner = 0;
 int varcnt = 0;
+int struct_sizes[255] = { 0 };
+int struct_write_back_count = 0;
 
 void vartbl_init() {
     assert(!vartbl_init_called);
@@ -80,7 +82,7 @@ MmResult vartbl_add(
     *var_idx = -1;
 
     assert(vartbl_init_called);
-    assert((type & T_STR) || (slen == 0));
+    assert((type & (T_STR | T_STRUCT)) || (slen == 0));
     assert(!(type & T_STR) || (slen > 0));
 
     // The T_PTR flag is expected to be only set after a variable has
@@ -123,6 +125,8 @@ MmResult vartbl_add(
                 heap_sz = sizeof(MMFLOAT);
             } else if (type & T_STR) {
                 heap_sz = (slen + 1);
+            } else if (type & T_STRUCT) {
+                heap_sz = struct_sizes[slen];  // here slen is the index of its type
             }
 
             for (int ii = 0; ii < MAXDIM && dims[ii] != 0; ++ii) {
@@ -138,6 +142,8 @@ MmResult vartbl_add(
         }
     } else if (type & T_STR) {
         heap_sz = slen + 1;
+    } else if (type & T_STRUCT) {
+        heap_sz = struct_sizes[slen];
     }
 
     *var_idx = vartbl_free_idx;
@@ -198,7 +204,7 @@ void vartbl_delete(int var_idx) {
     vartbl_hashmap[vartbl[var_idx].hash] = DELETED_HASH;
 
     // FreeMemory associated with string and array variables unless they are pointers.
-    if (((vartbl[var_idx].type & T_STR) || vartbl[var_idx].dims[0] != 0)
+    if (((vartbl[var_idx].type & (T_STR | T_STRUCT)) || vartbl[var_idx].dims[0] != 0)
             && !(vartbl[var_idx].type & T_PTR)) {
         FreeMemory(vartbl[var_idx].val.s); // Free any memory (if allocated).
     }

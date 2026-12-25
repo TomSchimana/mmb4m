@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdlib.h>
 #include <string.h>
 
+#include "../core/structs.h"
 #include "cstring.h"
 #include "error.h"
 #include "exit_codes.h"
@@ -195,6 +196,7 @@ static void verror(MmResult error, const char *msg, va_list argp) {
         longjmp(ErrNext, 1);
 #endif
     } else {
+        struct_write_back_count = 0;  // a command that failed writes nothing back
         longjmp(mark, JMP_ERROR);
     }
 }

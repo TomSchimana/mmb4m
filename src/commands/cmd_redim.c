@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "../core/structs.h"
 #include "../core/vartbl.h"
 
 // The bounds of "name(e1, e2)" evaluated once, into dims and as numbers into
@@ -91,6 +92,7 @@ static size_t redim_bytes(const struct s_vartbl *var) {
     size_t n = 1;
     for (int k = 0; k < MAXDIM && var->dims[k]; k++) n *= (size_t) (DimUpper(var->dims[k]) + 1 - mmb_options.base);
     if (var->type & T_STR) return n * (var->size + 1);
+    if (var->type & T_STRUCT) return n * struct_type(var->size)->size;
     return n * sizeof(MMINTEGER);
 }
 
@@ -139,7 +141,7 @@ void cmd_redim(void) {
             error_throw_legacy("Only the last array index can be changed");
         }
 
-        const int type = TypeMask(var->type);
+        const int type = (var->type & T_STRUCT) ? T_STRUCT | STRUCT_TYPE_BITS(var->size) : TypeMask(var->type);
         const int length = var->size;
         char *oldmemory = NULL;
         size_t oldsize = 0;

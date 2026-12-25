@@ -197,6 +197,9 @@ void cmd_triangle(void);
 void cmd_troff(void);
 void cmd_tron(void);
 void cmd_unimplemented(void);
+void cmd_type(void);
+void cmd_end_type(void);
+void cmd_struct(void);
 void error_if_unimplemented(const char *p, const char *command, const char *const *names);
 void cmd_unsupported(void);
 void cmd_xmodem(void);
@@ -220,9 +223,9 @@ extern int commandtbl_size;
 extern CommandToken cmdCASE, cmdCASE_ELSE, cmdCFUN, cmdCSUB, cmdDATA, cmdDEFINEFONT, cmdDIM, cmdDO;
 extern CommandToken cmdELSE, cmdELSEIF, cmdELSE_IF, cmdENDIF, cmdEND_CSUB, cmdEND_CFUNCTION, cmdEND_DEFINEFONT;
 extern CommandToken cmdEND_FUNCTION;
-extern CommandToken cmdENDIF, cmdEND_IF, cmdEND_SELECT, cmdEND_SUB, cmdFOR, cmdFUN;
+extern CommandToken cmdENDIF, cmdEND_IF, cmdEND_SELECT, cmdEND_SUB, cmdEND_TYPE, cmdFOR, cmdFUN;
 extern CommandToken cmdIF, cmdIRET, cmdLET, cmdLOCAL, cmdLOOP, cmdNEXT, cmdPRINT;
-extern CommandToken cmdREM, cmdRUN, cmdSELECT_CASE, cmdSTATIC, cmdSUB, cmdWEND, cmdWHILE;
+extern CommandToken cmdREM, cmdRUN, cmdSELECT_CASE, cmdSTATIC, cmdSUB, cmdTYPE, cmdWEND, cmdWHILE;
 
 #if defined(ENABLE_GTEST_EXTRAS)
 /**

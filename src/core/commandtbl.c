@@ -259,7 +259,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Colour Map",     T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
     { "CtrlVal(",       T_CMD | T_FUN,      0, cmd_unimplemented },
     { "Draw3D",         T_CMD,              0, cmd_unimplemented },
-    { "End Type",       T_CMD,              0, cmd_unimplemented },
+    { "End Type",       T_CMD,              0, cmd_end_type },
     { "Fill",           T_CMD,              0, cmd_unimplemented },
     { "FM",             T_CMD,              0, cmd_unimplemented },
     { "Frame",          T_CMD,              0, cmd_unimplemented },
@@ -276,12 +276,12 @@ const struct s_tokentbl commandtbl[] = {
     { "Refresh",        T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
     { "Slew",           T_CMD,              0, cmd_unimplemented },
     { "SQL",            T_CMD,              0, cmd_unimplemented },
-    { "Struct",         T_CMD,              0, cmd_unimplemented },
+    { "Struct",         T_CMD,              0, cmd_struct },
     { "Thread",         T_CMD,              0, cmd_unimplemented },
     { "Tile",           T_CMD,              0, cmd_unimplemented },
     { "Tilemap",        T_CMD,              0, cmd_unimplemented },
     { "Turtle",         T_CMD,              0, cmd_unimplemented },
-    { "Type",           T_CMD,              0, cmd_unimplemented },
+    { "Type",           T_CMD,              0, cmd_type },
     { "Var",            T_CMD,              0, cmd_unimplemented },
     { "Wii",            T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
     { "Wii Classic",    T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
@@ -294,9 +294,9 @@ const struct s_tokentbl commandtbl[] = {
 CommandToken cmdCASE, cmdCASE_ELSE, cmdCFUN, cmdCSUB, cmdDATA, cmdDEFINEFONT, cmdDIM, cmdDO;
 CommandToken cmdELSE, cmdELSEIF, cmdELSE_IF, cmdENDIF, cmdEND_CSUB, cmdEND_CFUNCTION, cmdEND_DEFINEFONT;
 CommandToken cmdEND_FUNCTION;
-CommandToken cmdENDIF, cmdEND_IF, cmdEND_SELECT, cmdEND_SUB, cmdFOR, cmdFUN;
+CommandToken cmdENDIF, cmdEND_IF, cmdEND_SELECT, cmdEND_SUB, cmdEND_TYPE, cmdFOR, cmdFUN;
 CommandToken cmdIF, cmdIRET, cmdLET, cmdLOCAL, cmdLOOP, cmdNEXT, cmdPRINT;
-CommandToken cmdREM, cmdRUN, cmdSELECT_CASE, cmdSTATIC, cmdSUB, cmdWEND, cmdWHILE;
+CommandToken cmdREM, cmdRUN, cmdSELECT_CASE, cmdSTATIC, cmdSUB, cmdTYPE, cmdWEND, cmdWHILE;
 
 #define COMMANDTBL_SIZE  sizeof(commandtbl) / sizeof(struct s_tokentbl)
 
@@ -326,6 +326,7 @@ void commandtbl_init() {
     cmdEND_IF = commandtbl_get("End If");
     cmdEND_SELECT = commandtbl_get("End Select");
     cmdEND_SUB = commandtbl_get("End Sub");
+    cmdEND_TYPE = commandtbl_get("End Type");
     cmdFOR = commandtbl_get("For");
     cmdFUN = commandtbl_get("Function");
     cmdIF = commandtbl_get("If");
@@ -340,6 +341,7 @@ void commandtbl_init() {
     cmdSELECT_CASE = commandtbl_get("Select Case");
     cmdSTATIC = commandtbl_get("Static");
     cmdSUB = commandtbl_get("Sub");
+    cmdTYPE = commandtbl_get("Type");
     cmdWEND = commandtbl_get("WEnd");
     cmdWHILE = commandtbl_get("While");
 
