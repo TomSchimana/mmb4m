@@ -83,6 +83,7 @@ void error_get_line_and_file(int *line, char *file_path);
 MmResult error_init(ErrorState *error_state);
 
 /** The message alone, without "Error in line N: " in front: MM.ERRMSG$. */
+void error_clear_message(void);  // MM.ERRNO and MM.ERRMSG$ as before any error
 const char *error_message_text(void);
 void error_set_message(MmResult error, const char *msg, va_list argp);
 MmResult error_throw(MmResult result);

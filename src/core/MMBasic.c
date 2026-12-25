@@ -3130,6 +3130,7 @@ MmResult ClearRuntime(void) {
     graphics_legacy_x = graphics_legacy_y = 0;
     mmb_option_milliseconds = false;
     mmb_option_logging = false;
+    mmb_option_error_continue = false;
     mmb_option_crlf = 0;
     mmb_option_crlf_lf = false;
     mmb_turtle_started = false;

@@ -717,6 +717,12 @@ void cmd_option(void) {
         } else {
             ERROR_SYNTAX;
         }
+    } else if ((p = checkstring(cmdline, "ERROR"))) {
+        // The CMM2's: ABORT, as at the start of a program, stops at a file error, CONTINUE does not.
+        const char *go_on = checkstring(p, "CONTINUE");
+        const char *end = go_on ? go_on : checkstring(p, "ABORT");
+        if (!end || !parse_is_end(end)) ERROR_SYNTAX;
+        mmb_option_error_continue = go_on;
     } else if ((p = checkstring(cmdline, "PROFILING"))) {
         // As on the PicoMite: counts commands, SUBs and lines; END prints the report.
         const char *q;

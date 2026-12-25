@@ -759,6 +759,9 @@ MmResult parse_sprite_id(const char *p, uint64_t flags, MmSurfaceId *sprite_id) 
 }
 
 MmResult parse_filename(const char *p, char *out, size_t out_sz) {
+    // Under OPTION ERROR CONTINUE a program asks MM.ERRNO after each file command,
+    // which on the CMM2 is 0 again when the command begins.
+    if (mmb_option_error_continue) error_clear_message();
     char *f = getCstring(p);
     MmResult result = path_munge(f, out, out_sz);  // fixed in PicoMite 6aa8870
     ClearSpecificTempMemory(f);

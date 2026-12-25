@@ -61,6 +61,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "streamio.h"
 #include "utility.h"
 
+bool mmb_option_error_continue = false;
+
 extern jmp_buf ErrNext;
 
 MmResult error_init(ErrorState *error_state) {
@@ -199,7 +201,10 @@ static void verror(MmResult error, const char *msg, va_list argp) {
     display_redirect = NULL;  // nor one in LIST ALL #n the console silent
     streamio_print_fnbr = 0;  // nor one inside PRINT #n the file TAB() counts from
 
-    if (mmb_error_state_ptr->skip) {
+    // Under OPTION ERROR CONTINUE the statement with the file error is given up and
+    // the program goes on; the file system's errors are those of errno.
+    const bool go_on = mmb_option_error_continue && error > kOk && error < kError && CurrentLinePtr;
+    if (mmb_error_state_ptr->skip || go_on) {
         *mmb_error_state_ptr->file = '\0';
         mmb_error_state_ptr->line = -1;
 #if defined(__APPLE__)
@@ -269,6 +274,12 @@ void error_set_message(MmResult error, const char *msg, va_list argp) {
 
     cstring_cpy(mmb_error_state_ptr->message, buf, MAXERRMSG);
     mmb_error_state_ptr->message_start = message_start;
+}
+
+void error_clear_message(void) {
+    mmb_error_state_ptr->code = kOk;
+    *mmb_error_state_ptr->message = '\0';
+    mmb_error_state_ptr->message_start = 0;
 }
 
 const char *error_message_text(void) {
