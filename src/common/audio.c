@@ -476,6 +476,12 @@ MmResult audio_stop() {
     return kOk;
 }
 
+/** Stops after a track was refused: its decoder is gone, so nothing is left to fade. */
+static void audio_stop_refused(void) {
+    audio_state = P_NOTHING;
+    (void)audio_stop();
+}
+
 MmResult audio_term() {
     if (!audio_initialised) return kOk;
     MmResult result = audio_stop();
@@ -706,7 +712,7 @@ MmResult audio_play_next() {
                 // fixed in PicoMite 1da5d48
                 // A track refused (more than two channels) stops the play, as
                 // at the end of a track: the refusal freed its decoder.
-                if (FAILED(result)) (void)audio_stop();
+                if (FAILED(result)) audio_stop_refused();
             }
             break;
         default:
@@ -793,7 +799,7 @@ MmResult audio_play_previous() {
                 result = audio_play_next_track();
                 // fixed in PicoMite 1da5d48
                 // As in audio_play_next().
-                if (FAILED(result)) (void)audio_stop();
+                if (FAILED(result)) audio_stop_refused();
             }
             break;
         default:
@@ -1366,6 +1372,8 @@ MmResult audio_play_bbc_sound(int channel, int amplitude, int pitch, int duratio
     } else if (audio_state == P_PAUSE_BBC) {
         // It would never get a place.
         result = mmresult_ex(kError, "Sound queue full");
+    } else if (!mmb_options.audio) {
+        *queued = true;  // nor with OPTION AUDIO OFF, where nothing is heard
     }
 
     UNLOCK_AUDIO("audio_play_bbc_sound");
