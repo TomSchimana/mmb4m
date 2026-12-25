@@ -224,7 +224,7 @@ static MmResult cmd_load_png(const char *p) {
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
     const int y = load_top(has_arg(4) ? argv[4] : NULL);
     ImagePngOptions options = { .cutoff = -1, .transparent = -1 };
-    if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
+    if (mmb_features.has_cmd_page) {
         const int t = has_arg(6) ? getint(argv[6], 0, 15) : 0;
         if (t) options.cutoff = t * 16 - 1;
         if (has_arg(8)) options.cutoff = (getint(argv[8], 1, 254) & 0xF0) - 1;

@@ -209,7 +209,7 @@ void pointer_program_end(void) {
 }
 
 void pointer_mode_changed(int width, int height) {
-    if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
+    if (mmb_features.has_cmd_page) {
         pointer_off();
         pointer.x = width / 2;
         pointer.y = height / 2;

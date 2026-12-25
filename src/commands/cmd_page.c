@@ -47,17 +47,42 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/graphics.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "../core/tokentbl.h"
 #include "cmd_framebuffer_warp.h"
 
+#include <ctype.h>
 #include <string.h>
 
 MmResult cmd_graphics_copy(const char *p);
 MmResult cmd_graphics_list(const char *p);
 MmResult cmd_graphics_write(const char *p);
 
+/** Whether the screen is the PicoMite's, MODE n,4 or n,1. */
+static inline bool is_picomite_screen(void) {
+    return mmb_features.has_cmd_framebuffer;
+}
+
 /** PAGE COPY src_id TO dst_id [, when] [, transparent] */
-static inline MmResult cmd_page_copy(const char *p) {
-    return cmd_graphics_copy(p);
+static MmResult cmd_page_copy(const char *p) {
+    if (!is_picomite_screen()) return cmd_graphics_copy(p);
+    const DelimType delim[] = { tokenTO, ',', 0 };
+    getargs(&p, 7, delim);
+    if (argc < 3 || argc % 2 == 0) return kArgumentCount;
+    MmSurfaceId from = -1, to = -1;
+    ON_FAILURE_RETURN(parse_read_page(argv[0], &from));
+    ON_FAILURE_RETURN(parse_write_page(argv[2], &to));
+    if (has_arg(4) && !strchr("IBD", toupper(*argv[4]))) return kSyntax;
+    MmGraphicsColour transparent = NO_TRANSPARENCY;
+    if (has_arg(6) && (toupper(*argv[6]) == 'T' || *argv[6] == '1')) transparent = RGB_BLACK;
+    return graphics_copy(&graphics_surfaces[from], &graphics_surfaces[to], transparent);
+}
+
+/** PAGE WRITE n */
+static MmResult cmd_page_write(const char *p) {
+    if (!is_picomite_screen()) return cmd_graphics_write(p);
+    MmSurfaceId id = -1;
+    ON_FAILURE_RETURN(parse_write_page(p, &id));
+    return graphics_surface_write(id);
 }
 
 /** The pages the display shows, which the others are not: 0, and 1 too in the 12-bit depth. */
@@ -66,7 +91,7 @@ static int first_hidden_page(void) {
 }
 
 static MmSurfaceId get_page(const char *p, int first) {
-    return getint(p, first, max(first, graphics_page_count() - 1));
+    return graphics_page_surface(getint(p, first, max(first, graphics_page_count() - 1)));
 }
 
 /** PAGE DISPLAY n [, layer] */
@@ -200,6 +225,15 @@ void cmd_page(void) {
         return;
     }
 
+    if (is_picomite_screen()) {
+        static const char *const available[] = { "WRITE", "COPY", "SCROLL", "WARPH", "WARPV", "SPAN", "AFFINE" };
+        bool found = false;
+        for (size_t i = 0; i < sizeof(available) / sizeof(available[0]); i++) {
+            found = found || checkstring(cmdline, available[i]);
+        }
+        if (!found) ON_FAILURE_ERROR(mmresult_ex(kInvalidMode, "Invalid for this screen mode"));
+    }
+
     MmResult result = kOk;
     const char *p;
     if ((p = checkstring(cmdline, "WRITE"))) {
@@ -208,7 +242,7 @@ void cmd_page(void) {
                     ? graphics_surface_write(GRAPHICS_SURFACE_WORLD)
                     : mmresult_ex(kError, "Framebuffer not created");
         } else {
-            result = cmd_graphics_write(p);
+            result = cmd_page_write(p);
         }
     } else if ((p = checkstring(cmdline, "COPY"))) {
         result = cmd_page_copy(p);

@@ -78,7 +78,7 @@ static MmResult cmd_framebuffer_close(const char *p) {
         return close_buffer(GRAPHICS_SURFACE_F2);
     }
     MmSurfaceId page_id = -1;
-    ON_FAILURE_RETURN(parse_page(p, &page_id));
+    ON_FAILURE_RETURN(parse_framebuffer(p, &page_id));
     return page_id == GRAPHICS_SURFACE_N ? kGraphicsInvalidSurface : close_buffer(page_id);
 }
 
@@ -88,12 +88,14 @@ static MmResult cmd_framebuffer_copy(const char *p) {
     if (argc != 3 && argc != 5) return kArgumentCount;
 
     MmSurfaceId src_id = -1;
-    MmResult result = parse_read_page(argv[0], &src_id);
+    MmResult result = parse_framebuffer(argv[0], &src_id);
+    if (result == kGraphicsInvalidSurface) result = kGraphicsInvalidReadSurface;
     if (FAILED(result)) return result;
     MmSurface* src_surface = &graphics_surfaces[src_id];
 
     MmSurfaceId dst_id = -1;
-    result = parse_write_page(argv[2], &dst_id);
+    result = parse_framebuffer(argv[2], &dst_id);
+    if (result == kGraphicsInvalidSurface) result = kGraphicsInvalidWriteSurface;
     if (FAILED(result)) return result;
     MmSurface* dst_surface = &graphics_surfaces[dst_id];
 
@@ -263,7 +265,8 @@ static MmResult cmd_framebuffer_write(const char *p) {
     if (argc != 1) return kArgumentCount;
 
     MmSurfaceId dst_id = -1;
-    MmResult result = parse_write_page(argv[0], &dst_id);
+    MmResult result = parse_framebuffer(argv[0], &dst_id);
+    if (result == kGraphicsInvalidSurface) result = kGraphicsInvalidWriteSurface;
     if (SUCCEEDED(result) && dst_id == GRAPHICS_SURFACE_N && graphics_merge_is_running()) {
         return mmresult_ex(kError, "Display in use for merged operation");
     }
@@ -272,7 +275,7 @@ static MmResult cmd_framebuffer_write(const char *p) {
 }
 
 void cmd_framebuffer(void) {
-    if (mmb_features.has_cmd_page) {  // the Colour Maximite 2 and MMB4W have their own
+    if (mmb_features.has_cmd_page && !mmb_features.has_cmd_framebuffer) {  // the Colour Maximite 2 and MMB4W have their own
         cmd_framebuffer_cmm2();
         return;
     }

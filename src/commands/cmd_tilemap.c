@@ -112,13 +112,16 @@ static TileSprite *get_sprite(const char *p) {
 /** The destination: N, F, L, T or 2; on a CMM2 the page of that letter, or a page number. */
 static MmSurface *get_destination(const char *p) {
     MmSurfaceId id = -1;
-    if (mmb_features.has_cmd_framebuffer) {
+    if (mmb_features.has_cmd_framebuffer && !mmb_features.has_cmd_page) {
         ON_FAILURE_ERROR_EX(parse_write_page(p, &id), NULL);
     } else {
         static const char *const letters[] = { "N", "L", "F", "2", "T" };
         for (int i = 0; i < 5 && id == -1; i++) {
             const char *q = checkstring(p, letters[i]);
-            if (q && parse_is_end(q)) id = i;
+            if (q && parse_is_end(q)) id = graphics_page_surface(i);
+        }
+        if (id == -1 && mmb_features.has_cmd_framebuffer) {
+            id = graphics_page_surface(getint(p, 0, graphics_page_count() - 1));
         }
         if (id == -1) id = getint(p, 0, GRAPHICS_MAX_ID);
         if (!graphics_surface_exists(id)) ON_FAILURE_ERROR_EX(kGraphicsInvalidWriteSurface, NULL);

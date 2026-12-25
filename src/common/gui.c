@@ -168,7 +168,7 @@ void gui_start(void) {
     gui_defaults.fcolour = graphics_fcolour;
     gui_defaults.bcolour = graphics_bcolour;
     // The CMM2 shows a pointer that goes with the mouse; elsewhere the computer's own is there.
-    if (mmb_features.graphics_type == kGraphicsTypeCmm2 && !pointer_is_on() && mouse_screen()) {
+    if (mmb_features.has_cmd_page && !pointer_is_on() && mouse_screen()) {
         pointer_on(pointer_shape(), mouse_state.x, mouse_state.y);
         pointer_link(true);
     }

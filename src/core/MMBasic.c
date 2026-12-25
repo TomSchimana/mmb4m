@@ -3147,13 +3147,12 @@ void error_unknown_command(const char *p) {
 
 /**
  * Whether mode can be OPTION DEFAULT MODE on the current device: the CMM2
- * V8's list of start modes, as far as MMB4M has them (it has no 18 and 19),
- * and the PicoMite's modes.
+ * V8's list of start modes, and the PicoMite's modes.
  */
 bool default_mode_valid(unsigned mode) {
-    switch (mmb_features.graphics_type) {
+    switch (mmb_features.has_cmd_page ? kGraphicsTypeCmm2 : mmb_features.graphics_type) {
         case kGraphicsTypeCmm2:
-            return mode == 1 || (mode >= 8 && mode <= 16 && mode != 13);
+            return mode == 1 || (mode >= 8 && mode <= 19 && mode != 13 && mode != 17);
         case kGraphicsTypePicomiteHdmi:
             return mode >= MIN_PICOMITE_HDMI_MODE && mode <= MAX_PICOMITE_HDMI_MODE;
         case kGraphicsTypePicomiteVga:
@@ -3188,7 +3187,7 @@ MmResult SwitchPlatform(OptionsSimulate platform) {
     if (mmb_features.graphics_type != kGraphicsTypeMmb4l) {
         ON_FAILURE_RETURN(graphics_init());  // NOP if already initialised.
         const unsigned mode = start_mode();
-        if (graphics_mode != mode || strcmp(mmb_features.device, old_features.device) != 0 ||
+        if (graphics_mode != mode || graphics_mode_number() != mode || strcmp(mmb_features.device, old_features.device) != 0 ||
             strcmp(mmb_features.platform, old_features.platform) != 0) {
             ON_FAILURE_RETURN(graphics_set_mode(mode, 32, RGB_BLACK));
         }

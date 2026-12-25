@@ -680,9 +680,17 @@ static inline MmResult parse_picomite_page(const char *p, MmSurfaceId *page_id) 
     return kOk;
 }
 
+MmResult parse_framebuffer(const char *p, MmSurfaceId *id) {
+    ON_FAILURE_RETURN(parse_picomite_page(p, id));
+    return graphics_surface_exists(*id) ? kOk : kGraphicsInvalidSurface;
+}
+
 MmResult parse_page(const char *p, MmSurfaceId *page_id) {
     MmResult result = kOk;
-    if (mmb_features.has_cmd_framebuffer) {
+    if (mmb_features.has_cmd_framebuffer && mmb_features.has_cmd_page) {
+        // The CMM2 with the PicoMite's display, MODE n,4 and n,1: its pages have numbers.
+        *page_id = graphics_page_surface(getint(p, 0, graphics_page_count() - 1));
+    } else if (mmb_features.has_cmd_framebuffer) {
         result = parse_picomite_page(p, page_id);
     } else if (mmb_features.has_cmd_page && checkstring(p, "FRAMEBUFFER")) {
         *page_id = GRAPHICS_SURFACE_WORLD;

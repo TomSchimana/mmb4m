@@ -217,7 +217,7 @@ MmResult cmd_graphics_list(const char *p) {
         if (FAILED(result)) return result;
         display_puts(buf);
         if (mmb_features.has_cmd_mode) {
-            (void) snprintf(buf, STRINGSIZE, " - Mode %d", graphics_mode);
+            (void) snprintf(buf, STRINGSIZE, " - Mode %d", graphics_mode_number());
             display_puts(buf);
         }
         display_puts("\r\n");

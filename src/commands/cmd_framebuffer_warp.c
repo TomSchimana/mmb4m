@@ -105,7 +105,10 @@ static MmResult get_buffers(const char *from, const char *to, bool may_be_same, 
             return mmresult_ex(kInvalidMode, "Not available in mode 1");
         }
     }
-    if (!pages && !mmb_features.has_cmd_framebuffer) {
+    if (!pages && mmb_features.has_cmd_framebuffer) {
+        if (parse_framebuffer(from, &src_id) == kSyntax) return kSyntax;
+        if (parse_framebuffer(to, &dst_id) == kSyntax) return kSyntax;
+    } else if (!pages) {
         ON_FAILURE_RETURN(get_cmm2_buffer(from, &src_id));
         ON_FAILURE_RETURN(get_cmm2_buffer(to, &dst_id));
     } else {
@@ -116,7 +119,7 @@ static MmResult get_buffers(const char *from, const char *to, bool may_be_same, 
     MmSurface *dst = &graphics_surfaces[dst_id];
     if (src->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
     if (dst->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
-    if (mmb_features.has_cmd_framebuffer
+    if (!pages && mmb_features.has_cmd_framebuffer
             && (src->width != dst->width || src->height != dst->height)) {
         return kGraphicsSurfaceSizeMismatch;
     }

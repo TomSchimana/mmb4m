@@ -48,8 +48,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 
 static MmResult fun_rgb_parse_colour(const char *p, MmGraphicsColour *colour) {
-    bool is_picomite = mmb_features.graphics_type == kGraphicsTypePicomiteLcd
-            || mmb_features.graphics_type == kGraphicsTypePicomiteVga;
+    bool is_picomite = !mmb_features.has_cmd_page
+            && (mmb_features.graphics_type == kGraphicsTypePicomiteLcd
+                || mmb_features.graphics_type == kGraphicsTypePicomiteVga);
     MmResult result = kOk;
     if (checkstring(p, "WHITE"))
         *colour = RGB_WHITE;

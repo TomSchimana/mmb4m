@@ -62,9 +62,10 @@ void screenshot_take(void) {
     // PNG, but BMP where a PicoMite is simulated, as there.
     bool png = mmb_options.printscreen_format == kPrintScreenPng;
     if (mmb_options.printscreen_format == kPrintScreenDefault) {
-        png = mmb_features.graphics_type != kGraphicsTypePicomiteHdmi
-                && mmb_features.graphics_type != kGraphicsTypePicomiteLcd
-                && mmb_features.graphics_type != kGraphicsTypePicomiteVga;
+        png = mmb_features.has_cmd_page
+                || (mmb_features.graphics_type != kGraphicsTypePicomiteHdmi
+                    && mmb_features.graphics_type != kGraphicsTypePicomiteLcd
+                    && mmb_features.graphics_type != kGraphicsTypePicomiteVga);
     }
 
     char stamp[32];

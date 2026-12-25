@@ -197,6 +197,14 @@ MmResult parse_pin_num(const char **p, uint8_t *pin_num, bool *gp);
 MmResult parse_page(const char *p, MmSurfaceId *page_id);
 
 /**
+ * Parses the letter of one of the PicoMite's framebuffers, N, F, L, T or 2, which in the CMM2's
+ * MODE n,4 and n,1 is not what parse_page() reads.
+ *
+ * @return  kGraphicsInvalidSurface if the framebuffer does not exist.
+ */
+MmResult parse_framebuffer(const char *p, MmSurfaceId *id);
+
+/**
  * Parses a READ page/surface ID.
  *
  * @param[in]   p        Parse from this pointer.

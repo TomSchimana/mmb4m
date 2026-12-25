@@ -122,7 +122,9 @@ static MmResult cmd_blit_flash(const char *p) {
     const uint8_t *pixels = NULL;
     ON_FAILURE_RETURN(flash_get_image(slot - 1, &width, &height, &pixels));
     MmSurfaceId dst_id = -1;
-    ON_FAILURE_RETURN(parse_write_page(argv[2], &dst_id));
+    MmResult result = mmb_features.has_cmd_framebuffer ? parse_framebuffer(argv[2], &dst_id)
+                                                      : parse_page(argv[2], &dst_id);
+    if (FAILED(result)) return result == kGraphicsInvalidSurface ? kGraphicsInvalidWriteSurface : result;
     const MMINTEGER x1 = getinteger(argv[4]), y1 = getinteger(argv[6]);
     const int x2 = getint(argv[8], INT32_MIN, INT32_MAX);
     const int y2 = getint(argv[10], INT32_MIN, INT32_MAX);
@@ -144,12 +146,14 @@ MmResult cmd_blit_framebuffer(const char *p) {
     if (argc < 15) return kArgumentCount;
 
     MmSurfaceId src_id = -1;
-    MmResult result = parse_read_page(argv[0], &src_id);
+    MmResult result = parse_framebuffer(argv[0], &src_id);
+    if (result == kGraphicsInvalidSurface) result = kGraphicsInvalidReadSurface;
     if (FAILED(result)) return result;
     MmSurface *src_surface = &graphics_surfaces[src_id];
 
     MmSurfaceId dst_id = -1;
-    result = parse_write_page(argv[2], &dst_id);
+    result = parse_framebuffer(argv[2], &dst_id);
+    if (result == kGraphicsInvalidSurface) result = kGraphicsInvalidWriteSurface;
     if (FAILED(result)) return result;
     MmSurface *dst_surface = &graphics_surfaces[dst_id];
 
@@ -214,7 +218,7 @@ MmResult cmd_blit_read(const char *p, bool sprite) {
     getargs(&p, 11, DELIM_COMMA);
     if (argc != 9 && argc != 11) return kArgumentCount;
 
-    if (has_arg(10) && (
+    if (has_arg(10) && !mmb_features.has_cmd_page && (
                mmb_features.graphics_type == kGraphicsTypePicomiteLcd
             || mmb_features.graphics_type == kGraphicsTypePicomiteVga)) {
         return kUnsupportedParameterOnCurrentDevice;
@@ -290,7 +294,8 @@ MmResult cmd_blit_resize(const char *p) {
     MmSurface *src_surface = NULL;
     {
         MmSurfaceId src_id = -1;
-        MmResult result = parse_page(argv[0], &src_id);
+        MmResult result = mmb_features.has_cmd_framebuffer ? parse_framebuffer(argv[0], &src_id)
+                                                          : parse_page(argv[0], &src_id);
         if (result == kGraphicsInvalidSurface) result = kGraphicsInvalidReadSurface;
         ON_FAILURE_RETURN(result);
         src_surface = &graphics_surfaces[src_id];
@@ -299,7 +304,8 @@ MmResult cmd_blit_resize(const char *p) {
     MmSurface *dst_surface = NULL;
     {
         MmSurfaceId dst_id = -1;
-        MmResult result = parse_page(argv[2], &dst_id);
+        MmResult result = mmb_features.has_cmd_framebuffer ? parse_framebuffer(argv[2], &dst_id)
+                                                          : parse_page(argv[2], &dst_id);
         if (result == kGraphicsInvalidSurface) result = kGraphicsInvalidWriteSurface;
         ON_FAILURE_RETURN(result);
         dst_surface = &graphics_surfaces[dst_id];
@@ -388,8 +394,9 @@ static MmResult cmd_blit_default(const char *p) {
     const int height = getinteger(argv[10]);
     MmSurface *src_surface = graphics_current;
     if (argc >= 13) {
-        if (mmb_features.graphics_type == kGraphicsTypePicomiteLcd
-                || mmb_features.graphics_type == kGraphicsTypePicomiteVga) {
+        if (!mmb_features.has_cmd_page
+                && (mmb_features.graphics_type == kGraphicsTypePicomiteLcd
+                    || mmb_features.graphics_type == kGraphicsTypePicomiteVga)) {
             return kUnsupportedParameterOnCurrentDevice;
         }
         MmSurfaceId src_id = -1;

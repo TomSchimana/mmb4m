@@ -420,7 +420,7 @@ static void cmd_option_default_mode(const char *p) {
     }
     getargs(&p, 3, DELIM_COMMA);
     int mode = 1, depth = 8;
-    if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
+    if (mmb_features.has_cmd_page) {
         if (argc != 1 && argc != 3) ERROR_SYNTAX;
         if (CurrentLinePtr) error_throw_legacy("Invalid in a program");
         if (argc == 3) depth = getinteger(argv[2]);

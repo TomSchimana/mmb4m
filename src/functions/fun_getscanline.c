@@ -52,7 +52,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // The PicoMite counts the lines of the 480, the others those of the mode.
 void fun_getscanline(void) {
     const int64_t frame_ns = SECONDS_TO_NANOSECONDS(1) / 60;
-    const bool picomite = mmb_features.graphics_type == kGraphicsTypePicomiteVga;
+    const bool picomite = !mmb_features.has_cmd_page
+            && mmb_features.graphics_type == kGraphicsTypePicomiteVga;
     const int height = !picomite && graphics_current ? graphics_current->height : 480;
     g_integer_rtn = (mmtime_now_ns() % frame_ns) * (height * 525 / 480) / frame_ns;
     g_rtn_type = T_INT;

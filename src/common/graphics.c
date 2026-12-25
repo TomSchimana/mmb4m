@@ -158,7 +158,15 @@ static const ModeDefinition CMM2_MODES[] = {
     { 15, 1280, 1024, 5, 1 },
     { 16, 1920, 1080, 3, 1 },
     { 17, 384, 240, 39, 1 },
+    { 18, 1024, 600, 7, 1 },
+    { 19, 720, 400, 11, 1 },
 };
+
+/** The highest page of the CMM2's modes in the 4-bit and the 1-bit depth, 0 where a mode has it not. */
+static const uint8_t CMM2_LAST_PAGE_4_BIT[] =
+        { 0, 28, 57, 60, 60, 60, 60, 60, 47, 0, 34, 0, 0, 60, 27, 0, 0, 60, 0, 49 };
+static const uint8_t CMM2_LAST_PAGE_1_BIT[] =
+        { 0, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 55, 60, 60, 60, 37, 20, 60, 60, 60 };
 
 static const ModeDefinition PICOMITE_HDMI_MODES[] = {
     { 0, 0, 0, 0, 0 },
@@ -182,6 +190,16 @@ MmGraphicsColour graphics_fcolour = RGB_WHITE;
 MmGraphicsColour graphics_bcolour = RGB_BLACK;
 uint32_t graphics_font = 0x11; // Font 1, scale 1.
 unsigned graphics_mode = 0;
+
+/** The colour depth the CMM2's MODE was given: 8, 16 and 32 are 32 bits here. */
+static unsigned graphics_cmm2_bits = 8;
+
+/**
+ * The CMM2's mode while MODE n,4 or n,1 shows the PicoMite's display, else 0. Until the next MODE the
+ * features are those of a PicoMiteVGA's screen, and graphics_mode is that one's number, 2 or 1.
+ */
+static unsigned graphics_cmm2_mode = 0;
+
 bool graphics_y_up = false;
 void (*graphics_frame_task)(uint32_t now_ms) = NULL;
 static uint64_t graphics_frame_end = 0;
@@ -230,12 +248,10 @@ MmResult graphics_term() {
     graphics_fcolour = RGB_WHITE;
     graphics_bcolour = RGB_BLACK;
     graphics_mode = 0;
+    graphics_cmm2_mode = 0;
     graphics_initialised = false;
     return kOk;
 }
-
-/** The CMM2's colour depth is 8 bits, the one with a palette: 32 bits here either way. */
-static bool graphics_cmm2_8_bit = true;
 
 /** The pages PAGE DISPLAY has chosen for the Colour Maximite 2's two layers. */
 static MmSurfaceId graphics_display_page[2] = { 0, 1 };
@@ -257,7 +273,6 @@ MmResult graphics_reset() {
     mouse_reset();
     pointer_reset();
     screen_colours_reset();
-    graphics_cmm2_8_bit = true;
     if (!graphics_initialised) return kOk;
 
     MmSurfaceId start_id = 0;
@@ -1989,7 +2004,7 @@ static MmResult graphics_sprite_for_file(MmSurfaceId id, int width, int height) 
         return graphics_sprite_create(id, width, height);
     }
     if (s->width == width && s->height == height) return kOk;
-    if (mmb_features.graphics_type != kGraphicsTypeCmm2) {
+    if (!mmb_features.has_cmd_page) {
         return mmresult_ex(kError, "Existing buffer is incorrect size");
     }
     if (s->type == kGraphicsSprite) {
@@ -2022,11 +2037,12 @@ MmResult graphics_load_sprite(const char *filename, MmSurfaceId start_sprite_id,
     int fnbr = streamio_find_free();
     ON_FAILURE_RETURN(streamio_open(_filename, "r", fnbr));
 
-    const bool is_picomite = mmb_features.graphics_type == kGraphicsTypePicomiteLcd
-            || mmb_features.graphics_type == kGraphicsTypePicomiteVga;
+    const bool is_picomite = !mmb_features.has_cmd_page
+            && (mmb_features.graphics_type == kGraphicsTypePicomiteLcd
+                || mmb_features.graphics_type == kGraphicsTypePicomiteVga);
     const MmGraphicsColour *sprite_colours = colour_mode != 0 ? GRAPHICS_RGB121_COLOURS
             : is_picomite ? GRAPHICS_CMM2_SPRITE_COLOURS_RGB121
-            : mmb_features.graphics_type == kGraphicsTypeCmm2 ? cmm2_colours
+            : mmb_features.has_cmd_page ? cmm2_colours
             : GRAPHICS_CMM2_SPRITE_COLOURS;
 
     char buf[256] = { 0 };
@@ -2900,7 +2916,7 @@ MmResult graphics_get_default_window_title(MmSurfaceId id, char *title, size_t t
         char device[256];
         ON_FAILURE_RETURN(options_get_string_value(&mmb_options, kOptionSimulate, device));
         if (mmb_features.has_cmd_mode) {
-            (void) snprintf_nowarn(title, title_sz, "%s - Mode %d", device, graphics_mode);
+            (void) snprintf_nowarn(title, title_sz, "%s - Mode %d", device, graphics_mode_number());
         } else {
             (void) snprintf_nowarn(title, title_sz, "%s", device);
         }
@@ -2912,9 +2928,31 @@ MmResult graphics_get_default_window_title(MmSurfaceId id, char *title, size_t t
     return kOk;
 }
 
+unsigned graphics_mode_number(void) {
+    return graphics_cmm2_mode ? graphics_cmm2_mode : graphics_mode;
+}
+
 int graphics_page_count(void) {
+    if (graphics_cmm2_mode) {
+        return 1 + (graphics_cmm2_bits == 4 ? CMM2_LAST_PAGE_4_BIT
+                                            : CMM2_LAST_PAGE_1_BIT)[graphics_cmm2_mode];
+    }
     return mmb_features.graphics_type == kGraphicsTypeCmm2
             ? (int) CMM2_MODES[graphics_mode].num_pages : 0;
+}
+
+MmSurfaceId graphics_page_surface(int page) {
+    if (!graphics_cmm2_mode) return page;
+    static const MmSurfaceId framebuffers[] = { GRAPHICS_SURFACE_N, GRAPHICS_SURFACE_L, GRAPHICS_SURFACE_F,
+                                                GRAPHICS_SURFACE_F2, GRAPHICS_SURFACE_T };
+    if (page < 5 && graphics_surface_exists(framebuffers[page])) return framebuffers[page];
+    // The memory of L, F, 2 and T is there before FRAMEBUFFER makes them, and not shown.
+    const MmSurfaceId id = page < 5 ? GRAPHICS_SURFACE_UNUSED_LAYER + page : page + 1;
+    // There may be sixty: one is made when it is first used.
+    if (page < graphics_page_count() && !graphics_surface_exists(id)) {
+        (void) graphics_buffer_create(id, graphics_surfaces[0].width, graphics_surfaces[0].height);
+    }
+    return id;
 }
 
 MmResult graphics_page_display(int layer, MmSurfaceId page) {
@@ -3023,9 +3061,14 @@ static MmResult graphics_set_mode_picomite_hdmi(unsigned mode) {
     return result;
 }
 
+static MmResult graphics_set_mode_picomite_vga_size(unsigned mode, const ModeDefinition *mode_def);
+
 static MmResult graphics_set_mode_picomite_vga(unsigned mode) {
     if (mode < MIN_PICOMITE_VGA_MODE || mode > MAX_PICOMITE_VGA_MODE) return kInvalidMode;
-    const ModeDefinition *mode_def = &PICOMITE_VGA_MODES[mode];
+    return graphics_set_mode_picomite_vga_size(mode, &PICOMITE_VGA_MODES[mode]);
+}
+
+static MmResult graphics_set_mode_picomite_vga_size(unsigned mode, const ModeDefinition *mode_def) {
     graphics_mode = mode;
 
     MmResult result = graphics_destroy_surfaces_0_to_63();
@@ -3057,17 +3100,53 @@ static MmResult graphics_set_mode_mmb4l(unsigned mode) {
     return kOk;
 }
 
-bool graphics_cmm2_is_8_bit(void) {
-    return graphics_cmm2_8_bit;
+/** MODE n,4 and MODE n,1 of the CMM2: the PicoMite's display with 16 colours, or with two in each tile. */
+static MmResult graphics_set_mode_cmm2_as_picomite(unsigned mode, unsigned bits) {
+    if (mode < MIN_CMM2_MODE || mode > MAX_CMM2_MODE) return kInvalidMode;
+    if (!(bits == 4 ? CMM2_LAST_PAGE_4_BIT : CMM2_LAST_PAGE_1_BIT)[mode]) {
+        return mmresult_ex(kGraphicsInvalidColourDepth, "Mode %d is not available in %d-bit colour", mode, bits);
+    }
+    ON_FAILURE_RETURN(graphics_set_mode_picomite_vga_size(bits == 4 ? 2 : 1, &CMM2_MODES[mode]));
+    mmb_features.graphics_type = kGraphicsTypePicomiteVga;
+    mmb_features.has_cmd_framebuffer = true;
+    mmb_features.uses_4bit_colour = true;
+    graphics_cmm2_mode = mode;
+    return kOk;
 }
 
-void graphics_cmm2_set_8_bit(bool eight) {
-    graphics_cmm2_8_bit = eight;
+bool graphics_cmm2_is_8_bit(void) {
+    return graphics_cmm2_bits == 8;
+}
+
+unsigned graphics_cmm2_get_bits(void) {
+    return graphics_cmm2_bits;
+}
+
+MmResult graphics_set_mode_cmm2_bits(unsigned mode, unsigned bits, MmGraphicsColour background) {
+    if (bits != graphics_cmm2_bits && graphics_surface_exists(GRAPHICS_SURFACE_WORLD)) {
+        return mmresult_ex(kError, "Colour mismatch with framebuffer");
+    }
+    const unsigned old_bits = graphics_cmm2_bits;
+    graphics_cmm2_bits = bits;
+    const MmResult result = graphics_set_mode(mode, bits == 8 || bits == 16 ? 32 : bits, background);
+    if (FAILED(result)) graphics_cmm2_bits = old_bits;
+    return result;
 }
 
 MmResult graphics_set_mode(unsigned mode, unsigned colour_depth, MmGraphicsColour background) {
     screen_colours_reset();
+    if (graphics_cmm2_mode) {
+        for (int page = 1; page < 5; page++) {
+            ON_FAILURE_RETURN(graphics_surface_destroy(&graphics_surfaces[GRAPHICS_SURFACE_UNUSED_LAYER + page]));
+        }
+        mmb_features.graphics_type = kGraphicsTypeCmm2;
+        mmb_features.has_cmd_framebuffer = false;
+        mmb_features.uses_4bit_colour = false;
+        graphics_cmm2_mode = 0;
+    }
     switch (colour_depth) {
+        case 1:
+        case 4:
         case 12:
             if (mmb_features.graphics_type != kGraphicsTypeCmm2) return kGraphicsInvalidColourDepth;
             break;
@@ -3081,7 +3160,8 @@ MmResult graphics_set_mode(unsigned mode, unsigned colour_depth, MmGraphicsColou
     MmResult result = kOk;
     switch (mmb_features.graphics_type) {
         case kGraphicsTypeCmm2:
-            result = graphics_set_mode_cmm2(mode, colour_depth, background);
+            result = colour_depth < 8 ? graphics_set_mode_cmm2_as_picomite(mode, colour_depth)
+                                      : graphics_set_mode_cmm2(mode, colour_depth, background);
             break;
         case kGraphicsTypeMmb4l:
             result = graphics_set_mode_mmb4l(mode);

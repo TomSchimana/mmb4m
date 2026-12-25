@@ -73,17 +73,13 @@ static MmResult cmd_mode_cmm2(void) {
     if ((argc % 2 == 0) || argc < 1) return kArgumentCount;
 
     const unsigned mode = getint(argv[0], MIN_CMM2_MODE, MAX_CMM2_MODE);
-    unsigned colour_depth = (argc >= 3) ? getint(argv[2], 0, 32) : 32;
     // Without a depth the CMM2's is 8 bits.
-    const bool eight_bit = argc < 3 || colour_depth == 8;
-    if (colour_depth == 8 || colour_depth == 16) colour_depth = 32;
-    const MmGraphicsColour background = (argc >= 5)
+    const unsigned bits = has_arg(2) ? getint(argv[2], 1, 32) : 8;
+    const MmGraphicsColour background = has_arg(4)
             ? getint(argv[4], RGB_BLACK, RGB_WHITE)
             : RGB_BLACK;
     // 'interrupt' parameter is ignored by MMB4L.
-    ON_FAILURE_RETURN(graphics_set_mode(mode, colour_depth, background));
-    graphics_cmm2_set_8_bit(eight_bit);
-    return kOk;
+    return graphics_set_mode_cmm2_bits(mode, bits, background);
 }
 
 static MmResult cmd_mode_picomite_hdmi(void) {
@@ -113,7 +109,8 @@ void cmd_mode(void) {
     }
 
     MmResult result = kOk;
-    switch (mmb_features.graphics_type) {
+    // The CMM2 shows a PicoMite's display in some of its modes.
+    switch (mmb_features.has_cmd_page ? kGraphicsTypeCmm2 : mmb_features.graphics_type) {
         case kGraphicsTypeCmm2:
             result = cmd_mode_cmm2();
             break;
@@ -131,7 +128,7 @@ void cmd_mode(void) {
             break;
     }
     ON_FAILURE_ERROR(result);
-    if (mmb_features.graphics_type != kGraphicsTypeCmm2) {
+    if (!mmb_features.has_cmd_page) {
         // The PicoMite's GUI starts anew; the CMM2 keeps its controls.
         gui_reset();
         interrupt_disable(kInterruptGuiDown);

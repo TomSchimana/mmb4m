@@ -273,6 +273,10 @@ static MmResult cmd_image_warp(const char *p, bool vertical) {
 }
 
 void cmd_image(void) {
+    // The CMM2 has none of this in MODE n,4 and n,1.
+    if (mmb_features.has_cmd_page && mmb_features.has_cmd_framebuffer) {
+        ON_FAILURE_ERROR(mmresult_ex(kInvalidMode, "Invalid for this screen mode"));
+    }
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
 
     MmResult result = kOk;

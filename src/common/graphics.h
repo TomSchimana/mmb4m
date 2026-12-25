@@ -68,11 +68,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define GRAPHICS_SURFACE_F2      4
 #define GRAPHICS_SURFACE_T       5
 #define GRAPHICS_MAX_LAYER       10
+#define GRAPHICS_SURFACE_UNUSED_LAYER  240  // pages 1 to 4 of the CMM2's MODE n,4 and n,1 while they are no framebuffer
 #define GRAPHICS_SURFACE_WORLD_BACKUP  254  // the Colour Maximite 2's FRAMEBUFFER BACKUP
 #define GRAPHICS_SURFACE_WORLD         255  // and its FRAMEBUFFER
 #define GRAPHICS_MAX_COLLISIONS  4
 #define MIN_CMM2_MODE            1
-#define MAX_CMM2_MODE            17
+#define MAX_CMM2_MODE            19
 #define MIN_PICOMITE_HDMI_MODE   1
 #define MAX_PICOMITE_HDMI_MODE   5
 #define MIN_PICOMITE_VGA_MODE    1
@@ -691,7 +692,18 @@ MmResult graphics_load_sprite(const char *filename, MmSurfaceId start_sprite_id,
 
 /** Whether the Colour Maximite 2's colour depth is 8 bits, the one MAP works in. */
 bool graphics_cmm2_is_8_bit(void);
-void graphics_cmm2_set_8_bit(bool eight);
+
+/** The colour depth the CMM2's MODE was given: 1, 4, 8, 12, 16 or 32. */
+unsigned graphics_cmm2_get_bits(void);
+
+/** The CMM2's MODE: with 4 bits or 1 the display is a PicoMite's, until the next one. */
+MmResult graphics_set_mode_cmm2_bits(unsigned mode, unsigned bits, MmGraphicsColour background);
+
+/** The number of the screen mode as MODE has it. */
+unsigned graphics_mode_number(void);
+
+/** The surface of a page of the CMM2: in MODE n,4 and n,1 pages 0 to 4 are N, L, F, 2 and T. */
+MmSurfaceId graphics_page_surface(int page);
 
 /** The pages the current mode of the Colour Maximite 2 has, numbered from 0. */
 int graphics_page_count(void);

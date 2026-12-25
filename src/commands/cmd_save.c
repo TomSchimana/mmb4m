@@ -191,9 +191,10 @@ void cmd_save(void) {
     } else if ((p = checkstring(cmdline, "COMPRESSED IMAGE"))) {
         result = cmd_save_image(p, kBmpFormat4bppRgb121Rle4);
     } else if ((p = checkstring(cmdline, "IMAGE"))) {
-        if (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi
-            || mmb_features.graphics_type == kGraphicsTypePicomiteLcd
-            || mmb_features.graphics_type == kGraphicsTypePicomiteVga) {
+        if (!mmb_features.has_cmd_page
+                && (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi
+                    || mmb_features.graphics_type == kGraphicsTypePicomiteLcd
+                    || mmb_features.graphics_type == kGraphicsTypePicomiteVga)) {
             result = cmd_save_image(p, kBmpFormat4bppRgb121);
         } else {
             result = cmd_save_image(p, kBmpFormat24bpp);

@@ -999,17 +999,15 @@ static void mminfo_track(const char *p) {
 /** MM.INFO(MODE): the screen mode with its colour depth after the point, 1.8 for MODE 1,8, as on the CMM2. */
 static void mminfo_mode(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
-    const MMFLOAT depth = (graphics_colour_depth == 8) ? 0.8
-                        : (graphics_colour_depth == 12) ? 0.12
-                        : (graphics_colour_depth == 16) ? 0.16 : 0.32;
-    g_float_rtn = graphics_mode + depth;
+    const unsigned bits = mmb_features.has_cmd_page ? graphics_cmm2_get_bits() : 32;
+    g_float_rtn = graphics_mode_number() + (MMFLOAT) bits / (bits < 10 ? 10 : 100);
     g_rtn_type = T_NBR;
 }
 
 /** MM.INFO(DISPLAY): the screen mode's number, 0 without modes. */
 static void mminfo_display(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
-    g_integer_rtn = graphics_mode;
+    g_integer_rtn = graphics_mode_number();
     g_rtn_type = T_INT;
 }
 
@@ -1018,7 +1016,7 @@ static void mminfo_lcdpanel(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
     if (!mmb_features.has_cmd_mode) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     g_string_rtn = GetTempStrMemory();
-    snprintf(g_string_rtn, STRINGSIZE, "MODE%d", graphics_mode);
+    snprintf(g_string_rtn, STRINGSIZE, "MODE%d", graphics_mode_number());
     CtoM(g_string_rtn);
     g_rtn_type = T_STR;
 }
@@ -1234,7 +1232,7 @@ void fun_mminfo(void) {
         mminfo_text(p, "");
     } else if ((p = checkstring(ep, "PAGE ADDRESS"))) {
         const int last = graphics_page_count() > 0 ? graphics_page_count() - 1 : 0;
-        mminfo_pixels("", getint(p, 0, last));
+        mminfo_pixels("", graphics_page_surface(getint(p, 0, last)));
     } else if ((p = checkstring(ep, "WRITE PAGE"))) {
         mminfo_pixels(p, graphics_current ? graphics_current->id : GRAPHICS_NONE);
     } else if ((p = checkstring(ep, "FRAMEBUFFER"))) {
