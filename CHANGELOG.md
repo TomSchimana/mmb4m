@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.6.0
+
+Your programs can load images straight into sprites, turn and resize them, fill areas and show animated GIFs.
+
+```basic
+GRAPHICS WINDOW 0, 640, 480
+GRAPHICS WRITE 0
+CLS RGB(BLUE)
+LOAD GIF "fire", 20, 20
+SPRITE LOADPNG 1, "ship.png"
+SPRITE SHOW 1, 300, 200, 1
+CIRCLE 500, 100, 50
+FILL 500, 100, RGB(YELLOW)
+IMAGE ROTATE 300, 200, 48, 48, 400, 200, 45
+```
+
+### New
+
+**Images.** `LOAD GIF` shows a GIF, and an animated one keeps moving while your program runs. `IMAGE RESIZE` and `IMAGE ROTATE` draw a part of the picture larger, smaller or turned. `IMAGE WARP_H` and `IMAGE WARP_V` slant it, for a wall seen from the side.
+
+**Sprites.** `SPRITE LOADPNG` and `SPRITE LOADBMP` make a sprite from a file. `SPRITE COPY` and `SPRITE SWAP` animate it, and `SPRITE STATIC` sets up a wall it collides with. `SPRITE SCROLLR` scrolls a part of the screen.
+
+**Drawing.** `FILL` fills an area, and `BEZIER` draws a curve. `BOX XOR_PIXELS` combines a box with what is there. After `OPTION Y_AXIS UP`, y counts from the bottom.
+
+**Fonts.** `LOAD FONT` loads a font file as font 8.
+
+**Images in slots.** `FLASH LOAD IMAGE` keeps an image in a slot, and `BLIT FLASH` draws parts of it.
+
+With `-s` and a PicoMite, `FRAMEBUFFER LAYER TOP` gives a program one more layer on top.
+
+### Changes that can affect your programs
+
+- With `-s PicoMiteVGA` and `-s PicoMiteHDMI`, `FRAMEBUFFER MERGE` puts buffer 2 over the frame buffer, not the layer.
+- With `-s CMM2`, `BLIT READ` and `SPRITE READ` use the same buffers.
+- `PIN`, `SETPIN`, `PULSE` and `PORT()` stop with `Not supported on this platform`, and so do commands for one board's hardware, such as `BACKLIGHT` or `DAC`.
+
+### Fixed
+
+- `SPRITE(W, n)` and `SPRITE(H, n)` give the size of a sprite that isn't shown.
+- `OPEN` followed by a single word gives an error. It could crash MMBasic.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.5.0
 
 Your programs can use structures, keep data in an SQL database and run subroutines side by side. They also run about a fifth faster.
