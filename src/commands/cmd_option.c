@@ -466,6 +466,50 @@ static void cmd_option_screen_keyboard(const char *p) {
     }
 }
 
+/** OPTION PICOMITE VGA | HDMI | a PicoMite's MM.DEVICE$ | NONE [, 640x480]: the CMM2 V8's way to run its programs. */
+static void cmd_option_picomite(const char *p) {
+    static const struct {
+        const char *name;
+        OptionsSimulate device;
+    } names[] = {
+        { "VGA", kSimulatePicomiteVgaUsb },
+        { "HDMI", kSimulatePicomiteHdmi },
+        { "PicoMiteVGAUSB", kSimulatePicomiteVgaUsb },
+        { "PicoMiteVGA", kSimulatePicomiteVga },
+        { "PicoMiteHDMIUSB", kSimulatePicomiteHdmi },
+        { "PicoMiteHDMI", kSimulatePicomiteHdmi },
+        { "NONE", kSimulateUnspecified },
+    };
+    static OptionsSimulate before = kSimulateUnspecified;  // where NONE goes back to
+
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc != 1 && argc != 3 && argc != 5) ERROR_SYNTAX;
+    const char *rest = NULL;
+    size_t n = 0;
+    for (; n < sizeof(names) / sizeof(names[0]); ++n) {
+        if ((rest = checkstring(argv[0], names[n].name))) break;
+    }
+    if (!rest) error_throw_legacy("Invalid device");
+    const char *board;
+    if (n > 1 && ((board = checkstring(rest, "RP2350A")) || (board = checkstring(rest, "RP2350B")))) rest = board;
+    if (!parse_is_end(rest)) ERROR_SYNTAX;
+
+    const bool is_picomite = mmb_options.simulate == kSimulatePicomiteVga
+            || mmb_options.simulate == kSimulatePicomiteVgaUsb || mmb_options.simulate == kSimulatePicomiteHdmi;
+    OptionsSimulate device = names[n].device;
+    if (device == kSimulateUnspecified) {
+        if (argc != 1) ERROR_SYNTAX;
+        device = is_picomite ? before : mmb_options.simulate;
+    } else if (argc > 1) {
+        // The PicoMite's other resolutions are not there; at 640x480 its speed changes nothing.
+        if (!checkstring(argv[2], "640x480") && !checkstring(argv[2], "640")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+        if (argc == 5) (void) getint(argv[4], 252000, 378000);
+    }
+    if (device == mmb_options.simulate || device == kSimulateUnspecified) return;
+    if (!is_picomite) before = mmb_options.simulate;
+    ON_FAILURE_ERROR(SwitchPlatform(device));
+}
+
 // OPTION TIMEZONE hours [, rule] | OFF, as in version 8: the offset of standard
 // time from UTC, -12 to 14 hours in whole quarters, and a daylight saving rule,
 // saved. The boards' clock holds UTC and is shown in it; the clock here is the
@@ -542,13 +586,6 @@ void cmd_option(void) {
         (void) getint(p, 0, GUI_MAX_CONTROLS);
         return;
     }
-    for (const char *const *u = options_unimplemented; *u; u++) {
-        if (checkstring(cmdline, (char *) *u)) {
-            char name[32];
-            snprintf(name, sizeof(name), "OPTION %s", *u);
-            ERROR_UNIMPLEMENTED(name);
-        }
-    }
     // OPTION AUDIO with a board's pins, or its VS1053, SPI, I2S or Bluetooth
     // audio; ON and OFF stay MMB4M's.
     if ((p = checkstring(cmdline, "AUDIO"))) {
@@ -565,6 +602,8 @@ void cmd_option(void) {
         cmd_option_keyboard(p);
     } else if ((p = checkstring(cmdline, "SCREEN KEYBOARD"))) {
         cmd_option_screen_keyboard(p);
+    } else if ((p = checkstring(cmdline, "PICOMITE"))) {
+        cmd_option_picomite(p);
     } else if ((p = checkstring(cmdline, "PLATFORM"))) {
         cmd_option_platform(p);
     } else if ((p = checkstring(cmdline, "ESCAPE"))) {

@@ -190,7 +190,6 @@ extern const NameOrdinalPair options_colour_map[];
  * platform".
  */
 extern const char *const options_hardware[];
-extern const char *const options_unimplemented[];
 
 /** The boards OPTION RESET name sets the PicoMite up for, ending in NULL. */
 extern const char *const options_boards[];

@@ -464,14 +464,6 @@ static void mminfo_option(const char *p) {
         g_rtn_type = T_INT;
         return;
     }
-    for (const char *const *u = options_unimplemented; *u; u++) {
-        if (checkstring(p, (char *) *u)) {
-            char name[32];
-            snprintf(name, sizeof(name), "OPTION %s", *u);
-            ERROR_UNIMPLEMENTED(name);
-        }
-    }
-
     if (checkstring(p, "LEGACY")) {
         g_rtn_type = T_STR;
         g_string_rtn = GetTempStrMemory();
