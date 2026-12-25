@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(MMB4L_SERIAL_H)
 #define MMB4L_SERIAL_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "mmresult.h"
@@ -60,6 +61,9 @@ void serial_pump_input(int fnbr);
 extern int serial_open_count;
 int serial_putc(int fnbr, int ch);
 int serial_rx_queue_size(int fnbr);
+
+/** Is the character 'ch' unread in the receive buffer ? */
+bool serial_rx_queue_contains(int fnbr, char ch);
 int serial_write(int fnbr, const char *buf, size_t sz);
 
 #endif

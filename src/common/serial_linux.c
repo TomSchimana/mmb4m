@@ -80,6 +80,7 @@ typedef struct {
     bool xonxoff;
     const char *rx_interrupt_addr;
     int64_t rx_interrupt_count;
+    int rx_interrupt_char;
 } ComSpec;
 
 static speed_t serial_int_to_speed(int64_t i) {
@@ -262,8 +263,10 @@ static void serial_parse_comspec(const char* comspec_str, ComSpec *comspec) {
         comspec->rx_interrupt_addr = GetIntAddress(argv[6]);
     }
 
-    // Buffer count for interrupt as a number.
-    if (argc >= 9) {
+    // Buffer count for interrupt as a number, or =c for the character c.
+    if (argc >= 9 && *argv[8] == '=') {
+        comspec->rx_interrupt_char = getint(argv[8] + 1, 1, 255);
+    } else if (argc >= 9) {
         comspec->rx_interrupt_count = getinteger(argv[8]);
         if (comspec->rx_interrupt_count < 1 || comspec->rx_interrupt_count > comspec->bufsize) {
             ERROR_COM_SPECIFICATION;
@@ -358,7 +361,8 @@ MmResult serial_open(const char *comspec_str, int fnbr) {
     entry->serial_fd = fd;
     serial_open_count++;
     if (comspec.rx_interrupt_addr) {
-        interrupt_enable_serial_rx(fnbr, comspec.rx_interrupt_count, comspec.rx_interrupt_addr);
+        interrupt_enable_serial_rx(fnbr, comspec.rx_interrupt_count, comspec.rx_interrupt_char,
+                                   comspec.rx_interrupt_addr);
     }
 
     char *data = GetMemory(comspec.bufsize); // Should already be zeroed.
@@ -455,6 +459,11 @@ int serial_putc(int fnbr, int ch) {
 int serial_rx_queue_size(int fnbr) {
     ON_FAILURE_ERROR_EX(serial_validate_fnbr(fnbr), 0);
     return rx_buf_size(&file_table[fnbr].rx_buf);
+}
+
+bool serial_rx_queue_contains(int fnbr, char ch) {
+    ON_FAILURE_ERROR_EX(serial_validate_fnbr(fnbr), false);
+    return rx_buf_contains(&file_table[fnbr].rx_buf, ch);
 }
 
 int serial_write(int fnbr, const char *buf, size_t sz) {

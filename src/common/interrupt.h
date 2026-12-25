@@ -147,7 +147,13 @@ void interrupt_pause(const char *return_stmt);
  */
 bool interrupt_pause_needs_resuming(void);
 
-void interrupt_enable_serial_rx(int fnbr, int64_t count, const char *interrupt_addr);
+/**
+ * Enables the interrupt of a serial port.
+ *
+ * @param count  due while this many characters are unread, or
+ * @param ch     while this character is; 0 for 'count'.
+ */
+void interrupt_enable_serial_rx(int fnbr, int64_t count, int ch, const char *interrupt_addr);
 
 void interrupt_disable_serial_rx(int fnbr);
 

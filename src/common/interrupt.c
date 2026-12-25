@@ -73,6 +73,7 @@ typedef struct {
 
 typedef struct {
     int64_t count;
+    int ch;  // OPEN "COMn: baud, buf, int, =c": due while c is unread; 0: by 'count'
     const char *interrupt_addr;
 } SerialRxStruct;
 
@@ -136,6 +137,7 @@ void interrupt_clear(void) {
     }
     for (int i = 0; i <= MAXOPENFILES; ++i) {
         interrupt_serial_rx[i].count = 0;
+        interrupt_serial_rx[i].ch = 0;
         interrupt_serial_rx[i].interrupt_addr = NULL;
     }
     memset(interrupt_pid, 0, sizeof(interrupt_pid));
@@ -313,7 +315,8 @@ bool interrupt_check(void) {
     for (int i = 1; serial_open_count > 0 && i <= MAXOPENFILES; ++i) {
         SerialRxStruct *entry = &(interrupt_serial_rx[i]);
         if (entry->interrupt_addr
-                && serial_rx_queue_size(i) >= entry->count) {
+                && (entry->ch ? serial_rx_queue_contains(i, (char) entry->ch)
+                              : serial_rx_queue_size(i) >= entry->count)) {
             return handle_interrupt(entry->interrupt_addr);
         }
     }
@@ -442,12 +445,13 @@ bool interrupt_pause_needs_resuming(void) {
     return result;
 }
 
-void interrupt_enable_serial_rx(int fnbr, int64_t count, const char *interrupt_addr) {
+void interrupt_enable_serial_rx(int fnbr, int64_t count, int ch, const char *interrupt_addr) {
     assert(fnbr > 0 && fnbr <= MAXOPENFILES);
     assert(count > 0);
     assert(interrupt_addr);
     assert(!interrupt_serial_rx[fnbr].interrupt_addr);
     interrupt_serial_rx[fnbr].count = count;
+    interrupt_serial_rx[fnbr].ch = ch;
     interrupt_serial_rx[fnbr].interrupt_addr = interrupt_addr;
     interrupt_count++;
 }

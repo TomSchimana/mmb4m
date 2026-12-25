@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include <stdio.h>
+#include <string.h>
 
 #include "rx_buf.h"
 
@@ -87,6 +88,13 @@ int rx_buf_size(RxBuf *buf) {
     } else {
         return buf->head - buf->tail;
     }
+}
+
+int rx_buf_contains(const RxBuf *buf, char ch) {
+    const int tail = buf->tail, head = buf->head;
+    if (tail <= head) return memchr(buf->data + tail, ch, head - tail) != NULL;
+    return memchr(buf->data + tail, ch, buf->data_sz - tail) != NULL
+            || memchr(buf->data, ch, head) != NULL;
 }
 
 int rx_buf_unget(RxBuf *buf, char ch) {

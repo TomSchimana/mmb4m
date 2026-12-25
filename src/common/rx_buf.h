@@ -97,6 +97,15 @@ int rx_buf_put(RxBuf *buf, char ch);
 int rx_buf_size(RxBuf *buf);
 
 /**
+ * Is a character in the buffer ?
+ *
+ * @param  buf  pointer to the buffer.
+ * @param  ch   the character.
+ * @return      1 if it is, otherwise 0.
+ */
+int rx_buf_contains(const RxBuf *buf, char ch);
+
+/**
  * Puts a character back onto the front of the buffer.
  *
  * @param  buf  pointer to the buffer.
