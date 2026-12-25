@@ -1971,7 +1971,51 @@ MmResult graphics_draw_triangle(MmSurface *surface, int x0, int y0, int x1, int 
     return kOk;
 }
 
+/** The place of a sprite file's character in the 16 colours, 0 for a space and any other. */
+static unsigned graphics_sprite_colour_index(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return 0;
+}
+
+/**
+ * Makes the sprite that SPRITE LOAD fills. One that exists is loaded into if it has the size of the
+ * file's; the CMM2 also gives one that is not showing the new size.
+ */
+static MmResult graphics_sprite_for_file(MmSurfaceId id, int width, int height) {
+    MmSurface *s = &graphics_surfaces[id];
+    if (s->type != kGraphicsSprite && s->type != kGraphicsInactiveSprite) {
+        return graphics_sprite_create(id, width, height);
+    }
+    if (s->width == width && s->height == height) return kOk;
+    if (mmb_features.graphics_type != kGraphicsTypeCmm2) {
+        return mmresult_ex(kError, "Existing buffer is incorrect size");
+    }
+    if (s->type == kGraphicsSprite) {
+        return mmresult_ex(kError, "Sprite %d is showing, at another size",
+                           sprite_id_from_surface_id(id));
+    }
+    ON_FAILURE_RETURN(graphics_surface_destroy(s));
+    return graphics_sprite_create(id, width, height);
+}
+
+/** Reads the next line of a sprite file that is not a comment, "" at its end. */
+static void graphics_sprite_file_line(int fnbr, char *buf) {
+    do {
+        *buf = '\0';
+        if (streamio_eof(fnbr)) return;
+        MMgetline(fnbr, buf);
+    } while (*buf == '\'');
+}
+
 MmResult graphics_load_sprite(const char *filename, MmSurfaceId start_sprite_id, uint8_t colour_mode) {
+    // 8 to F of the CMM2, the others are the PicoMite's.
+    static const MmGraphicsColour cmm2_colours[] = {
+        RGB_BLACK,    RGB_BLUE,   RGB_GREEN,  RGB_CYAN, RGB_RED,  RGB_MAGENTA, RGB_YELLOW, RGB_WHITE,
+        RGB_LITEGRAY, RGB_GRAY,   RGB_ORANGE, RGB_PINK, RGB_GOLD, RGB_SALMON,  RGB_BEIGE,  RGB_BROWN,
+    };
+
     char _filename[STRINGSIZE];
     ON_FAILURE_RETURN(path_try_extension(filename, ".spr", _filename, STRINGSIZE));
 
@@ -1980,64 +2024,47 @@ MmResult graphics_load_sprite(const char *filename, MmSurfaceId start_sprite_id,
 
     const bool is_picomite = mmb_features.graphics_type == kGraphicsTypePicomiteLcd
             || mmb_features.graphics_type == kGraphicsTypePicomiteVga;
-    const MmGraphicsColour *sprite_colours = (colour_mode == 0)
-            ? (is_picomite) ? GRAPHICS_CMM2_SPRITE_COLOURS_RGB121 : GRAPHICS_CMM2_SPRITE_COLOURS
-            : GRAPHICS_RGB121_COLOURS;
+    const MmGraphicsColour *sprite_colours = colour_mode != 0 ? GRAPHICS_RGB121_COLOURS
+            : is_picomite ? GRAPHICS_CMM2_SPRITE_COLOURS_RGB121
+            : mmb_features.graphics_type == kGraphicsTypeCmm2 ? cmm2_colours
+            : GRAPHICS_CMM2_SPRITE_COLOURS;
 
     char buf[256] = { 0 };
-    MMgetline(fnbr, buf);
-    while (buf[0] == 39) MMgetline(fnbr, buf);  // Skip lines beginning with single quote.
-    const char *z = buf;
-
-    const DelimType delim[] = { ',', ' ', 0 };
-    getargs(&z, 5, delim);
-    unsigned width = getinteger(argv[0]);
-    MmSurfaceId number = getinteger(argv[2]);
-    unsigned height = (argc == 5) ? getinteger(argv[4]) : width;
+    graphics_sprite_file_line(fnbr, buf);
+    for (char *p = buf; *p; ++p) {
+        if (*p == ',') *p = ' ';
+    }
+    int width = 0, number = 0, height = 0;
+    const int count = sscanf(buf, "%d %d %d", &width, &number, &height);
+    if (count == 2) height = width;
+    // A row is one line of the file, so it is no wider than a line can be.
+    if (count < 2 || width < 1 || width > MAXSTRLEN || height < 1 || height > 32767 || number < 1) {
+        (void) streamio_close(fnbr);
+        return mmresult_ex(kError, "Invalid sprite file");
+    }
 
     const MmSurfaceId max_sprite_id = (mmb_features.graphics_type == kGraphicsTypeMmb4l)
             ? GRAPHICS_MAX_ID
             : CMM2_SPRITE_BASE + CMM2_SPRITE_COUNT;
-    if (start_sprite_id + number > max_sprite_id) {
+    if (number > max_sprite_id - start_sprite_id) {
         (void) streamio_close(fnbr);
         return kGraphicsTooManySprites;
     }
 
-    bool new_sprite = true;
-    uint8_t lc = 0;
-    uint32_t *p = NULL;
-    MmSurfaceId surface_id = start_sprite_id;
-    while (!streamio_eof(fnbr) && surface_id <= number + start_sprite_id) {
-        if (new_sprite) {
-            new_sprite = false;
-            MmResult result = graphics_sprite_create(surface_id, width, height);
-            if (FAILED(result)) {
-                (void) streamio_close(fnbr);
-                return result;
-            }
-            lc = height;
-            p = graphics_surfaces[surface_id].pixels;
+    for (MmSurfaceId id = start_sprite_id; id < start_sprite_id + number && !streamio_eof(fnbr); ++id) {
+        const MmResult result = graphics_sprite_for_file(id, width, height);
+        if (FAILED(result)) {
+            (void) streamio_close(fnbr);
+            return result;
         }
-
-        while (lc--) {
-            MMgetline(fnbr, buf);
-            while (buf[0] == 39) MMgetline(fnbr, buf);
-            if (strlen(buf) < width) memset(&buf[strlen(buf)], 32, width - strlen(buf));
-            for (size_t i = 0; i < width; i++) {
-                uint8_t idx = 0;
-                if (buf[i] >= '0' && buf[i] <= '9') {
-                    idx = buf[i] - '0';
-                } else if (buf[i] >= 'A' && buf[i] <= 'F') {
-                    idx = buf[i] - 'A';
-                } else if (buf[i] >= 'a' && buf[i] <= 'f') {
-                    idx = buf[i] - 'a';
-                }
-                *p++ = sprite_colours[idx];
+        uint32_t *p = graphics_surfaces[id].pixels;
+        for (int y = 0; y < height; ++y) {
+            graphics_sprite_file_line(fnbr, buf);
+            const int length = strlen(buf);
+            for (int x = 0; x < width; ++x) {
+                *p++ = sprite_colours[x < length ? graphics_sprite_colour_index(buf[x]) : 0];
             }
         }
-
-        surface_id++;
-        new_sprite = true;
     }
 
     return streamio_close(fnbr);
