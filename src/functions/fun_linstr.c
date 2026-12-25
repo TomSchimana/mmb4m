@@ -52,11 +52,9 @@ void fun_linstr(void) {
     char *str = NULL;
     int slen, found = 0, i, j, n;
     getargs(&ep, 7, DELIM_COMMA);
-    // Version 8's regular expressions, LINSTR(array%(), pattern$, start, size): not built yet.
-    if (argc == 7) ERROR_UNIMPLEMENTED("LINSTR with a regular expression");
-    if (argc < 3 || argc > 5) ERROR_ARGUMENT_COUNT;
+    if (argc < 3 || argc > 7) ERROR_ARGUMENT_COUNT;
     int64_t start;
-    if (argc == 5)
+    if (argc >= 5 && *argv[4])
         start = getinteger(argv[4]) - 1;
     else
         start = 0;
@@ -69,6 +67,15 @@ void fun_linstr(void) {
         str = (char *)&dest[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
+    if (argc == 7) {
+        // Version 8's regular expressions: LINSTR(array%(), pattern$, [start], size).
+        const int64_t len = dest[0] < 0 ? 0 : (dest[0] > (int64_t) j * 8 ? (int64_t) j * 8 : dest[0]);
+        // A start outside the string finds nothing.
+        const size_t from = start < 0 || start > len ? (size_t) len + 1 : (size_t) start;
+        iret = parse_regex_search(str + 8, (size_t) len, from, argv[2], argv[6]);
+        targ = T_INT;
+        return;
+    }
     srch = getstring(argv[2]);
     slen = *srch;
     iret = 0;

@@ -182,6 +182,7 @@ static void verror(MmResult error, const char *msg, va_list argp) {
         error_clear_callback();
     }
 
+    mmb_regex_pattern = false;  // an error in a pattern must not leave it set
     vartbl_owner = 0;  // an error inside STATIC must not leave its owner set
     streamio_print_fnbr = 0;  // nor one inside PRINT #n the file TAB() counts from
 

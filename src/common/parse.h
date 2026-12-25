@@ -83,6 +83,17 @@ bool parse_is_end(const char *p);
  *              function token whose name ends in '('.
  * @return      \p buf holding "NAME (" and the rest of \p p, or \p p itself.
  */
+/**
+ * Searches text for a regular expression, for INSTR() and LINSTR().
+ *
+ * @param  pattern   the pattern argument; OPTION ESCAPE does not apply to it.
+ * @param  size_arg  the argument naming the numeric variable that is given the
+ *                   length of the match, 0 if there is none; or NULL.
+ * @return           the position of the match counted from 1, or 0.
+ */
+MMINTEGER parse_regex_search(const char *text, size_t len, size_t start, const char *pattern,
+                             const char *size_arg);
+
 const char *parse_keyword_from_function(const char *p, char *buf);
 
 /**

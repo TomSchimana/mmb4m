@@ -202,6 +202,7 @@ extern uint64_t mmb_flags;  // FLAG(), FLAGS, MM.FLAGS
 extern int64_t mmb_persistent;  // SAVE PERSISTENT, MM.PERSISTENT: kept until MMBasic ends
 extern char mmb_end_command[];  // END cmd$, run at the prompt
 extern bool mmb_option_escape;  // OPTION ESCAPE, MM.ESC
+extern bool mmb_regex_pattern;  // a regular expression is being read: its \ are its own
 extern bool mmb_option_milliseconds;  // OPTION MILLISECONDS: TIME$ as HH:MM:SS.mmm
 extern bool mmb_option_logging;  // OPTION LOGGING: each error message added to log.txt
 extern int mmb_option_crlf;  // OPTION CRLF: 0 unset, 1 LF, 2 CR, 3 CRLF for Enter in INKEY$

@@ -941,6 +941,9 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
         return;
     }
 
+    const bool regex_pattern = mmb_regex_pattern;
+    mmb_regex_pattern = false;                                      // not for the strings in the function
+
     // if it is a defined function we have a lot more work to do.  We must:
     //   - Create a local variable for the function's name
     //   - Save the globals being used by the current command that caused the function to be called
@@ -964,6 +967,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     ExecuteProgram(p);                                              // execute the function's code
     if (mmb_profiling) profile_sub_leave(gosubindex);
 
+    mmb_regex_pattern = regex_pattern;
     // return the value of the function's variable to the caller
     if(FunType & T_NBR)
         *fa = *(MMFLOAT *) pvar;

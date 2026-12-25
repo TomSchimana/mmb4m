@@ -50,25 +50,31 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // syntax:  nbr = INSTR([start,] string1, string2)
 //          find the position of string2 in string1 starting at start chars in string1
+//          nbr = INSTR([start,] string1, pattern, size)
+//          the same for a regular expression; size is given the length of the match
 // returns an integer
 void fun_instr(void) {
     char *s1 = NULL, *s2 = NULL;
     int start = 0;
     getargs(&ep, 7, DELIM_COMMA);
 
-    // Version 8's regular expressions, INSTR([start,] s$, pattern$, size):
-    // not built yet.
-    if (argc == 7) ERROR_UNIMPLEMENTED("INSTR with a regular expression");
-
-    if(argc == 5) {
-        // The first argument is evaluated once: a string there is the
-        // regular expression form, a number the start as getint() takes it.
+    if(argc == 5 || argc == 7) {
+        // The first argument is evaluated once: a string there is version 8's
+        // regular expression form INSTR(s$, pattern$, size), a number the start
+        // as getint() takes it, for INSTR(start, s$, pattern$, size) too.
         MMFLOAT f = 0.0;
         MMINTEGER i64 = 0;
         char *s = NULL;
         int t = T_NOTYPE;
         evaluate(argv[0], &f, &i64, &s, &t, false);
-        if (t & T_STR) ERROR_UNIMPLEMENTED("INSTR with a regular expression");
+        if (t & T_STR) {
+            if (argc != 5) ERROR_SYNTAX;
+            s1 = GetTempStrMemory();
+            Mstrcpy(s1, s);
+            iret = parse_regex_search(s1 + 1, *(unsigned char *) s1, 0, argv[2], argv[4]);
+            targ = T_INT;
+            return;
+        }
         const MMINTEGER i = (t & T_NBR) ? FloatToInt64(f) : i64;
         if (i < 1 || i > MAXSTRLEN + 1) {
             char buf[STRINGSIZE];
@@ -77,6 +83,11 @@ void fun_instr(void) {
         }
         start = (int) i - 1;
         s1 = getstring(argv[2]);
+        if (argc == 7) {
+            iret = parse_regex_search(s1 + 1, *(unsigned char *) s1, start, argv[4], argv[6]);
+            targ = T_INT;
+            return;
+        }
         s2 = getstring(argv[4]);
     }
     else if(argc == 3) {

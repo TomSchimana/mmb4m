@@ -46,6 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "console.h"
 #include "cstring.h"
 #include "gpio.h"
+#include "mmregex.h"
 #include "parse.h"
 #include "path.h"
 #include "sprite.h"
@@ -811,6 +812,7 @@ const char *parse_keyword_from_function(const char *p, char *buf) {
 
 /** OPTION ESCAPE: string constants take escape sequences; cleared by ClearRuntime(). */
 bool mmb_option_escape = false;
+bool mmb_regex_pattern = false;
 
 /** OPTION MILLISECONDS: TIME$ gives HH:MM:SS.mmm; cleared by ClearRuntime(). */
 bool mmb_option_milliseconds = false;
@@ -830,7 +832,7 @@ static int parse_hex_digit(char c) {
 
 int parse_string_constant(const char *p, const char *end, char *out) {
     char *o = out;
-    if (!mmb_option_escape) {
+    if (!mmb_option_escape || mmb_regex_pattern) {
         while (p != end) *o++ = *p++;
         return o - out;
     }
@@ -865,3 +867,28 @@ int parse_string_constant(const char *p, const char *end, char *out) {
     return o - out;
 }
 
+MMINTEGER parse_regex_search(const char *text, size_t len, size_t start, const char *pattern,
+                             const char *size_arg) {
+    mmb_regex_pattern = true;
+    char expression[STRINGSIZE];
+    strcpy(expression, getCstring(pattern));
+    mmb_regex_pattern = false;
+
+    void *size = NULL;
+    int type = T_NOTYPE;
+    if (size_arg) {
+        size = findvar(size_arg, V_FIND);
+        type = vartbl[VarIndex].type;
+        if (type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
+        if (!(type & (T_NBR | T_INT))) ERROR_INVALID_VARIABLE;
+    }
+
+    ptrdiff_t match = -1;
+    size_t match_len = 0;
+    ON_FAILURE_ERROR_EX(mmregex_search(expression, text, len, start, &match, &match_len), 0);
+    if (size) {
+        if (type & T_INT) *(MMINTEGER *) size = (MMINTEGER) match_len;
+        else *(MMFLOAT *) size = (MMFLOAT) match_len;
+    }
+    return (MMINTEGER) match + 1;
+}
