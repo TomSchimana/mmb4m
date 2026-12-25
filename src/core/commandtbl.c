@@ -268,7 +268,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Library",        T_CMD,              0, cmd_library },
     { "End Library",    T_CMD,              0, cmd_end_library },
     { "Location",       T_CMD,              0, cmd_unimplemented },
-    { "Mandelbrot",     T_CMD,              0, cmd_unimplemented },
+    { "Mandelbrot",     T_CMD,              0, cmd_mandelbrot },
     { "Map(",           T_CMD | T_FUN,      0, cmd_map_entry },
     { "Map",            T_CMD,              0, cmd_map },
     { "Mouse",          T_CMD,              0, cmd_unimplemented },
