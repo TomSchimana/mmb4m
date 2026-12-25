@@ -310,6 +310,7 @@ static void gui_create(GuiType type, const char *p) {
         c->value = c->min;
     }
     if (args.next < argc) ERROR_ARGUMENT_COUNT;
+    gui_start();  // again: MODE in an argument has ended the GUI
     ON_FAILURE_ERROR(gui_add(n, c));
     if (is_caption) gui_cursor_behind(n);
 }

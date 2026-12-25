@@ -91,6 +91,9 @@ MmSurface *mouse_write_screen(void) {
 }
 
 void mouse_set_point(const MmSurface *screen, int x, int y) {
+    // Where the mouse was before no longer counts, nor a warp there that is still to be reported.
+    SDL_FlushEvent(SDL_MOUSEMOTION);
+    mouse_warp.pending = false;
     if (screen) mouse_state.window = screen->id;
     mouse_state.x = x;
     mouse_state.y = y;
