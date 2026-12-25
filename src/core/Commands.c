@@ -46,12 +46,58 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/display.h"
 #include "../common/mmb4l.h"
+#include "../common/error.h"
+#include "../common/parse.h"
 #include "../common/prompt.h"
+#include "../common/streamio.h"
+#include "../common/utility.h"
 #include "Commands.h"
 #include "tokentbl.h"
 
+static int list_redirect_fnbr = 0;
+
+static void list_redirect_write(const char *buf, size_t sz) {
+    streamio_write(list_redirect_fnbr, buf, sz);
+}
+
+const char *list_redirect(const char *p, int *fnbr) {
+    *fnbr = 0;
+    skipspace(p);
+    if (*p != '#') return p;
+    MMFLOAT f = 0.0;
+    MMINTEGER i64 = 0;
+    char *s = NULL;
+    int t = T_INT;
+    p = evaluate(p + 1, &f, &i64, &s, &t, false);
+    if (t & T_NBR) i64 = FloatToInt64(f);
+    if (i64 < 1 || i64 > MAXOPENFILES) error_throw(kFileInvalidFileNumber);
+    if (!streamio_is_file((int) i64) && !streamio_is_serial((int) i64)) error_throw(kFileNotOpen);
+    skipspace(p);
+    if (*p == ',') {
+        p++;
+        skipspace(p);
+    } else if (!parse_is_end(p)) {
+        ERROR_SYNTAX;
+    }
+    *fnbr = (int) i64;
+    return p;
+}
+
+void list_redirect_begin(int fnbr) {
+    if (fnbr == 0) return;
+    list_redirect_fnbr = fnbr;
+    display_redirect = list_redirect_write;
+}
+
+void list_redirect_end(void) {
+    if (!display_redirect) return;
+    display_redirect = NULL;
+    ON_FAILURE_ERROR(streamio_flush(list_redirect_fnbr));
+}
+
 void ListNewLine(int *ListCnt, int all) {
     ON_FAILURE_ERROR(display_puts("\r\n"));
+    if (display_redirect) return;  // a file is not paged
     (*ListCnt)++;
     int width = -1, height = -1;
     ON_FAILURE_ERROR(display_get_size(false, &width, &height));

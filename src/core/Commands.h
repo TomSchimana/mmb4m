@@ -83,6 +83,19 @@ extern int gosubindex;
 extern bool DimUsed;
 
 void ListNewLine(int *ListCnt, int all);
+
+/**
+ * LIST ALL #n, FILES #n and the like, as on the PicoMite: with #n as the first
+ * argument at 'p', what the command lists goes to the file or port open as n.
+ *
+ * @param[out]  fnbr  n, or 0 without a #n.
+ * @return            the arguments behind #n and its comma.
+ */
+const char *list_redirect(const char *p, int *fnbr);
+
+/** Sends the listing there, unless 'fnbr' is 0; once the arguments are read, as a FUNCTION in them may PRINT. */
+void list_redirect_begin(int fnbr);
+void list_redirect_end(void);
 const char *llist(char *b, const char *p);
 
 extern unsigned int BusSpeed;

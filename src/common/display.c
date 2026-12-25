@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include <assert.h>
+#include <string.h>
 
 #include "console.h"
 #include "display.h"
@@ -55,6 +56,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #define TTY_TERMINAL_ENABLED()  (mmb_options.console & kSerial)
 #define GFX_TERMINAL_ENABLED()  (graphics_current && (mmb_options.console & kScreen))
+
+void (*display_redirect)(const char *buf, size_t sz) = NULL;
 
 MmResult display_bell() {
     // Preferentially play the tty terminal bell.
@@ -230,6 +233,10 @@ MmResult display_inverse(bool inverse) {
 
 MmResult display_putc(char c) {
     // LOG_FN_ENTRY("c='%c'", c);
+    if (display_redirect) {
+        display_redirect(&c, 1);
+        return kOk;
+    }
 
     if (TTY_TERMINAL_ENABLED()) {
         (void) console_putc(c);
@@ -244,6 +251,10 @@ MmResult display_putc(char c) {
 
 MmResult display_puts(const char *s) {
     // LOG_FN_ENTRY("s=\"%s\"", s);
+    if (display_redirect) {
+        display_redirect(s, strlen(s));
+        return kOk;
+    }
 
     if (TTY_TERMINAL_ENABLED()) {
         console_puts(s);

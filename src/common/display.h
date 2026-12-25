@@ -168,6 +168,13 @@ MmResult display_putc(char c);
 MmResult display_puts(const char *s);
 
 /**
+ * Where display_putc() and display_puts() write instead of the display, for
+ * LIST ALL #n and the like; NULL for the display. Set by list_redirect(),
+ * cleared by its command, by an error and at the end of the program.
+ */
+extern void (*display_redirect)(const char *buf, size_t sz);
+
+/**
  * Resets the display to its initial state.
  *
  * @return  kOK on success.

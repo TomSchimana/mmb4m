@@ -55,6 +55,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/Commands.h"
 
 void cmd_files_internal(const char *p) {
+    int fnbr = 0;
+    p = list_redirect(p, &fnbr);
     getargs(&p, 3, DELIM_COMMA);
     if (argc != 0 && argc != 1 && argc != 3) ON_FAILURE_ERROR(kArgumentCount);
     const char *fspec = has_arg(0) ? getCstring(argv[0]) : "";
@@ -86,6 +88,7 @@ void cmd_files_internal(const char *p) {
     int list_count = 2;
     const bool compact = width <= 80;
 
+    list_redirect_begin(fnbr);
     // Print queried directory
     display_puts(flist->directory);
     // TODO: ListNewLine() should take the line to display and be reponsible
@@ -173,7 +176,8 @@ void cmd_files_internal(const char *p) {
     ListNewLine(&list_count, 0);
 }
 
-/** FILES [fspec$] [, sort] */
+/** FILES [#n,] [fspec$] [, sort] */
 void cmd_files(void) {
     cmd_files_internal(cmdline);
+    list_redirect_end();
 }

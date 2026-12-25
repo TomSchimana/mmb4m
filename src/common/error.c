@@ -50,6 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../core/vartbl.h"
 #include "cstring.h"
+#include "display.h"
 #include "error.h"
 #include "exit_codes.h"
 #include "logger.h"
@@ -194,6 +195,7 @@ static void verror(MmResult error, const char *msg, va_list argp) {
 
     mmb_regex_pattern = false;  // an error in a pattern must not leave it set
     vartbl_owner = 0;  // an error inside STATIC must not leave its owner set
+    display_redirect = NULL;  // nor one in LIST ALL #n the console silent
     streamio_print_fnbr = 0;  // nor one inside PRINT #n the file TAB() counts from
 
     if (mmb_error_state_ptr->skip) {

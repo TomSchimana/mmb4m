@@ -166,8 +166,11 @@ static void library_save(void) {
 }
 
 static void library_list(const char *p, bool all) {
+    int fnbr = 0;
+    if (all) p = list_redirect(p, &fnbr);
     if (!all && CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
     if (!parse_is_end(p)) ERROR_SYNTAX;
+    list_redirect_begin(fnbr);
     int count = program_library_start ? program_library_ram_count : 0;
     int list_count = 1;
     for (int i = 0; i < (count ? count : 1); i++) {
@@ -175,7 +178,7 @@ static void library_list(const char *p, bool all) {
         if (count) strcpy(path, program_library_ram[i]);
         else library_path(path);
         char *text = library_read(path);
-        if (!text) return;
+        if (!text) break;
         char *copy = (char *) GetTempMemory(strlen(text) + 1);  // a break in the list must not lose it
         strcpy(copy, text);
         free(text);
@@ -186,6 +189,7 @@ static void library_list(const char *p, bool all) {
             ListNewLine(&list_count, all);
         }
     }
+    list_redirect_end();
 }
 
 static void library_delete(void) {

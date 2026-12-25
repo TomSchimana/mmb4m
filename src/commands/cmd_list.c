@@ -489,7 +489,24 @@ static MmResult cmd_list_variables(const char *p) {
     return kOk;
 }
 
-/** LIST [ALL] file$ */
+/** The file as it is, for LIST ALL #n: its tabs kept, no line wrapped. */
+static MmResult list_file_redirected(const char *filename, int to_fnbr) {
+    const int fnbr = streamio_find_free();
+    ON_FAILURE_RETURN(streamio_open(filename, "rb", fnbr));
+    list_redirect_begin(to_fnbr);
+    int last = '\n';
+    while (!streamio_eof(fnbr)) {
+        const int ch = streamio_getc(fnbr);
+        if (ch == '\r') continue;
+        if (ch == '\n') display_puts("\r\n");
+        else display_putc((char) ch);
+        last = ch;
+    }
+    if (last != '\n') display_puts("\r\n");
+    return streamio_close(fnbr);
+}
+
+/** LIST [ALL [#n,]] file$ */
 static MmResult cmd_list_default(const char *p) {
     // LOG_FN_ENTRY("p=%s", p);
 
@@ -498,7 +515,8 @@ static MmResult cmd_list_default(const char *p) {
 
     const char *p2 = checkstring(p, "ALL");
     const bool all = p2;
-    p2 = p2 ? p2 : p;
+    int to_fnbr = 0;
+    p2 = p2 ? list_redirect(p2, &to_fnbr) : p;
     char *filename = GetTempStrMemory();
     if (parse_is_end(p2)) {
         if (!CurrentFile[0]) {
@@ -509,6 +527,7 @@ static MmResult cmd_list_default(const char *p) {
     } else {
         ON_FAILURE_RETURN(parse_filename(p2, filename, STRINGSIZE));
     }
+    if (to_fnbr) return list_file_redirected(filename, to_fnbr);
 
     char line_buffer[STRINGSIZE];
     int list_count = 1;
@@ -598,4 +617,5 @@ void cmd_list(void) {
         result = cmd_list_default(cmdline);
     }
     ON_FAILURE_ERROR(result);
+    list_redirect_end();
 }

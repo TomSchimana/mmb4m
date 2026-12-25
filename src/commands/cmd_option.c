@@ -56,6 +56,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/graphics.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "../core/Commands.h"
 
 #define ERROR_INVALID_OPTION_BASE  error_throw_ex(kError, "Must be before DIM or LOCAL")
 
@@ -66,7 +67,10 @@ void cmd_option_list(const char *p) {
         all = true;
         p = p2;
     }
+    int fnbr = 0;
+    p = list_redirect(p, &fnbr);
     if (!parse_is_end(p)) ERROR_SYNTAX;
+    list_redirect_begin(fnbr);
 
     MmResult result;
     char buf[STRINGSIZE];
@@ -87,6 +91,7 @@ void cmd_option_list(const char *p) {
     if (count == 0) display_puts("All options at default values; try OPTION LIST ALL\r\n");
 
     display_puts("\r\n");
+    list_redirect_end();
 }
 
 void cmd_option_load(const char *p) {

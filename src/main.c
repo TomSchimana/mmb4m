@@ -269,6 +269,7 @@ static bool restart_flag = false;
 
 /** Handle return via longjmp(). */
 void longjmp_handler(int jmp_state) {
+    display_redirect = NULL;  // a break in LIST ALL #n
     struct_write_back_count = 0;  // an END or a break in a command that had some
 
     if (mmb_args.show_prompt) {
