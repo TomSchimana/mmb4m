@@ -599,6 +599,14 @@ MmResult graphics_draw_rbox(MmSurface *surface, int x1, int y1, int x2, int y2, 
 MmResult graphics_draw_rectangle(MmSurface *surface, int x1, int y1, int x2, int y2,
                                  MmGraphicsColour colour);
 
+/** Where the last text of graphics_draw_string() ended: the place of a character after it. */
+typedef struct {
+    int x;
+    int y;
+} GraphicsTextEnd;
+
+extern GraphicsTextEnd graphics_text_end;
+
 /**
  * Draws a string of text.
  *

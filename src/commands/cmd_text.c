@@ -145,4 +145,7 @@ void cmd_text(void) {
 
     ON_FAILURE_ERROR(graphics_draw_string(graphics_current, x, y, (font_id << 4) | scale, jh,
                                           jv, jo, fcolour, bcolour, s));
+    // As in version 8, PRINT and MM.INFO(HPOS) go on from the end of the text.
+    graphics_current->cursor_x = graphics_text_end.x;
+    graphics_current->cursor_y = graphics_text_end.y;
 }

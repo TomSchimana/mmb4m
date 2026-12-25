@@ -2672,6 +2672,8 @@ MmResult graphics_draw_char(MmSurface *surface,  int *x, int *y, uint32_t font,
     return result;
 }
 
+GraphicsTextEnd graphics_text_end = { 0, 0 };
+
 MmResult graphics_draw_string(MmSurface *surface, int x, int y, uint32_t font, TextHAlign jh,
                               TextVAlign jv, TextOrientation jo, MmGraphicsColour fcolour,
                               MmGraphicsColour bcolour, const char *s) {
@@ -2725,6 +2727,8 @@ MmResult graphics_draw_string(MmSurface *surface, int x, int y, uint32_t font, T
         result = graphics_draw_char(surface, &x, &y, font, fcolour, bcolour, *s++, jo);
     }
 
+    graphics_text_end.x = x;
+    graphics_text_end.y = y;
     return result;
 }
 
