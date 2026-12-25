@@ -186,6 +186,12 @@ typedef struct MmSurfaceStruct {
 
     /** Is the sprite collided with another sprite? (256 bits) */
     int sprite_collisions[32 / sizeof(int)];
+
+    /** Which static objects is the sprite collided with? Bit n - 1 for object n. */
+    uint64_t static_collisions;
+
+    /** How far what is under the sprite reaches into it, by side, see sprite_background_hits(). */
+    int background_hits[8];
 } MmSurface;
 
 extern const MmGraphicsColour GRAPHICS_RGB121_COLOURS[];

@@ -47,13 +47,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "bitset.h"
 #include "error.h"
 #include "interrupt.h"
+#include "memory.h"
 #include "sprite.h"
 #include "utility.h"
 
 MmSurfaceId sprite_last_collision = SPRITE_NO_COLLISION;
 MmGraphicsColour sprite_transparent_colour = RGB_BLACK;
 Stack sprite_z_stack;
+SpriteStatic sprite_statics[SPRITE_MAX_STATIC + 1];
+MmSurfaceId sprite_static_hit_id = -1;
+int sprite_static_hit_object = -1;
 
+static int sprite_static_top = 0;  // No object above this one is active.
 static bool sprite_initialised = false;
 static bool sprite_all_hidden = false;
 
@@ -71,6 +76,19 @@ MmResult sprite_term() {
     ON_FAILURE_RETURN(stack_term(&sprite_z_stack));
     sprite_initialised = false;
     return kOk;
+}
+
+void sprite_static_clear() {
+    memset(sprite_statics, 0, sizeof(sprite_statics));
+    sprite_static_top = 0;
+    sprite_static_hit_id = -1;
+    sprite_static_hit_object = -1;
+}
+
+void sprite_static_set(int number, const SpriteStatic *object) {
+    sprite_statics[number] = *object;
+    if (number > sprite_static_top) sprite_static_top = number;
+    while (sprite_static_top > 0 && !sprite_statics[sprite_static_top].active) sprite_static_top--;
 }
 
 static inline MmSurface *sprite_first_active() {
@@ -181,6 +199,7 @@ MmResult sprite_get_num_collisions(MmSurface *sprite, uint32_t *count) {
         *count += bitset_get(sprite->sprite_collisions, other->id) ? 1 : 0;
     }
     if (sprite->edge_collisions) (*count)++;
+    for (uint64_t bits = sprite->static_collisions; bits; bits &= bits - 1) (*count)++;
     return kOk;
 }
 
@@ -203,11 +222,17 @@ MmResult sprite_get_collision(MmSurface *sprite, uint32_t n, MmSurfaceId *id) {
             *id = 0xFFF0 | sprite->edge_collisions;
         }
     }
+    for (int i = 1; *id == -1 && i <= SPRITE_MAX_STATIC; ++i) {
+        if ((sprite->static_collisions >> (i - 1)) & 1) {
+            count++;
+            if (count == n) *id = 0xFF80 | i;
+        }
+    }
     return kOk;
 }
 
 static inline bool sprite_has_collided(MmSurface *sprite) {
-    if (sprite->edge_collisions) return true;
+    if (sprite->edge_collisions || sprite->static_collisions) return true;
     const size_t limit = 32 / sizeof(int);
     for (size_t i = 0; i < limit; ++i) {
         if (sprite->sprite_collisions[i]) return true;
@@ -424,6 +449,23 @@ static inline bool sprite_check_for_sprite_collision(MmSurface *sprite, MmSurfac
     return collision;
 }
 
+/** Checks a shown sprite against the static objects; they have to overlap, not only to touch. */
+static bool sprite_check_for_static_collision(MmSurface *sprite) {
+    sprite->static_collisions = 0;
+    for (int i = 1; i <= sprite_static_top; ++i) {
+        const SpriteStatic *object = &sprite_statics[i];
+        if (!object->active
+                || sprite->x + sprite->width <= object->x || sprite->x >= object->x + object->width
+                || sprite->y + sprite->height <= object->y
+                || sprite->y >= object->y + object->height) continue;
+        sprite->static_collisions |= (uint64_t) 1 << (i - 1);
+        sprite_static_hit_id = sprite->id;
+        sprite_static_hit_object = i;
+    }
+    if (sprite->static_collisions) interrupt_fire(kInterruptSpriteStatic);
+    return sprite->static_collisions != 0;
+}
+
 static inline void sprite_clear_collisions(MmSurface *sprite) {
     // Clear this sprites collisions with other sprites.
     bitset_reset(sprite->sprite_collisions, 256);
@@ -435,8 +477,9 @@ static inline void sprite_clear_collisions(MmSurface *sprite) {
         bitset_clear(graphics_surfaces[id].sprite_collisions, sprite->id);
     }
 
-    // Clear this sprites collisions with edges.
+    // Clear this sprites collisions with edges and static objects.
     sprite->edge_collisions = 0x0;
+    sprite->static_collisions = 0;
 }
 
 MmResult sprite_update_collisions(MmSurface *sprite) {
@@ -465,6 +508,7 @@ MmResult sprite_update_collisions(MmSurface *sprite) {
 
     // Check for collisions with surface edge.
     has_collision |= sprite_check_for_edge_collision(sprite, graphics_current);
+    has_collision |= sprite_check_for_static_collision(sprite);
 
     // if (has_collision) {
     //     printf("Sprite %d has collision\n", sprite->id);
@@ -493,7 +537,7 @@ MmResult sprite_update_collisions(MmSurface *sprite) {
 static inline void sprite_clear_all_collisions() {
     for (MmSurface *sprite = sprite_first_active(); sprite; sprite = sprite_next_active(sprite)) {
         bitset_reset(sprite->sprite_collisions, 256);
-        sprite->edge_collisions = 0x0;
+        sprite->edge_collisions = 0x0;        sprite->static_collisions = 0;
     }
 }
 
@@ -510,6 +554,7 @@ MmResult sprite_update_all_collisions() {
 
         // Check for collisions with surface edge.
         has_collision |= sprite_check_for_edge_collision(sprite, graphics_current);
+        has_collision |= sprite_check_for_static_collision(sprite);
     }
 
     if (has_collision) {
@@ -538,27 +583,77 @@ MmResult sprite_restore_all() {
     return sprite_update_all_collisions();
 }
 
-static inline void sprite_translate(MmSurface *sprite, int dx, int dy) {
-    int xs = sprite->x + (sprite->width >> 1); // Add half the width.
-    xs += dx;
-    if (xs >= graphics_current->width) {
-        xs -= graphics_current->width;
-    } else if (xs < 0) {
-        xs += graphics_current->width;
-    }
-    sprite->x = xs - (sprite->width >> 1);
+/** The part of the current surface that is scrolled. */
+typedef struct {
+    int x;
+    int y;
+    int width;
+    int height;
+} ScrollArea;
 
-    int ys = sprite->y + (sprite->height >> 1); // Add half the height.
-    ys -= dy; // Up, as the background.
-    if (ys >= graphics_current->height) {
-        ys -= graphics_current->height;
-    } else if (ys < 0) {
-        ys += graphics_current->height;
+/** Moves a rectangle right and up, as the background; its centre wraps round in the area. */
+static void sprite_translate(int *x, int *y, int width, int height, int dx, int dy,
+                             const ScrollArea *area) {
+    int xs = *x + (width >> 1) - area->x + dx;
+    if (xs >= area->width) {
+        xs -= area->width;
+    } else if (xs < 0) {
+        xs += area->width;
     }
-    sprite->y = ys - (sprite->height >> 1);
+    *x = xs + area->x - (width >> 1);
+
+    int ys = *y + (height >> 1) - area->y - dy;
+    if (ys >= area->height) {
+        ys -= area->height;
+    } else if (ys < 0) {
+        ys += area->height;
+    }
+    *y = ys + area->y - (height >> 1);
 }
 
-MmResult sprite_scroll(int dx, int dy, MmGraphicsColour colour) {
+static bool sprite_is_centre_in(int x, int y, int width, int height, const ScrollArea *area) {
+    const int xs = x + (width >> 1) - area->x;
+    const int ys = y + (height >> 1) - area->y;
+    return xs >= 0 && xs < area->width && ys >= 0 && ys < area->height;
+}
+
+/** Scrolls a part of a surface; the colours are those of graphics_scroll(). */
+static MmResult sprite_scroll_pixels(MmSurface *surface, const ScrollArea *area, int dx, int dy,
+                                     MmGraphicsColour colour) {
+    const int w = area->width, h = area->height;
+    uint32_t *copy = malloc((size_t) w * h * sizeof(uint32_t));
+    if (!copy) return kOutOfMemory;
+    uint32_t *pixels = surface->pixels + (size_t) area->y * surface->width + area->x;
+    for (int y = 0; y < h; ++y) {
+        memcpy(copy + (size_t) y * w, pixels + (size_t) y * surface->width, w * sizeof(uint32_t));
+    }
+    // In each row what stays in the area, and the gap it leaves on one side.
+    const int gap = abs(dx);
+    const int kept_to = max(dx, 0), kept_from = max(-dx, 0);
+    const int gap_to = dx > 0 ? 0 : w - gap, gap_from = dx > 0 ? w - gap : 0;
+    for (int y = 0; y < h; ++y) {
+        uint32_t *dst = pixels + (size_t) y * surface->width;
+        const uint32_t *src = copy + (size_t) ((y + dy + h) % h) * w;
+        const bool wrap = colour == -2, inside = y + dy >= 0 && y + dy < h;
+        if (inside || wrap) {
+            memcpy(dst + kept_to, src + kept_from, (w - gap) * sizeof(uint32_t));
+        } else if (colour != -1) {
+            for (int x = 0; x < w; ++x) dst[x] = colour;
+        }
+        if (wrap) {
+            memcpy(dst + gap_to, src + gap_from, gap * sizeof(uint32_t));
+        } else if (colour != -1) {
+            for (int x = 0; x < gap; ++x) dst[gap_to + x] = colour;
+        }
+    }
+    free(copy);
+    surface->dirty = true;
+    return kOk;
+}
+
+/** @param  whole  The area is the whole surface, and what is off it moves too. */
+static MmResult sprite_scroll_internal(const ScrollArea *area, bool whole, int dx, int dy,
+                                       MmGraphicsColour colour) {
     if (dx == 0 && dy == 0) return kOk;
 
     // Temporarily hide all sprites.
@@ -567,25 +662,117 @@ MmResult sprite_scroll(int dx, int dy, MmGraphicsColour colour) {
     const MmSurfaceId *base = (MmSurfaceId *) sprite_z_stack.storage;
     const MmSurfaceId *top = (MmSurfaceId *) sprite_z_stack.top;
     for (const MmSurfaceId *pid = top - 1; pid >= base; --pid) {
-        MmSurface *sprite = &graphics_surfaces[*pid];
-        if (sprite->layer == 0) {
-            // Translate all layer 0 sprites.
-            sprite_translate(sprite, dx, dy);
-        } else {
+        MmSurface *s = &graphics_surfaces[*pid];
+        if (s->layer != 0) {
             // Update position of other sprites.
-            sprite_update_position(sprite);
+            sprite_update_position(s);
+        } else if (whole || sprite_is_centre_in(s->x, s->y, s->width, s->height, area)) {
+            // Translate the layer 0 sprites.
+            sprite_translate(&s->x, &s->y, s->width, s->height, dx, dy, area);
+        }
+    }
+
+    // The static objects belong to the background.
+    for (int i = 1; i <= sprite_static_top; ++i) {
+        SpriteStatic *s = &sprite_statics[i];
+        if (s->active && (whole || sprite_is_centre_in(s->x, s->y, s->width, s->height, area))) {
+            sprite_translate(&s->x, &s->y, s->width, s->height, dx, dy, area);
         }
     }
 
     // Scroll the background.
     if (colour < -2) colour = RGB_WHITE;
-    ON_FAILURE_RETURN(graphics_scroll(graphics_current, dx, dy, colour));
+    ON_FAILURE_RETURN(whole ? graphics_scroll(graphics_current, dx, dy, colour)
+                            : sprite_scroll_pixels(graphics_current, area, dx, dy, colour));
 
     // Restore temporarily hidden sprites.
     ON_FAILURE_RETURN(sprite_tmp_restore());
 
     // Update collision state.
     return sprite_update_all_collisions();
+}
+
+MmResult sprite_scroll(int dx, int dy, MmGraphicsColour colour) {
+    const ScrollArea area = { 0, 0, graphics_current->width, graphics_current->height };
+    return sprite_scroll_internal(&area, true, dx, dy, colour);
+}
+
+MmResult sprite_scroll_area(int x, int y, int width, int height, int dx, int dy,
+                            MmGraphicsColour colour) {
+    if (sprite_all_hidden) return kSpritesAreHidden;
+    const ScrollArea area = { x, y, width, height };
+    return sprite_scroll_internal(&area, false, dx, dy, colour);
+}
+
+static inline bool sprite_is_empty_pixel(uint32_t pixel) {
+    return pixel == (uint32_t) sprite_transparent_colour || pixel >> 24 == 0;
+}
+
+/** Of two depths from opposite sides the smaller one counts, and neither if they are equal. */
+static inline void sprite_keep_nearer(int *a, int *b) {
+    if (*a == 0 || *b == 0) return;
+    const int depth_a = *a, depth_b = *b;
+    if (depth_a >= depth_b) *a = 0;
+    if (depth_b >= depth_a) *b = 0;
+}
+
+int sprite_background_hits(MmSurface *sprite) {
+    int *hits = sprite->background_hits;
+    memset(hits, 0, sizeof(sprite->background_hits));
+    if (sprite->type != kGraphicsSprite) return 0;
+
+    // The first and last pixel of the image in each row and column.
+    const int w = sprite->width, h = sprite->height;
+    int *left = GetTempMemory(2 * (size_t) (w + h) * sizeof(int));
+    int *right = left + h, *top = right + h, *bottom = top + w;
+    for (int y = 0; y < h; ++y) { left[y] = w; right[y] = -1; }
+    for (int x = 0; x < w; ++x) { top[x] = h; bottom[x] = -1; }
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            if (sprite_is_empty_pixel(sprite->pixels[(size_t) y * w + x])) continue;
+            left[y] = min(left[y], x);
+            right[y] = x;
+            top[x] = min(top[x], y);
+            bottom[x] = y;
+        }
+    }
+
+    int result = 0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            // What is off the surface was not saved.
+            if (sprite->x + x < 0 || sprite->x + x >= graphics_current->width
+                    || sprite->y + y < 0 || sprite->y + y >= graphics_current->height
+                    || sprite_is_empty_pixel(sprite->background[(size_t) y * w + x])) continue;
+            result = max(result, 1);
+            hits[0] = max(hits[0], x + 1);
+            hits[1] = max(hits[1], w - x);
+            hits[2] = max(hits[2], y + 1);
+            hits[3] = max(hits[3], h - y);
+
+            // Where that is on the image, which can be shown mirrored.
+            const int ix = sprite->blit_flags & kBlitHorizontalFlip ? w - 1 - x : x;
+            const int iy = sprite->blit_flags & kBlitVerticalFlip ? h - 1 - y : y;
+            if (ix >= left[iy] && ix <= right[iy]) {
+                hits[4] = max(hits[4], ix - left[iy] + 1);
+                hits[5] = max(hits[5], right[iy] - ix + 1);
+                result = 2;
+            }
+            if (iy >= top[ix] && iy <= bottom[ix]) {
+                hits[6] = max(hits[6], iy - top[ix] + 1);
+                hits[7] = max(hits[7], bottom[ix] - iy + 1);
+                result = 2;
+            }
+        }
+    }
+    ClearSpecificTempMemory(left);
+
+    for (int i = 0; i < 4; ++i) {
+        if (hits[i] == (i < 2 ? w : h)) hits[i] = 0;
+    }
+    sprite_keep_nearer(&hits[4], &hits[5]);
+    sprite_keep_nearer(&hits[6], &hits[7]);
+    return result;
 }
 
 static inline MmResult sprite_show_internal(MmSurface *sprite, MmSurface *dst_surface, int x, int y,

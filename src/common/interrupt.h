@@ -61,6 +61,7 @@ typedef enum {
   kInterruptGamepad4,
   kInterruptKeyboardPs2,
   kInterruptSpriteCollision,
+  kInterruptSpriteStatic,
   kInterruptLast
 } InterruptType;
 

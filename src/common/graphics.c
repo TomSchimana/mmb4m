@@ -260,6 +260,8 @@ MmResult graphics_reset() {
         ON_FAILURE_RETURN(graphics_surface_destroy(graphics_current));
     }
 
+    sprite_static_clear();
+
     graphics_fcolour = mmb_features.foreground;
     graphics_bcolour = mmb_features.background;
     graphics_font = 0x11; // Font 1, scale 1

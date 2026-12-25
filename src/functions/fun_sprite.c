@@ -81,6 +81,8 @@ static MmResult fun_sprite_address(int argc, char **argv) {
  *     0xFFF2 - collision with top of screen.
  *     0xFFF4 - collision with right of screen.
  *     0xFFF8 - collision with bottom of screen.
+ *   and with static object number s:
+ *     0xFF80 + s, 0x80 + s as another device.
  */
 static MmResult fun_sprite_collision(int argc, char **argv) {
     if (argc != 3 && argc != 5) return kArgumentCount;
@@ -151,7 +153,7 @@ static MmResult fun_sprite_collision(int argc, char **argv) {
                 if (id == -1) {
                     iret = 0;
                 } else if (id & 0xFF00) {
-                    // Edge collision.
+                    // Edge collision, or with a static object.
                     if (mmb_features.graphics_type == kGraphicsTypeMmb4l) {
                         iret = (MMINTEGER) id;
                     } else {
@@ -185,6 +187,68 @@ static MmResult fun_sprite_collision(int argc, char **argv) {
     }
 
     return result;
+}
+
+/**
+ * SPRITE(B, [#]id [, side])
+ *
+ * Does the sprite cover something drawn on the background: 0, 1 or 2, see sprite_background_hits().
+ * With a side, 0 to 7, how far that reached in when last asked without one.
+ */
+static MmResult fun_sprite_background(int argc, char **argv) {
+    if (argc != 3 && argc != 5) return kArgumentCount;
+
+    MmSurfaceId sprite_id = -1;
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], 0x0, &sprite_id));
+    MmSurface *sprite = &graphics_surfaces[sprite_id];
+
+    iret = argc == 5 ? sprite->background_hits[getint(argv[4], 0, 7)]
+                     : sprite_background_hits(sprite);
+    targ = T_INT;
+
+    return kOk;
+}
+
+/**
+ * SPRITE(ST, COLLISION)
+ * SPRITE(ST, OBJECT)
+ *   - the last sprite that hit a static object, and that object, -1 for none.
+ * SPRITE(ST, [#]object, X | Y | W | H | A)
+ *   - -1 if there is no such object; A is 1 if there is, otherwise 0.
+ */
+static MmResult fun_sprite_static(int argc, char **argv) {
+    if (argc != 3 && argc != 5) return kArgumentCount;
+
+    if (argc == 3) {
+        if (checkstring(argv[2], "COLLISION")) {
+            iret = sprite_static_hit_id == -1 ? -1 : sprite_id_from_surface_id(sprite_static_hit_id);
+        } else if (checkstring(argv[2], "OBJECT")) {
+            iret = sprite_static_hit_object;
+        } else {
+            return kSyntax;
+        }
+        targ = T_INT;
+        return kOk;
+    }
+
+    const SpriteStatic *object =
+            &sprite_statics[getint(*argv[2] == '#' ? argv[2] + 1 : argv[2], 1, SPRITE_MAX_STATIC)];
+    if (checkstring(argv[4], "X")) {
+        iret = object->active ? object->x : -1;
+    } else if (checkstring(argv[4], "Y")) {
+        iret = object->active ? object->y : -1;
+    } else if (checkstring(argv[4], "W")) {
+        iret = object->active ? object->width : -1;
+    } else if (checkstring(argv[4], "H")) {
+        iret = object->active ? object->height : -1;
+    } else if (checkstring(argv[4], "A")) {
+        iret = object->active ? 1 : 0;
+    } else {
+        return kSyntax;
+    }
+    targ = T_INT;
+
+    return kOk;
 }
 
 /** SPRITE(D, [#]id1, [#]id2) */
@@ -427,6 +491,8 @@ void fun_sprite(void) {
     getargs(&ep, 5, DELIM_COMMA);
     if (checkstring(argv[0], "A")) {
         result = fun_sprite_address(argc, argv);
+    } else if (checkstring(argv[0], "B")) {
+        result = fun_sprite_background(argc, argv);
     } else if (checkstring(argv[0], "C")) {
         result = fun_sprite_collision(argc, argv);
     } else if (checkstring(argv[0], "D")) {
@@ -441,6 +507,8 @@ void fun_sprite(void) {
         result = fun_sprite_count(argc, argv);
     } else if (checkstring(argv[0], "S")) {
         result = fun_sprite_last_collision(argc, argv);
+    } else if (checkstring(argv[0], "ST")) {
+        result = fun_sprite_static(argc, argv);
     } else if (checkstring(argv[0], "T")) {
         result = fun_sprite_touching(argc, argv);
     } else if (checkstring(argv[0], "V")) {
@@ -453,7 +521,7 @@ void fun_sprite(void) {
         result = fun_sprite_y(argc, argv);
     } else {
         // Version 8's selectors not built yet.
-        static const char *const unimplemented[] = { "B", "COLLISION", "OBJECT", "RAY", "ST", NULL };
+        static const char *const unimplemented[] = { "RAY", NULL };
         error_if_unimplemented(argv[0], "SPRITE(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("SPRITE");
     }

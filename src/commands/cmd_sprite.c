@@ -76,6 +76,8 @@ static MmResult cmd_sprite_close(const char *p) {
 static MmResult cmd_sprite_close_all(const char *p) {
     skipspace(p);
     if (!parse_is_end(p)) return kUnexpectedText;
+    sprite_static_clear();
+    interrupt_disable(kInterruptSpriteStatic);
     return sprite_destroy_all();
 }
 
@@ -302,6 +304,19 @@ static MmResult cmd_sprite_restore(const char *p) {
     return sprite_restore_all();
 }
 
+/** The colour that follows a scroll, from 'lowest' on. */
+static MmGraphicsColour get_scroll_colour(const char *p, int lowest) {
+    switch (mmb_features.graphics_type) {
+        case kGraphicsTypePicomiteLcd:
+        case kGraphicsTypePicomiteVga: {
+            const int colour = getint(p, lowest, 15);
+            return colour >= 0 ? GRAPHICS_RGB121_COLOURS[colour] : colour;
+        }
+        default:
+            return getint(p, lowest, RGB_WHITE);
+    }
+}
+
 /** SPRITE SCROLL x, y [, colour] */
 MmResult cmd_sprite_scroll(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
@@ -311,19 +326,72 @@ MmResult cmd_sprite_scroll(const char *p) {
     const int x = getint(argv[0], -maxW / 2 - 1, maxW);
     const int y = getint(argv[2], -maxH / 2 - 1, maxH);
     MmGraphicsColour colour = -2; // Background wraps around.
-    if (argc == 5) {
-        switch (mmb_features.graphics_type) {
-            case kGraphicsTypePicomiteLcd:
-            case kGraphicsTypePicomiteVga:
-                colour = getint(argv[4], -2, 15);
-                if (colour >= 0) colour = GRAPHICS_RGB121_COLOURS[colour];
-                break;
-            default:
-                colour = getint(argv[4], -2, RGB_WHITE);
-                break;
-        }
-    }
+    if (argc == 5) colour = get_scroll_colour(argv[4], -2);
     return sprite_scroll(x, y, colour);
+}
+
+/**
+ * SPRITE SCROLLR x, y, width, height, delta_x, delta_y [, colour]
+ *   - a part of the screen, to the right and up; without a colour, or with -1, it wraps round.
+ */
+static MmResult cmd_sprite_scroll_area(const char *p) {
+    getargs(&p, 13, DELIM_COMMA);
+    if (argc != 11 && argc != 13) return kArgumentCount;
+    const int x = getint(argv[0], 0, graphics_current->width - 2);
+    const int y = getint(argv[2], 0, graphics_current->height - 2);
+    const int width = getint(argv[4], 1, graphics_current->width - x);
+    const int height = getint(argv[6], 1, graphics_current->height - y);
+    const int dx = getint(argv[8], 1 - width, width - 1);
+    const int dy = getint(argv[10], 1 - height, height - 1);
+    const MmGraphicsColour colour = argc == 13 ? get_scroll_colour(argv[12], -1) : -1;
+    return sprite_scroll_area(x, y, width, height, dx, dy, colour == -1 ? -2 : colour);
+}
+
+/**
+ * SPRITE STATIC [#]object, x, y, width, height
+ * SPRITE STATIC [#]object, OFF
+ */
+static MmResult cmd_sprite_static(const char *p) {
+    getargs(&p, 9, DELIM_COMMA);
+    if (argc != 3 && argc != 9) return kArgumentCount;
+    const int number = getint(*argv[0] == '#' ? argv[0] + 1 : argv[0], 1, SPRITE_MAX_STATIC);
+    SpriteStatic object = { 0 };
+    if (argc == 3) {
+        if (!checkstring(argv[2], "OFF")) return kSyntax;
+    } else {
+        object.active = true;
+        object.x = getint(argv[2], -32768, 32767);
+        object.y = getint(argv[4], -32768, 32767);
+        object.width = getint(argv[6], 1, 32767);
+        object.height = getint(argv[8], 1, 32767);
+    }
+    sprite_static_set(number, &object);
+    return kOk;
+}
+
+/** SPRITE STATIC CLEAR */
+static MmResult cmd_sprite_static_clear(const char *p) {
+    skipspace(p);
+    if (!parse_is_end(p)) return kUnexpectedText;
+    sprite_static_clear();
+    interrupt_disable(kInterruptSpriteStatic);
+    return kOk;
+}
+
+/** SPRITE STINTERRUPT interrupt */
+static MmResult cmd_sprite_static_interrupt(const char *p) {
+    getargs(&p, 1, DELIM_COMMA);
+    if (argc != 1) return kArgumentCount;
+    interrupt_enable(kInterruptSpriteStatic, GetIntAddress(argv[0]));
+    return kOk;
+}
+
+/** SPRITE NOSTINTERRUPT */
+static MmResult cmd_sprite_static_nointerrupt(const char *p) {
+    skipspace(p);
+    if (!parse_is_end(p)) return kUnexpectedText;
+    interrupt_disable(kInterruptSpriteStatic);
+    return kOk;
 }
 
 /** SPRITE SET TRANSPARENT rgb121_colour */
@@ -412,11 +480,6 @@ static inline MmResult cmd_sprite_write(const char *p) {
     return cmd_blit_write(p, true);
 }
 
-#define ELSE_IF_UNIMPLEMENTED(s) \
-    else if ((p = checkstring(cmdline, s))) { \
-        ERROR_UNIMPLEMENTED("SPRITE " s); \
-    }
-
 void cmd_sprite(void) {
     MmResult result = kOk;
     const char *p;
@@ -472,13 +535,17 @@ void cmd_sprite(void) {
         result = cmd_sprite_show(p);
     } else if ((p = checkstring(cmdline, "WRITE"))) {
         result = cmd_sprite_write(p);
-    }
-    ELSE_IF_UNIMPLEMENTED("NOSTINTERRUPT")
-    ELSE_IF_UNIMPLEMENTED("SCROLLR")
-    ELSE_IF_UNIMPLEMENTED("STATIC CLEAR")
-    ELSE_IF_UNIMPLEMENTED("STATIC")
-    ELSE_IF_UNIMPLEMENTED("STINTERRUPT")
-    else {
+    } else if ((p = checkstring(cmdline, "SCROLLR"))) {
+        result = cmd_sprite_scroll_area(p);
+    } else if ((p = checkstring(cmdline, "STATIC CLEAR"))) {
+        result = cmd_sprite_static_clear(p);
+    } else if ((p = checkstring(cmdline, "STATIC"))) {
+        result = cmd_sprite_static(p);
+    } else if ((p = checkstring(cmdline, "STINTERRUPT"))) {
+        result = cmd_sprite_static_interrupt(p);
+    } else if ((p = checkstring(cmdline, "NOSTINTERRUPT"))) {
+        result = cmd_sprite_static_nointerrupt(p);
+    } else {
         ERROR_UNKNOWN_SUBCOMMAND("SPRITE");
     }
 

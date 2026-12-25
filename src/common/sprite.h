@@ -84,6 +84,44 @@ extern MmGraphicsColour sprite_transparent_colour;
  */
 extern Stack sprite_z_stack;
 
+/** Highest number of a static object. */
+#define SPRITE_MAX_STATIC  64
+
+/** A rectangle that sprites collide with; it is not drawn. */
+typedef struct {
+    bool active;
+    int x;
+    int y;
+    int width;
+    int height;
+} SpriteStatic;
+
+/** The static objects, from 1. */
+extern SpriteStatic sprite_statics[SPRITE_MAX_STATIC + 1];
+
+/** The last sprite that hit a static object, and that object; -1 for none. */
+extern MmSurfaceId sprite_static_hit_id;
+extern int sprite_static_hit_object;
+
+/** Sets static object 'number', from 1; one that is not active removes it. */
+void sprite_static_set(int number, const SpriteStatic *object);
+
+/** Removes all static objects. */
+void sprite_static_clear();
+
+/**
+ * How does the background under a shown sprite meet the sprite's own image ?
+ *
+ * Fills in 'background_hits' of the sprite: 0 to 3 are how far it reaches in from the left, right,
+ * top and bottom of the sprite's rectangle, 4 to 7 the same from the sides of its image; 0 for
+ * not at all, and for all the way across.
+ *
+ * @return  0 if there is nothing under the sprite, or it is not shown,
+ *          1 if there is something in its rectangle, but not between the ends of its image,
+ *          2 if there is.
+ */
+int sprite_background_hits(MmSurface *sprite);
+
 /** Initialises sprite module. */
 MmResult sprite_init();
 
@@ -124,6 +162,7 @@ MmResult sprite_get_num_collisions(MmSurface *sprite, uint32_t *count);
   * @param[out]  id      On exit, the ID of the sprite collided with.
   *                      If the collision was with a surface edge then OR of
   *                      0xFFF1 (left), 0xFFF2 (top), 0xFFF4 (right), 0xFFF8 (bottom).
+  *                      If it was with static object number s then 0xFF80 | s.
   *                      If n is greater than the number of collisions then -1.
   */
 MmResult sprite_get_collision(MmSurface *sprite, uint32_t n, MmSurfaceId *id);
@@ -294,6 +333,17 @@ MmResult sprite_restore_all();
  *                 -2 = wrap scrolled area around.
  */
 MmResult sprite_scroll(int dx, int dy, MmGraphicsColour colour);
+
+/**
+ * Scrolls a part of the background, with the layer 0 sprites and static objects whose centre is
+ * in it, as sprite_scroll() does.
+ *
+ * @param  x, y, width, height  The part, which has to be on the current surface.
+ * @param  dx, dy               Pixels to the right and up, less than the width and height.
+ * @param  colour               As for sprite_scroll().
+ */
+MmResult sprite_scroll_area(int x, int y, int width, int height, int dx, int dy,
+                            MmGraphicsColour colour);
 
 /**
  * Creates copies of a sprite, with an image of their own.
