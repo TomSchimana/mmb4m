@@ -119,8 +119,10 @@ void cmd_resolution(void) {
     if (argc != 1 && argc != 3) ERROR_SYNTAX;
     if (!checkstring(argv[0], "640") && !checkstring(argv[0], "640x480")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     if (argc == 3) {
-        const int speed = getint(argv[2], 252000, 378000);
-        if (speed != 252000 && speed != 315000 && speed != 378000) error_throw_ex(kError, "Invalid speed");
+        const int speed = getint(argv[2], 252000, 496000);
+        if (speed != 252000 && speed != 315000 && speed != 378000 && speed != 472000 && speed != 496000) {
+            error_throw_ex(kError, "Invalid speed");
+        }
     }
     ON_FAILURE_ERROR(graphics_set_mode(MIN_PICOMITE_HDMI_MODE, 32, RGB_BLACK));
     mode_changed();
