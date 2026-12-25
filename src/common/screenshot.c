@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <time.h>
 
 #include "features.h"
+#include "file_private.h"
 #include "graphics.h"
 #include "image.h"
 #include "mmb4l.h"
@@ -83,6 +84,11 @@ void screenshot_take(void) {
         }
         if (!path_exists(name)) break;
     }
+
+    // Without a free file number the save would stop the program, and leak the copy.
+    int fnbr = 1;
+    while (fnbr <= MAXOPENFILES && file_table[fnbr].type != fet_closed) ++fnbr;
+    if (fnbr > MAXOPENFILES) return;
 
     MmSurface screen;
     if (FAILED(graphics_snapshot(&screen))) return;

@@ -1020,6 +1020,12 @@ static void program_process_blobs() {
         const CommandToken cmd = commandtbl_decode(p);
         // A CFUNCTION (CMM2 V6) is stored and skipped as a CSUB is.
         if (cmd == cmdCSUB || cmd == cmdCFUN || cmd == cmdDEFINEFONT) {
+            // Room for the header, the padding and the end marker, and below for each word.
+            const char *const limit = (const char *) ProgMemory + PROG_FLASH_SIZE - 24;
+            if (flash_ptr > limit) ERROR_OUT_OF_MEMORY;
+            bool first_word = true;
+            const OptionsSimulate device = keyword_device != kSimulateUnspecified ? keyword_device
+                                                                                 : mmb_options.simulate;
             if (cmd == cmdDEFINEFONT) {
                 end_token = cmdEND_DEFINEFONT;
 
@@ -1088,7 +1094,12 @@ static void program_process_blobs() {
                         }
                         p++;
                     }
-                    if ((char *) flash_ptr >= (char *) ProgMemory + PROG_FLASH_SIZE - 9) ERROR_OUT_OF_MEMORY;
+                    if (flash_ptr > limit) ERROR_OUT_OF_MEMORY;
+                    if (first_word && cmd == cmdDEFINEFONT && device != kSimulateMmb4l
+                            && ((n >> 16) & 0xFF) < 0x20) {
+                        error_throw_ex(kError, "Can't define non-printing characters");  // as the devices do
+                    }
+                    first_word = false;
                     *((uint32_t *) flash_ptr) = n;
                     flash_ptr += 4;
                     skipspace(p);
