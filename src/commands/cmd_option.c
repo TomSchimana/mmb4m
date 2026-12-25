@@ -607,9 +607,10 @@ void cmd_option(void) {
     } else if ((p = checkstring(cmdline, "PLATFORM"))) {
         cmd_option_platform(p);
     } else if ((p = checkstring(cmdline, "ESCAPE"))) {
-        // As on the PicoMite: string constants take escape sequences until the program ends.
-        if (!parse_is_end(p)) ERROR_SYNTAX;
-        mmb_option_escape = true;
+        // As on the PicoMite: string constants take escape sequences until the program ends, or OFF.
+        const char *off = checkstring(p, "OFF");
+        if (!parse_is_end(off ? off : p)) ERROR_SYNTAX;
+        mmb_option_escape = !off;
     } else if ((p = checkstring(cmdline, "CONTINUATION LINES"))) {
         // As on the PicoMite: LIST shows long lines split, each piece ending
         // with " _", and loading a program joins them again. Saved like the

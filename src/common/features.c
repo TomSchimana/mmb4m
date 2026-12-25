@@ -58,6 +58,7 @@ static Features features_cmm2 = {
     .play_modfile_params = kPlayModfileTypeWithSampleRate,
     .has_cmd_flash = true,
     .has_cmd_mode = true,
+    .has_mminfo_drive = true,
     .has_cmd_page = true,
     .has_fun_keydown = true,
     .uses_4bit_colour = false,

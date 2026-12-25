@@ -361,7 +361,7 @@ static int ray_map_char(char c) {
 /** RAY MAP w, h, map%() | map$() */
 static void cmd_ray_map(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
-    if (argc != 5) error_throw_ex(kError, "Expected: RAY MAP w, h, map$() or map%()", "$", "%");
+    if (argc != 5) error_throw_ex(kError, "$", "Expected: RAY MAP w, h, map%() or map$()");
     const int w = getint(argv[0], 1, RAY_MAX_MAP);
     const int h = getint(argv[2], 1, RAY_MAX_MAP);
     uint8_t cells[RAY_MAX_MAP];
@@ -552,8 +552,8 @@ static void cmd_ray_move(const char *p) {
 static void cmd_ray_turn(const char *p) {
     getargs(&p, 1, DELIM_COMMA);
     if (argc != 1) error_throw_ex(kError, "Expected: RAY TURN degrees");
+    if (!ray.active) error_throw_ex(kError, "Raycaster not initialised");
     const float degrees = (float) getnumber(argv[0]);
-    ray_start();
     ray.angle = fmodf(ray.angle + degrees, 360.0f);
     if (ray.angle < 0.0f) ray.angle += 360.0f;
 }

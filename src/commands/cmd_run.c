@@ -47,10 +47,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/cstring.h"
 #include "../common/error.h"
+#include "../common/features.h"
 #include "../common/logger.h"
 #include "../common/memory.h"
 #include "../common/program.h"
 #include "../common/utility.h"
+
+extern Features mmb_features;
 #include "../core/MMBasic.h"
 #include "../core/context.h"
 #include "../core/tokentbl.h"
@@ -76,6 +79,10 @@ static bool cmd_run_is_legacy_args(const char *filename, const char *run_args) {
     for (const char *p = run_args; *p; ) {
         if (tokentbl_read_text(&p) == tokenSUBTRACT) return true;
     }
+
+    // The CMM2 passes on the text as it is written: RUN "game", second
+    if (mmb_features.graphics_type == kGraphicsTypeCmm2 && isnamestart(*run_args)
+            && !strpbrk(run_args, "\"$(") && !findvar(run_args, V_FIND | V_NOFIND_NULL)) return true;
 
     if (filename
             && strstr(filename, "menu/menu.bas")
