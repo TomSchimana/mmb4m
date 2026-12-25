@@ -252,7 +252,7 @@ const struct s_tokentbl commandtbl[] = {
     // Version 8 commands not built yet: "Unimplemented: NAME" until their
     // release (cmd_unimplemented.c). What one board alone has is a keyword
     // only under its -s.
-    { "Astro",          T_CMD,              0, cmd_unimplemented },
+    { "Astro",          T_CMD,              0, cmd_astro },
     { "Bezier",         T_CMD,              0, cmd_bezier },
     { "Calc",           T_CMD,              0, cmd_unimplemented },
     { "Chain",          T_CMD,              0, cmd_chain },
@@ -267,7 +267,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Keyboard",       T_CMD,              0, cmd_unimplemented },
     { "Library",        T_CMD,              0, cmd_library },
     { "End Library",    T_CMD,              0, cmd_end_library },
-    { "Location",       T_CMD,              0, cmd_unimplemented },
+    { "Location",       T_CMD,              0, cmd_location },
     { "Mandelbrot",     T_CMD,              0, cmd_mandelbrot },
     { "Map(",           T_CMD | T_FUN,      0, cmd_map_entry },
     { "Map",            T_CMD,              0, cmd_map },
@@ -275,7 +275,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Ram",            T_CMD,              0, cmd_ram },
     { "Ray",            T_CMD,              0, cmd_ray },
     { "Refresh",        T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
-    { "Slew",           T_CMD,              0, cmd_unimplemented },
+    { "Slew",           T_CMD,              0, cmd_slew },
     { "SQL",            T_CMD,              0, cmd_sql },
     { "Struct",         T_CMD,              0, cmd_struct },
     { "Thread",         T_CMD,              0, cmd_thread },
