@@ -53,6 +53,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "cstring.h"
 #include "display.h"
 #include "editor.h"
+#include "editor_beautify.h"
 #include "editor_private.h"
 #include "error.h"
 #include "file.h"
@@ -519,7 +520,9 @@ MmResult editor_print_func_keys_impl(Editor *self) {
     switch (self->mode) {
         case kEditMode:
         case kExitMode:
-            if (self->width >= 78) {
+            if (self->width >= 101) {
+                p = "ESC:Exit F1:Save F2:Run F3:Find F4:Mark F5:Paste F7:Rpl F9:In F10:Out F12:Tidy";
+            } else if (self->width >= 78) {
                 p = "ESC:Exit  F1:Save  F2:Run  F3:Find  F4:Mark  F5:Paste";
             } else if (self->width >= 62) {
                 p = "F1:Save F2:Run F3:Find F4:Mark F5:Paste";
@@ -529,7 +532,9 @@ MmResult editor_print_func_keys_impl(Editor *self) {
             break;
 
         case kMarkMode:
-            if (self->width >= 49) {
+            if (self->width >= 82) {
+                p = "MARK MODE   ESC=Exit  DEL:Delete  F4:Cut  F5:Copy  F10:Export";
+            } else if (self->width >= 49) {
                 p = "MARK MODE   ESC=Exit  DEL:Delete  F4:Cut  F5:Copy";
             } else {
                 p = "MARK MODE";
@@ -1661,12 +1666,16 @@ static char editor_canonical_key(Editor *self, char key) {
 // clang-format off
     switch (key) {
         case '\r':         return '\n';
+        case CTRLKEY('A'): return F12;
+        case CTRLKEY('B'): return F10;
         case CTRLKEY('D'): return RIGHT;
         case CTRLKEY('E'): return UP;
+        case CTRLKEY('F'): return F7;
         case CTRLKEY('G'): return SHIFT_FN(F3);
         case CTRLKEY('K'): return END;
         case CTRLKEY('L'): return PDOWN;
         case CTRLKEY('N'): return INSERT;
+        case CTRLKEY('O'): return F9;
         case CTRLKEY('P'): return PUP;
         case CTRLKEY('Q'): return F1;
         case CTRLKEY('R'): return F3;
@@ -1678,6 +1687,8 @@ static char editor_canonical_key(Editor *self, char key) {
         case CTRLKEY('X'): return DOWN;
         case CTRLKEY('Y'): return F5;
         case CTRLKEY(']'): return DEL;
+        case SHIFT_FN(F4): return F7;
+        case SHIFT_FN(F5): return F8;
         default:           return key;
     }
 // clang-format on
@@ -2538,6 +2549,32 @@ static MmResult editor_cmd_exit(Editor *self) {
 }
 
 /**
+ * Replaces old_len characters at the cursor by new_len characters of text.
+ */
+static MmResult editor_splice(Editor *self, size_t old_len, const char *text, size_t new_len) {
+    ON_INVALID_TXTP_RETURN();
+    const size_t tail = strlen(self->txtp + old_len) + 1;
+    for (size_t i = 0; i < old_len; ++i) {
+        if (self->txtp[i] == '\n') self->num_lines--;
+    }
+    memmove(self->txtp + new_len, self->txtp + old_len, tail);
+    memcpy(self->txtp, text, new_len);
+    for (size_t i = 0; i < new_len; ++i) {
+        if (text[i] == '\n') self->num_lines++;
+    }
+    self->text_changed = true;
+    return editor_set_changed_lines(self, self->py, LAST_LINE);
+}
+
+/**
+ * Asks in the status line, and puts the cursor back where it was in the text.
+ */
+static MmResult editor_prompt(Editor *self, const char *prompt) {
+    ON_FAILURE_RETURN(editor_get_input(self, prompt));
+    return editor_sync_cursor_to_buffer(self, self->txtp);
+}
+
+/**
  * Searches for the next occurrence of the search string.
  *
  * Continues searching from the current position, wrapping around to the
@@ -2560,6 +2597,7 @@ MmResult editor_cmd_search_again(Editor *self) {
         if (memcmp(p, tknbuf, len) == 0) break;
     }
     if (p == self->txtp) return mmresult_ex(kEditorError, EMSG_NOT_FOUND);
+    self->found = true;
     int y;
     for (y = 0, self->txtp = self->buf; self->txtp != p;
          self->txtp++) {  // find the line and column of the string
@@ -2667,7 +2705,7 @@ MmResult editor_cmd_paste(Editor *self) {
 }
 
 /**
- * Handles the F9 key command (redraw screen).
+ * Draws the whole screen again.
  *
  * Repositions the display cursor to match the text cursor and forces a complete
  * redraw of the editor screen. Use to refresh the display if it becomes
@@ -2682,6 +2720,218 @@ MmResult editor_cmd_redraw(Editor *self) {
     ON_FAILURE_RETURN(editor_print_func_keys(self));
     ON_FAILURE_RETURN(editor_print_status(self));
     return kOk;
+}
+
+/**
+ * Puts the clipboard where the search has just found its string.
+ *
+ * @param  self  Pointer to the Editor instance.
+ * @return       kOk on success, or an error code on failure.
+ */
+static MmResult editor_cmd_replace_again(Editor *self) {
+    if (self->mode != kEditMode) return display_bell();
+    if (!self->found) return mmresult_ex(kEditorError, "NOTHING TO REPLACE");
+    if (*self->clipboard_buf == '\0') return mmresult_ex(kEditorError, EMSG_CLIPBOARD_EMPTY);
+
+    const size_t old_len = strlen(tknbuf);
+    const size_t new_len = strlen(self->clipboard_buf);
+    if (!strchr(self->clipboard_buf, '\n')
+            && editor_line_length(self, self->txtp) + (int) new_len - (int) old_len
+                    > MAX_LINE_LENGTH) {
+        return mmresult_ex(kEditorError, EMSG_LINE_TOO_LONG);
+    }
+    if (strlen(self->buf) + new_len >= self->buf_sz - 1 + old_len) {
+        return mmresult_ex(kEditorError, EMSG_EDIT_BUFFER_FULL);
+    }
+
+    self->found = false;
+    ON_FAILURE_RETURN(editor_splice(self, old_len, self->clipboard_buf, new_len));
+    self->txtp += new_len;
+    return editor_sync_cursor_to_buffer(self, self->txtp);
+}
+
+/**
+ * Handles the F7 key command (replace).
+ *
+ * Asks for the replacement, which takes the place of the clipboard as in the
+ * PicoMite's editor, and replaces the string found.
+ *
+ * @param  self  Pointer to the Editor instance.
+ * @return       kOk on success, or an error code on failure.
+ */
+static MmResult editor_cmd_replace(Editor *self) {
+    if (self->mode != kEditMode) return display_bell();
+    if (!self->found) return mmresult_ex(kEditorError, "NOTHING TO REPLACE");
+
+    ON_FAILURE_RETURN(editor_prompt(self, "Replace: "));
+    switch ((unsigned char) *inpbuf) {
+        case '\0':
+        case ESC:
+            return kOk;
+        case SHIFT_FN(F3):
+        case F3:
+            break;
+        default:
+            ON_FAILURE_RETURN(cstring_cpy(self->clipboard_buf, inpbuf, CLIPBOARD_SIZE));
+            break;
+    }
+    return editor_cmd_replace_again(self);
+}
+
+/**
+ * Asks for a file name, without an extension ".bas" is meant.
+ *
+ * @param       self    Pointer to the Editor instance.
+ * @param       prompt  The prompt.
+ * @param       must    True if a file as typed is preferred over adding ".bas".
+ * @param[out]  path    The canonical path, empty if none was given.
+ * @param       size    Size of path.
+ * @return              kOk on success, or an error code on failure.
+ */
+static MmResult editor_get_file_name(Editor *self, const char *prompt, bool must,
+                                     char *path, size_t size) {
+    *path = '\0';
+    ON_FAILURE_RETURN(editor_prompt(self, prompt));
+    const unsigned char first = (unsigned char) *inpbuf;
+    if (first == '\0' || first == ESC || first == F3 || first == SHIFT_FN(F3)) return kOk;
+
+    char canonical[STRINGSIZE];
+    if (FAILED(path_get_canonical(inpbuf, canonical, sizeof(canonical)))) {
+        return mmresult_ex(kEditorError, "INVALID FILE NAME");
+    }
+    const char *name = strrchr(canonical, '/');
+    const bool bare = !strchr(name ? name : canonical, '.');
+    if (bare && !(must && path_exists(canonical))) {
+        if (FAILED(cstring_cat(canonical, ".bas", sizeof(canonical)))) {
+            return mmresult_ex(kEditorError, "INVALID FILE NAME");
+        }
+    }
+    return cstring_cpy(path, canonical, size);
+}
+
+/**
+ * Handles the F9 key command (import a file at the cursor).
+ *
+ * @param  self  Pointer to the Editor instance.
+ * @return       kOk on success, or an error code on failure.
+ */
+static MmResult editor_cmd_import(Editor *self) {
+    if (self->mode != kEditMode) return display_bell();
+
+    char path[STRINGSIZE];
+    ON_FAILURE_RETURN(editor_get_file_name(self, "Import file: ", true, path, sizeof(path)));
+    if (!*path) return kOk;
+    if (!path_exists(path) || !path_is_regular(path)) {
+        return mmresult_ex(kEditorError, "FILE NOT FOUND");
+    }
+
+    // Read behind the text, then turn it round to the cursor.
+    const size_t length = strlen(self->buf);
+    const size_t room = self->buf_sz - 1 - length;
+    char *tmp = GetTempMemory(room + 1);
+    if (!tmp) return kOutOfMemory;
+    size_t count = 0;
+    bool too_large = false;
+    const int fnbr = streamio_find_free();
+    MmResult result = streamio_open(path, "rb", fnbr);
+    if (SUCCEEDED(result)) {
+        int ch;
+        while (!streamio_eof(fnbr) && (ch = streamio_getc(fnbr)) != -1) {
+            if (ch == '\r' || ch == '\0') continue;
+            if (count >= room) {
+                too_large = true;
+                break;
+            }
+            tmp[count++] = (char) ch;
+        }
+        result = streamio_close(fnbr);
+    }
+    if (SUCCEEDED(result) && !too_large) result = editor_splice(self, 0, tmp, count);
+    ClearSpecificTempMemory(tmp);
+    if (FAILED(result)) return mmresult_ex(kEditorError, "IMPORT FAILED");
+    if (too_large) return mmresult_ex(kEditorError, "FILE TOO LARGE");
+
+    ON_FAILURE_RETURN(editor_sync_cursor_to_buffer(self, self->txtp));
+    return mmresult_ex(kEditorError, "IMPORTED %d CHARS", (int) count);
+}
+
+/**
+ * Handles the F10 key command (export the clipboard, in mark mode the marked
+ * text, to a file).
+ *
+ * @param  self  Pointer to the Editor instance.
+ * @return       kOk on success, or an error code on failure.
+ */
+static MmResult editor_cmd_export(Editor *self) {
+    const char *from = self->clipboard_buf;
+    size_t length = strlen(from);
+    if (self->mode == kMarkMode) {
+        char *start = NULL;
+        char *end = NULL;
+        length = editor_get_selection(self, &start, &end);
+        from = start;
+    } else if (length == 0) {
+        return mmresult_ex(kEditorError, EMSG_CLIPBOARD_EMPTY);
+    }
+
+    char path[STRINGSIZE];
+    const MmResult named =
+            editor_get_file_name(self, "Export to file: ", false, path, sizeof(path));
+    self->mode = kEditMode;
+    ON_FAILURE_RETURN(editor_sync_cursor_to_buffer(self, self->txtp));
+    ON_FAILURE_RETURN(named);
+    if (!*path) return kOk;
+
+    const int fnbr = streamio_find_free();
+    if (FAILED(streamio_open(path, "wb", fnbr))) {
+        return mmresult_ex(kEditorError, "EXPORT FAILED");
+    }
+    for (size_t i = 0; i < length; ++i) {
+        if (from[i] == '\n') (void) streamio_putc(fnbr, '\r');
+        (void) streamio_putc(fnbr, from[i]);
+    }
+    if (FAILED(streamio_close(fnbr))) return mmresult_ex(kEditorError, "EXPORT FAILED");
+
+    return mmresult_ex(kEditorError, "EXPORTED %d CHARS", (int) length);
+}
+
+/**
+ * Handles the F12 key command (indent the program by its blocks).
+ *
+ * @param  self  Pointer to the Editor instance.
+ * @return       kOk on success, or an error code on failure.
+ */
+static MmResult editor_cmd_beautify(Editor *self) {
+    if (self->mode != kEditMode) return display_bell();
+
+    int keep_blanks = 0;
+    if (editor_beautify_has_stray_blanks(self->buf)) {
+        ON_FAILURE_RETURN(editor_print_msg(self, " KEEP BLANK LINES? (Y/N) "));
+        ON_FAILURE_RETURN(display_flush());
+        while (1) {
+            int ch = -1;
+            ON_FAILURE_RETURN(prompt_getc(&ch));
+            if (ch == 'y' || ch == 'Y' || ch == '\r' || ch == '\n') {
+                keep_blanks = 1;
+                break;
+            }
+            if (ch == 'n' || ch == 'N') break;
+            if (ch == ESC || ch == self->saved_break_key) {
+                return mmresult_ex(kEditorError, "NOT CHANGED");
+            }
+        }
+    }
+
+    const bool full = !editor_beautify(self->buf, (int) self->buf_sz, keep_blanks);
+    self->text_changed = true;
+    self->num_lines = 1;
+    for (const char *p = self->buf; *p; ++p) {
+        if (*p == '\n') self->num_lines++;
+    }
+    self->txtp = self->buf;
+    self->cx = self->cy = self->px = self->py = 0;
+    ON_FAILURE_RETURN(editor_set_changed_lines(self, 0, LAST_LINE));
+    return mmresult_ex(kEditorError, full ? "BEAUTIFY: BUFFER FULL" : "BEAUTIFIED");
 }
 
 /**
@@ -2733,13 +2983,13 @@ static MmResult editor_cmd_dispatch(Editor *self, char cmd) {
                     ? editor_cmd_copy(self)
                     : editor_cmd_paste(self);
         }
-        case F6:       return kOk;
-        case F7:       return kOk;
-        case F8:       return kOk;
-        case F9:       return editor_cmd_redraw(self);
-        case F10:      return kOk;
+        case F6:       return editor_cmd_search_again(self);
+        case F7:       return editor_cmd_replace(self);
+        case F8:       return editor_cmd_replace_again(self);
+        case F9:       return editor_cmd_import(self);
+        case F10:      return editor_cmd_export(self);
         case F11:      return kOk;
-        case F12:      return kOk;
+        case F12:      return editor_cmd_beautify(self);
         default:       return editor_cmd_char(self);
     }
 // clang-format on
@@ -2830,6 +3080,9 @@ MmResult editor_edit_loop(Editor *self) {
 
     while (self->mode != kExitMode) {
         ON_FAILURE_RETURN(editor_read_keys(self));
+        // Replacing is for what the search has just found.
+        const unsigned char key = (unsigned char) self->key_buf[0];
+        if (key != F7 && key != F8) self->found = false;
         MmResult result = editor_cmd_dispatch(self, self->key_buf[0]);
         switch (result) {
             case kOk:
