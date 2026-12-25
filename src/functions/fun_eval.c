@@ -50,7 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 void fun_eval(void) {
     char *s, *st;
     char *temp_tknbuf = GetTempMemory(TKNBUF_SIZE);
-    strcpy(temp_tknbuf, tknbuf);                                    // first save the current token buffer in case we are in immediate mode
+    memcpy(temp_tknbuf, tknbuf, TKNBUF_SIZE);                                    // first save the current token buffer in case we are in immediate mode
     // we have to fool the tokeniser into thinking that it is processing a program line entered at the console
     st = GetTempStrMemory();
     strcpy(st, getstring(ep));                                      // then copy the argument
@@ -59,11 +59,12 @@ void fun_eval(void) {
     strcpy(inpbuf + 2, st);
     tokenise(true);                                                 // and tokenise it (the result is in tknbuf)
     strcpy(st, tknbuf + 1 + tokensize(tokenEQUAL) + sizeof(CommandToken));
+    // All of the line is given back, and before the expression runs: a function in it may use EXECUTE.
+    memcpy(tknbuf, temp_tknbuf, TKNBUF_SIZE);
     targ = T_NOTYPE;
     evaluate(st, &fret, &iret, &s, &targ, false);                   // get the value and type of the argument
     if(targ & T_STR) {
         Mstrcpy(st, s);                                             // if it is a string then save it
         sret = st;
     }
-    strcpy(tknbuf, temp_tknbuf);                                    // restore the saved token buffer
 }

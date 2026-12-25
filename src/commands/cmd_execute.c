@@ -105,6 +105,11 @@ void execute_other() {
         }
         i++;
     }
+    // fixed in CMM2 263fa2c
+    // The line that is running may itself be in tknbuf, one of another EXECUTE
+    // or of the prompt: it is put back once this one is done.
+    char outer_line[TKNBUF_SIZE];
+    memcpy(outer_line, tknbuf, TKNBUF_SIZE);
     tokenise(true);  // and tokenise it (the result is in tknbuf)
     memset(inpbuf, 0, INPBUF_SIZE);
     tknbuf[strlen(tknbuf)] = 0;
@@ -117,6 +122,7 @@ void execute_other() {
     // TempMemoryIsChanged = true;                                     //
     // signal that temporary memory should be checked
     nextstmt = nextstmt_cache;
+    memcpy(tknbuf, outer_line, TKNBUF_SIZE);
 }
 
 void execute(const char *mycmd) {
