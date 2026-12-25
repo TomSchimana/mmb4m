@@ -55,6 +55,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../fonts/font_8x10.h"
 
 #include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 
 unsigned char* FontTable[FONT_TABLE_SIZE + 1] = {
     NULL, // Element 0 unused.
@@ -76,10 +78,30 @@ unsigned char* FontTable[FONT_TABLE_SIZE + 1] = {
     NULL,
 };
 
+static unsigned char *font_loaded = NULL;
+
+/** The built in fonts, kept when the first other one can take the place of one of them. */
+static unsigned char *font_builtin[FONT_BUILTIN_NBR + 1] = { NULL };
+
+static void font_keep_builtin() {
+    if (!font_builtin[1]) memcpy(font_builtin, FontTable, sizeof(font_builtin));
+}
+
 void font_clear_user_defined() {
+    font_keep_builtin();
+    memcpy(FontTable, font_builtin, sizeof(font_builtin));
     for (int i = FONT_BUILTIN_NBR + 1; i <= FONT_TABLE_SIZE; ++i) {
         FontTable[i] = NULL;
     }
+    free(font_loaded);
+    font_loaded = NULL;
+}
+
+void font_set_loaded(unsigned char *data) {
+    font_keep_builtin();
+    FontTable[FONT_LOADED] = data;
+    free(font_loaded);
+    font_loaded = data;
 }
 
 uint32_t font_width(uint32_t font) {

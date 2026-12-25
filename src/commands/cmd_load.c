@@ -45,10 +45,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../core/context.h"
 #include "../common/error.h"
+#include "../common/fonttbl.h"
 #include "../common/gif.h"
 #include "../common/graphics.h"
 #include "../common/image.h"
 #include "../common/parse.h"
+#include "../common/path.h"
 #include "../common/program.h"
 #include "../common/utility.h"
 #include "../core/commandtbl.h"
@@ -56,7 +58,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 /**
  * The row of an image's top: 0, the top of the surface, without an argument, whichever way y
@@ -104,10 +108,51 @@ static MmResult cmd_load_data(const char *p) {
     return kOk;
 }
 
-/** LOAD FONT file$ */
+/** Reads a font from a file that is laid out as DefineFont #8 is in a program. */
+static MmResult load_font_file(FILE *f) {
+    char line[STRINGSIZE];
+    int number = 0;
+    if (!fgets(line, sizeof(line), f) || strncasecmp(line, "DefineFont", 10) != 0
+            || sscanf(line + 10, " #%d", &number) != 1) {
+        return kSyntax;
+    }
+    if (number != FONT_LOADED) return mmresult_ex(kError, "Fonts load into #%d", FONT_LOADED);
+
+    // The first word: the number of characters, the first of them, height and width.
+    unsigned header = 0;
+    if (fscanf(f, "%8x", &header) != 1) return kSyntax;
+    const unsigned count = header >> 24, first = (header >> 16) & 0xFF;
+    const unsigned bits = ((header >> 8) & 0xFF) * (header & 0xFF);
+    if (first < 0x20) return mmresult_ex(kError, "Can't define non-printing characters");
+    if (count == 0 || bits == 0) return kSyntax;
+    if (bits % 8 != 0) return mmresult_ex(kError, "Height x width not divisible by 8");
+
+    const size_t words = (count * bits / 8 + 3) / 4;
+    uint32_t *font = calloc(words + 1, sizeof(uint32_t));
+    if (!font) return kOutOfMemory;
+    font[0] = header;
+    for (size_t i = 1; i <= words; ++i) {
+        unsigned word = 0;
+        if (fscanf(f, "%8x", &word) != 1) break;
+        font[i] = word;
+    }
+    font_set_loaded((unsigned char *) font);
+    return kOk;
+}
+
+/** LOAD FONT file$: replaces font 8 until the program ends. */
 static MmResult cmd_load_font(const char *p) {
-    ERROR_UNIMPLEMENTED("LOAD FONT");
-    return kUnimplemented;
+    getargs(&p, 1, DELIM_COMMA);
+    if (argc != 1) return kArgumentCount;
+    char *arg = GetTempStrMemory();
+    char filename[STRINGSIZE];
+    ON_FAILURE_RETURN(parse_filename(argv[0], arg, STRINGSIZE));
+    ON_FAILURE_RETURN(path_try_extension(arg, ".fnt", filename, sizeof(filename)));
+    FILE *f = fopen(filename, "r");
+    if (!f) return errno;
+    const MmResult result = load_font_file(f);
+    fclose(f);
+    return result;
 }
 
 /**

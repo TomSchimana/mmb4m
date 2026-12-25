@@ -52,8 +52,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 extern unsigned char* FontTable[];
 
-/** Clears user defined fonts. */
+/** The font LOAD FONT replaces. */
+#define FONT_LOADED  8
+
+/** Clears user defined fonts, also those that took the place of a built in one. */
 void font_clear_user_defined();
+
+/**
+ * Puts a font in the place of font FONT_LOADED.
+ *
+ * @param  data  From malloc(), the font table keeps it until it is cleared or replaced.
+ */
+void font_set_loaded(unsigned char *data);
 
 /** Gets the height of a font. */
 uint32_t font_height(uint32_t font);
