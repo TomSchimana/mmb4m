@@ -190,6 +190,9 @@ extern const char *nextstmt;                    // Pointer to the next statement
 /** The error "Stack overflow" if the C stack is nearly used up. */
 void mmbasic_check_stack(void);
 
+/** After compile_live has changed: evaluate() sees that by its check of the stack. */
+void mmbasic_set_evaluate_floor(void);
+
 extern const char *ep;                          // Pointer to the argument to a function
 
 extern const DelimType DELIM_COMMA[];

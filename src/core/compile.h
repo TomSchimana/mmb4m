@@ -35,6 +35,10 @@ struct CompiledStatement {
     const char *next;
 };
 
+// Inlined, what these do costs each statement and expression registers to save,
+// with OPTION COMPILE off too.
+#define COMPILE_APART __attribute__((noinline))
+
 /** Is there a translated program? Only between compile_start() and compile_stop(). */
 extern bool compile_live;
 
@@ -45,20 +49,20 @@ void compile_stop(void);
 void compile_start(void);
 
 /** The statement at p, or NULL if it is not of the program. */
-const CompiledStatement *compile_statement(const char *p);
+COMPILE_APART const CompiledStatement *compile_statement(const char *p);
 
 /** Runs a statement, or returns false: it has to run as text. */
-bool compile_run(const CompiledStatement *s);
+COMPILE_APART bool compile_run(const CompiledStatement *s);
 
 /**
  * evaluate() for a translated expression.
  *
  * @return  where evaluate() would end, or NULL if it has to be done as text.
  */
-const char *compile_evaluate(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, int *ta, int flags);
+COMPILE_APART const char *compile_evaluate(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, int *ta, int flags);
 
 /** makeargs() copies the argument at 'text' to 'copy'. */
-void compile_argument(const char *copy, const char *text);
+COMPILE_APART void compile_argument(const char *copy, const char *text);
 
 /** For MM.INFO$(COMPILE). */
 void compile_report(char *buf, size_t size);

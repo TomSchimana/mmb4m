@@ -106,9 +106,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define STACK_MARGIN (512 * 1024)
 static uintptr_t stack_floor = 0;
 static uintptr_t main_floor = 0;
+// What evaluate() compares with: stack_floor, or above every address while a
+// translated program is there. So one comparison finds both, and OPTION COMPILE
+// costs an expression nothing while it is off.
+static uintptr_t evaluate_floor = 0;
+
+void mmbasic_set_evaluate_floor(void) {
+    evaluate_floor = compile_live ? UINTPTR_MAX : stack_floor;
+}
 
 void mmbasic_stack_in_use(const char *thread_stack) {
     stack_floor = thread_stack ? (uintptr_t)thread_stack + STACK_MARGIN : main_floor;
+    mmbasic_set_evaluate_floor();
 }
 
 static void init_stack_floor(void) {
@@ -118,6 +127,7 @@ static void init_stack_floor(void) {
             && limit.rlim_cur > STACK_MARGIN) {
         main_floor = (uintptr_t)__builtin_frame_address(0) - (limit.rlim_cur - STACK_MARGIN);
         stack_floor = main_floor;
+        mmbasic_set_evaluate_floor();
     }
 #endif
 }
@@ -330,8 +340,8 @@ void ExecuteProgram(const char *p) {
         }
 
         if(*p) {                                                    // if p is pointing to a command
-            const CompiledStatement *compiled = compile_live ? compile_statement(p) : NULL;
-            if (compiled) {
+            const CompiledStatement *compiled = __builtin_expect(compile_live, 0) ? compile_statement(p) : NULL;
+            if (__builtin_expect(compiled != NULL, 0)) {
                 cmdline = compiled->cmdline;
                 nextstmt = compiled->next;
             } else {
@@ -357,9 +367,9 @@ void ExecuteProgram(const char *p) {
                         targ = T_CMD;
                         mmresult_clear();
                         if (mmb_profiling) profile_command(cmdtoken);
-                        if (!compiled || !compile_run(compiled)) commandtbl[cmdtoken].fptr();  // execute the command
+                        if (__builtin_expect(!compiled, 1) || !compile_run(compiled)) commandtbl[cmdtoken].fptr();  // execute the command
                         if (__builtin_expect(struct_write_back_count, 0)) struct_write_back(MyDepth);
-                    } else if (!compiled || !compile_run(compiled)) {
+                    } else if (__builtin_expect(!compiled, 1) || !compile_run(compiled)) {
                         if (!isnamestart(*p)) error("Invalid character: %", (int)(*p));
                         // it could be a defined command (subroutine)
                         i = compiled && compiled->sub >= 0 ? compiled->sub : FindSubFun(p, kSub);
@@ -1574,11 +1584,13 @@ const char *evaluate(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, int *
     int t = *ta;
     char *s = NULL;
 
-    if (compile_live) {
-        const char *end = compile_evaluate(p, fa, ia, sa, ta, flags);
-        if (end) return end;
+    if ((uintptr_t)__builtin_frame_address(0) < evaluate_floor) {
+        if (compile_live) {
+            const char *end = compile_evaluate(p, fa, ia, sa, ta, flags);
+            if (end) return end;
+        }
+        mmbasic_check_stack();
     }
-    mmbasic_check_stack();
 
     p = getvalue(p, fa, ia, &s, &o, &t);                            // get the left hand side of the expression, the operator is returned in o
     while(o != E_END) p = doexpr(p, fa, ia, &s, &o, &t);            // get the right hand side of the expression and evaluate the operator in o
@@ -1795,6 +1807,18 @@ const char *doexpr(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, Functio
 }
 
 /**
+ * Copies a function's argument into its fresh buffer. Apart from getvalue(), which
+ * then has fewer registers to save; for "x" the loop takes less than memcpy().
+ */
+__attribute__((noinline)) static void copy_argument(char *to, const char *from, size_t length) {
+    if (length > 4) {
+        memcpy(to, from, length);
+    } else {
+        for (size_t i = 0; i < length; i++) to[i] = from[i];
+    }
+}
+
+/**
  * Fetches a single value from the token stream.
  *
  * Reads the next atomic value starting at @p p and returns it together with
@@ -1938,7 +1962,7 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
                 p = getclosebracket(p);                                 // find the closing bracket
                 char *p2 = (char *) GetTempMemory(STRINGSIZE);          // this will last for the life of the command
                 ep = p2;
-                while (p1 != p) *p2++ = *p1++;
+                copy_argument(p2, p1, (size_t) (p - p1));
                 p++;
             } else {
                 p += tokensize(funtok);
@@ -2761,7 +2785,7 @@ void makeargs(const char **p, int maxargs, char *argbuf, char *argv[], int *argc
         if(!inarg) {
             if (*argc >= maxargs) ON_FAILURE_ERROR(kSyntax);
             argv[(*argc)++] = op;                                   // save the pointer for this arg
-            if (compile_live) compile_argument(op, tp);
+            if (__builtin_expect(compile_live, 0)) compile_argument(op, tp);
             inarg = true;
         }
 

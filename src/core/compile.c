@@ -243,6 +243,7 @@ static const char *pool_text(const char *p, size_t length) {
 
 void compile_stop(void) {
     compile_live = false;
+    mmbasic_set_evaluate_floor();
     (void) vartbl_symbols(false);
 }
 
@@ -276,6 +277,7 @@ void compile_start(void) {
     shadow = mode == kCompileShadow;
     shadow_text = false;
     compile_live = true;
+    mmbasic_set_evaluate_floor();
 }
 
 void compile_report(char *buf, size_t size) {
