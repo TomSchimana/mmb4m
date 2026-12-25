@@ -70,16 +70,20 @@ static int scan_for_delimiter(int start, const char *p, const char *delims, cons
                 i++;  // skip the quoted text
         }
     }
-    return i;
+    // fixed in PicoMite de4e7d4
+    // An opening quote as the last character must not take the end past the string.
+    return i > *(unsigned char *)p ? *(unsigned char *)p + 1 : i;
 }
 
 // syntax:  str$ = FIELD$(string1, nbr, string2, string3)
 //          find field nbr in string1 using the delimiters in string2 to separate the fields
 //          if string3 is present any chars quoted by chars in string3 will not be searched for delimiters
+//          if a space is one of the delimiters, a run of spaces is one delimiter, spaces at the start or end
+//          are not fields, and spaces next to another delimiter are part of it
 // Note: this operates on MMBasic strings
 void fun_field(void) {
     const char *p, *delims = "\1,", *quotes = "\0";
-    int fnbr, i, j, k;
+    int fnbr, i, j, k, len;
     getargs(&ep, 7, DELIM_COMMA);
     if (!(argc == 3 || argc == 5 || argc == 7)) ERROR_SYNTAX;
     p = getstring(argv[0]);                // the string containing the fields
@@ -89,13 +93,26 @@ void fun_field(void) {
     if (argc == 7) quotes = getstring(argv[6]);  // delimiters for quoted text
     sret = GetTempStrMemory();  // this will last for the life of the command
     targ = T_STR;
+    len = *(unsigned char *)p;
+    // fixed in PicoMite de4e7d4
+    const bool words = MInStr(delims, ' ');  // a space is a delimiter: FIELD$ splits words
     i = 1;
+    if (words) {
+        while (i <= len && p[i] == ' ') i++;  // spaces at the start are not a field
+    }
     while (--fnbr > 0) {
         i = scan_for_delimiter(i, p, delims, quotes);
-        if (i > *p) return;
+        if (i > len) return;
         i++;  // step over the delimiter
+        if (words) {
+            if (p[i - 1] == ' ') {
+                while (i <= len && p[i] == ' ') i++;           // the rest of a run of spaces
+                if (i <= len && MInStr(delims, p[i])) i++;     // one other delimiter after them
+            }
+            while (i <= len && p[i] == ' ') i++;               // and the spaces after that
+        }
     }
-    while (p[i] == ' ') i++;                       // trim leading spaces
+    while (i <= len && p[i] == ' ') i++;           // trim leading spaces
     j = scan_for_delimiter(i, p, delims, quotes);  // find the end of the field
     *sret = k = j - i;
     for (j = 1; j <= k; j++, i++) sret[j] = p[i];  // copy to the return string
