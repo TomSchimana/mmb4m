@@ -3169,11 +3169,13 @@ bool default_mode_valid(unsigned mode) {
 }
 
 // The mode a program starts in: OPTION DEFAULT MODE on the device it was set
-// for, else mode 1.
-static unsigned start_mode(void) {
+// for, else mode 1; and its depth, 8 or 16 bits, which only the CMM2 has.
+static unsigned start_mode(unsigned *bits) {
     const unsigned mode = (unsigned) mmb_options.default_mode;
-    return (mmb_features.has_cmd_mode && mode && mmb_options.default_mode_device == mmb_options.simulate
-            && default_mode_valid(mode)) ? mode : 1;
+    const bool valid = mmb_features.has_cmd_mode && mode && mmb_options.default_mode_device == mmb_options.simulate
+            && default_mode_valid(mode);
+    *bits = valid && mmb_features.has_cmd_page ? (unsigned) mmb_options.default_depth : 8;
+    return valid ? mode : 1;
 }
 
 MmResult SwitchPlatform(OptionsSimulate platform) {
@@ -3192,10 +3194,11 @@ MmResult SwitchPlatform(OptionsSimulate platform) {
     // Initialise graphics.
     if (mmb_features.graphics_type != kGraphicsTypeMmb4l) {
         ON_FAILURE_RETURN(graphics_init());  // NOP if already initialised.
-        const unsigned mode = start_mode();
-        if (graphics_mode != mode || graphics_mode_number() != mode || strcmp(mmb_features.device, old_features.device) != 0 ||
+        unsigned bits;
+        const unsigned mode = start_mode(&bits);
+        if (graphics_mode != mode || (mmb_features.has_cmd_page && graphics_cmm2_get_bits() != bits) || graphics_mode_number() != mode || strcmp(mmb_features.device, old_features.device) != 0 ||
             strcmp(mmb_features.platform, old_features.platform) != 0) {
-            ON_FAILURE_RETURN(graphics_set_mode(mode, 32, RGB_BLACK));
+            ON_FAILURE_RETURN(graphics_set_mode_cmm2_bits(mode, bits, RGB_BLACK));
         }
     }
 

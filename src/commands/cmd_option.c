@@ -447,7 +447,7 @@ static void cmd_option_default_mode(const char *p) {
         display_puts(mmresult_to_string(result));
         display_puts("\r\n");
     }
-    ON_FAILURE_ERROR(graphics_set_mode(mode, 32, RGB_BLACK));
+    ON_FAILURE_ERROR(graphics_set_mode_cmm2_bits(mode, depth, RGB_BLACK));
 }
 
 /** OPTION SCREEN KEYBOARD percent [, M], saved. */
