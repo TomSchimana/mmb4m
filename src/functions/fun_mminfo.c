@@ -453,9 +453,15 @@ static void mminfo_option(const char *p) {
         if (checkstring(p, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
     if (checkstring(p, "SSID")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
-    // Version 8's console size: not built yet.
-    if (checkstring(p, "HEIGHT")) ERROR_UNIMPLEMENTED("MM.INFO(OPTION HEIGHT)");
-    if (checkstring(p, "WIDTH")) ERROR_UNIMPLEMENTED("MM.INFO(OPTION WIDTH)");
+    // Version 8's console size, in characters: the terminal's, or the window's that PRINT goes to.
+    const bool want_height = checkstring(p, "HEIGHT") != NULL;
+    if (want_height || checkstring(p, "WIDTH")) {
+        int width = 0, height = 0;
+        ON_FAILURE_ERROR(display_get_size(false, &width, &height));
+        g_integer_rtn = want_height ? height : width;
+        g_rtn_type = T_INT;
+        return;
+    }
     for (const char *const *u = options_unimplemented; *u; u++) {
         if (checkstring(p, (char *) *u)) {
             char name[32];
@@ -783,11 +789,11 @@ static bool mminfo_is_hardware(const char *p) {
         "ADC DMA", "ADC", "BATTERY", "BIOS", "BLUETOOTH", "BOOT COUNT", "BOOT",
         "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "DEBUG", "FLASHTOP", "HARDWARE",
         "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "IP ADDRESS", "LCD320",
-        "LCDPANEL", "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
+        "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
         "OVERRUN", "PIN", "PIO RX DMA", "PIO TX DMA", "PSRAM",
         "PWM COUNT", "PWM DUTY", "PWM SLICE", "RESET", "RTC", "SCREENBUFF", "SCROLL",
         "SERIAL", "SPEAKER", "SPI SPEED", "STACK", "STACKPEAK", "SYSTEM HEAP",
-        "SYSTEM I2C", "SYSTICK", "TCP PORT", "TCP REQUEST", "TCPIP STATUS", "TELNET",
+        "SYSTICK", "TCP PORT", "TCP REQUEST", "TCPIP STATUS", "TELNET",
         "TLSHEAP", "TLSHEAPERR", "TLSHEAPMAX", "TOUCH", "UDP PORT", "USBDRIVE",
         "VALID CPUSPEED", "WIFI STATUS", "WRITEBUFF", NULL };
     for (const char *const *h = hardware; *h; h++) {
@@ -1000,6 +1006,53 @@ static void mminfo_mode(const char *p) {
     g_rtn_type = T_NBR;
 }
 
+/** MM.INFO(DISPLAY): the screen mode's number, 0 without modes. */
+static void mminfo_display(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_integer_rtn = graphics_mode;
+    g_rtn_type = T_INT;
+}
+
+/** MM.INFO(LCDPANEL): "MODE1" and so on, by which programs tell a screen with modes from a panel. */
+static void mminfo_lcdpanel(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    if (!mmb_features.has_cmd_mode) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    g_string_rtn = GetTempStrMemory();
+    snprintf(g_string_rtn, STRINGSIZE, "MODE%d", graphics_mode);
+    CtoM(g_string_rtn);
+    g_rtn_type = T_STR;
+}
+
+/** MM.INFO(SEARCH PATH), "" without one, and MM.INFO(SYSTEM I2C), of which there is none. */
+static void mminfo_text(const char *p, const char *text) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_string_rtn = GetTempStrMemory();
+    strcpy(g_string_rtn, text);
+    CtoM(g_string_rtn);
+    g_rtn_type = T_STR;
+}
+
+/**
+ * The CMM2's MM.INFO(PAGE ADDRESS n), (WRITE PAGE) and (FRAMEBUFFER): where the pixels are, 0 for a
+ * page that is not there. A pixel here is 32 bits in every mode, &HAARRGGBB.
+ */
+static void mminfo_pixels(const char *p, int id) {
+    if (!mmb_features.has_cmd_page) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_integer_rtn = graphics_surface_exists(id) ? (intptr_t) graphics_surfaces[id].pixels : 0;
+    g_rtn_type = T_INT;
+}
+
+/** The CMM2's MM.INFO(FRAMEH) and (FRAMEV): the size of its framebuffer, 0 without one. */
+static void mminfo_frame_size(const char *p, bool vertical) {
+    if (!mmb_features.has_cmd_page) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    const MmSurface *world = &graphics_surfaces[GRAPHICS_SURFACE_WORLD];
+    g_integer_rtn = !graphics_surface_exists(GRAPHICS_SURFACE_WORLD) ? 0
+            : vertical ? world->height : world->width;
+    g_rtn_type = T_INT;
+}
+
 /** MM.INFO(TIMEZONE): the hours from UTC in force now, daylight saving included; the host's. */
 static void mminfo_timezone(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
@@ -1171,6 +1224,25 @@ void fun_mminfo(void) {
         iret = graphics_page_count() > 0 ? graphics_page_count() - 1 : 0;
     } else if ((p = checkstring(ep, "MODE"))) {
         mminfo_mode(p);
+    } else if ((p = checkstring(ep, "DISPLAY"))) {
+        mminfo_display(p);
+    } else if ((p = checkstring(ep, "LCDPANEL"))) {
+        mminfo_lcdpanel(p);
+    } else if ((p = checkstring(ep, "SEARCH PATH"))) {
+        mminfo_text(p, mmb_options.search_path);
+    } else if ((p = checkstring(ep, "SYSTEM I2C"))) {
+        mminfo_text(p, "");
+    } else if ((p = checkstring(ep, "PAGE ADDRESS"))) {
+        const int last = graphics_page_count() > 0 ? graphics_page_count() - 1 : 0;
+        mminfo_pixels("", getint(p, 0, last));
+    } else if ((p = checkstring(ep, "WRITE PAGE"))) {
+        mminfo_pixels(p, graphics_current ? graphics_current->id : GRAPHICS_NONE);
+    } else if ((p = checkstring(ep, "FRAMEBUFFER"))) {
+        mminfo_pixels(p, GRAPHICS_SURFACE_WORLD);
+    } else if ((p = checkstring(ep, "FRAMEH"))) {
+        mminfo_frame_size(p, false);
+    } else if ((p = checkstring(ep, "FRAMEV"))) {
+        mminfo_frame_size(p, true);
     } else if ((p = checkstring(ep, "FAST TIME"))) {
         mminfo_fast_time(p);
     } else if ((p = checkstring(ep, "FONTCOUNT"))) {
@@ -1184,11 +1256,6 @@ void fun_mminfo(void) {
     } else if (mminfo_is_hardware(ep)) {
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {
-        // Version 8's selectors not built yet.
-        static const char *const unimplemented[] = {
-            "DISPLAY", "FRAMEBUFFER", "FRAMEH", "FRAMEV",
-            "PAGE ADDRESS", "SEARCH PATH", "WRITE PAGE", NULL };
-        error_if_unimplemented(ep, "MM.INFO(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");
     }
 }

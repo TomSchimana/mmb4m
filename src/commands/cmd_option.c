@@ -651,7 +651,15 @@ void cmd_option(void) {
         // As on the PicoMite: counts commands, SUBs and lines; END prints the report.
         const char *q;
         if ((q = checkstring(p, "ON"))) {
-            if (!parse_is_end(q)) ERROR_SYNTAX;
+            // The PicoMite's ", SAMPLE [, entries]" adds where its processor was: left out here.
+            if (*q == ',') {
+                q = checkstring(q + 1, "SAMPLE");
+                if (q && *q == ',') {
+                    (void) getint(q + 1, 256, 65536);
+                    q = "";
+                }
+            }
+            if (!q || !parse_is_end(q)) ERROR_SYNTAX;
             ON_FAILURE_ERROR(profile_enable(true));
         } else if ((q = checkstring(p, "OFF"))) {
             if (!parse_is_end(q)) ERROR_SYNTAX;
