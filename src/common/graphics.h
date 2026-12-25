@@ -227,6 +227,9 @@ MmGraphicsColour graphics_get_colour(const char *p, MMINTEGER lowest);
 /** Element n of an array of colours, of integers or else of floats. */
 MmGraphicsColour graphics_colour_at(const MMINTEGER *integers, const MMFLOAT *floats, int n);
 
+/** Waits for the next frame blanking, 60 times a second: fun_getscanline.c. */
+void frame_wait(void);
+
 /** OPTION Y_AXIS UP: y counts from the bottom row of a surface up. */
 extern bool graphics_y_up;
 

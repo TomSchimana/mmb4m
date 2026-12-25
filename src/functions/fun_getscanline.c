@@ -46,12 +46,26 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
 #include "../common/mmtime.h"
+#include "../core/thread.h"
+
+static const int64_t frame_ns = SECONDS_TO_NANOSECONDS(1) / 60;
+
+// Until GETSCANLINE next is past the last line that is seen, as PAGE COPY ..., B and FRAMEBUFFER WAIT do.
+void frame_wait(void) {
+    const int64_t blanking = frame_ns * 480 / 525;
+    const int64_t now = mmtime_now_ns();
+    const int64_t end = now - (now - blanking) % frame_ns + frame_ns;
+    while (mmtime_now_ns() < end) {
+        perform_background_tasks();
+        thread_poll(end);
+        mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(50));
+    }
+}
 
 // GETSCANLINE: the line the screen is at. A window has no beam, so it is worked out from the time:
 // 60 pictures a second, each with 525 lines for 480 that are seen, as VGA's 640x480 has them.
 // The PicoMite counts the lines of the 480, the others those of the mode.
 void fun_getscanline(void) {
-    const int64_t frame_ns = SECONDS_TO_NANOSECONDS(1) / 60;
     const bool picomite = !mmb_features.has_cmd_page
             && mmb_features.graphics_type == kGraphicsTypePicomiteVga;
     const int height = !picomite && graphics_current ? graphics_current->height : 480;

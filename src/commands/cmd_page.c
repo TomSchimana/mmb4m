@@ -64,16 +64,22 @@ static inline bool is_picomite_screen(void) {
 
 /** PAGE COPY src_id TO dst_id [, when] [, transparent] */
 static MmResult cmd_page_copy(const char *p) {
-    if (!is_picomite_screen()) return cmd_graphics_copy(p);
     const DelimType delim[] = { tokenTO, ',', 0 };
+    const char *all = p;
     getargs(&p, 7, delim);
     if (argc < 3 || argc % 2 == 0) return kArgumentCount;
+    const bool wait = has_arg(4) && toupper(*argv[4]) == 'B';
+    if (!is_picomite_screen()) {
+        if (wait) frame_wait();
+        return cmd_graphics_copy(all);
+    }
     MmSurfaceId from = -1, to = -1;
     ON_FAILURE_RETURN(parse_read_page(argv[0], &from));
     ON_FAILURE_RETURN(parse_write_page(argv[2], &to));
     if (has_arg(4) && !strchr("IBD", toupper(*argv[4]))) return kSyntax;
     MmGraphicsColour transparent = NO_TRANSPARENCY;
     if (has_arg(6) && (toupper(*argv[6]) == 'T' || *argv[6] == '1')) transparent = RGB_BLACK;
+    if (wait) frame_wait();
     return graphics_copy(&graphics_surfaces[from], &graphics_surfaces[to], transparent);
 }
 

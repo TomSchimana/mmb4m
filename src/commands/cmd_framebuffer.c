@@ -99,18 +99,16 @@ static MmResult cmd_framebuffer_copy(const char *p) {
     if (FAILED(result)) return result;
     MmSurface* dst_surface = &graphics_surfaces[dst_id];
 
-    // MMB4L ignores the background flag B for the moment.
-    bool background = false;
-    (void) background;  // Suppress unused variable warning
-
+    // B waits for the frame blanking; on an LCD it copies in the background, here at once.
+    bool wait = false;
     if (argc == 5) {
         const char *tp;
         if ((tp = checkstring(argv[4], "B"))) {
-            background = true;
+            wait = !is_lcd();
         } else { // Allow string expression.
             const char *s= getCstring(argv[4]);
             if (cstring_casecmp(s, "B") == 0) {
-                background = true;
+                wait = !is_lcd();
             } else {
                 return kSyntax;
             }
@@ -125,6 +123,7 @@ static MmResult cmd_framebuffer_copy(const char *p) {
         return kGraphicsReadAndWriteSurfaceSame;
     }
 
+    if (wait) frame_wait();
     return graphics_blit(0, 0, 0, 0, src_surface->width, src_surface->height, src_surface,
                          dst_surface, 0x0, -1);
 }
@@ -231,6 +230,7 @@ static MmResult cmd_framebuffer_merge(const char *p) {
     // Mode 1 has two colours and no transparent one: what is set in either buffer is set.
     const MmGraphicsColour transparent =
             has_arg(0) && graphics_mode != 1 ? framebuffer_transparent(argv[0]) : RGB_BLACK;
+    if (has_arg(2)) frame_wait();
     return graphics_merge(GRAPHICS_SURFACE_F2, 0, 0, w, h, transparent);
 }
 
@@ -253,8 +253,7 @@ static MmResult cmd_framebuffer_sync(const char *p) {
 static MmResult cmd_framebuffer_wait(const char *p) {
     skipspace(p);
     if (!parse_is_end(p)) return kUnexpectedText;
-    // Empty implementation for now.
-    // On the real PicoMiteVGA this waits until the start of the next frame blanking period.
+    frame_wait();
     return kOk;
 }
 
