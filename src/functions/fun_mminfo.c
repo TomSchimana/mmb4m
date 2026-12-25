@@ -407,15 +407,18 @@ static void mminfo_hpos(const char *p) {
 static void mminfo_line(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
     g_rtn_type = T_STR;
+    // As in version 8: the number of the line, "LIBRARY" for one of the
+    // library's, "UNKNOWN" at the prompt.
     g_string_rtn = GetTempStrMemory();
     int line;
     char file[STRINGSIZE];
     error_get_line_and_file(&line, file);
     if (line == -1) {
         strcpy(g_string_rtn, "UNKNOWN");
+    } else if (program_library_start && CurrentLinePtr >= program_library_start) {
+        strcpy(g_string_rtn, "LIBRARY");
     } else {
-        sprintf(g_string_rtn, "%d,", line);
-        if (FAILED(cstring_cat(g_string_rtn, file, STRINGSIZE))) ON_FAILURE_ERROR(kStringTooLong);
+        sprintf(g_string_rtn, "%d", line);
     }
     CtoM(sret);
 }

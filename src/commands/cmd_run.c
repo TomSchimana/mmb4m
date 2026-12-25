@@ -235,8 +235,15 @@ static void run_program(const char *filename, OptionsSimulate simulate, const Co
     ON_FAILURE_ERROR(PrepareProgram(true));
     if (context) ON_FAILURE_ERROR(context_restore(context));
     if (*ProgMemory != T_NEWLINE) return;  // no program to run
-    nextstmt = ProgMemory;
+    nextstmt = program_first_statement();
     RunDepth = ExecDepth;  // 1 from the prompt, 2 from AUTOSAVE's F2
+}
+
+/** Starts the program again from its first statement, for LIBRARY LOAD. */
+void cmd_run_again(void) {
+    char filename[STRINGSIZE];
+    strcpy(filename, CurrentFile);
+    run_program(filename, mmb_options.simulate, NULL);
 }
 
 /**

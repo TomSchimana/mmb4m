@@ -48,7 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdlib.h>
 #include <string.h>
 
-#include "../core/structs.h"
+#include "../core/vartbl.h"
 #include "cstring.h"
 #include "error.h"
 #include "exit_codes.h"
@@ -134,6 +134,11 @@ void error_get_line_and_file(int *line, char *file_path) {
 
         memcpy(file_path, pipe_pos, comma_pos - pipe_pos - 1);
         file_path[comma_pos - pipe_pos] = '\0';
+        if (strncmp(pipe_pos, "LIBRARY", 7) == 0 && !strchr(file_path, '.')) {
+            const int i = atoi(pipe_pos + 7);  // LIBRARY, LIBRARY2 ...
+            strcpy(file_path, program_library_files[i > 0 ? i - 1 : 0]);
+            return;
+        }
         char tmp[STRINGSIZE];
         MmResult result = path_get_parent(CurrentFile, tmp, STRINGSIZE);
         if (SUCCEEDED(result)) result = cstring_cat(tmp, "/", STRINGSIZE);

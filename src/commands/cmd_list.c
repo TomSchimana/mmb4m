@@ -79,7 +79,7 @@ static void ListProgram(const char *p, int all) {
     char *pp;
     int ListCnt = 1;
 
-    while(!(*p == 0 || *p == 0xff)) {                               // normally a LIST ends at the break so this is a safety precaution
+    while(!(*p == 0 || *p == 0xff) && p != program_library_start) {                               // normally a LIST ends at the break so this is a safety precaution
         if(*p == T_NEWLINE) {
             p = llist(b, p);                                        // otherwise expand the line
             pp = b;
@@ -110,7 +110,7 @@ static MmResult cmd_list_profile(const char *p) {
     char b[STRINGSIZE];
     char buf[64];
     int ListCnt = 1;
-    while (!(*q == 0 || *q == 0xff)) {
+    while (!(*q == 0 || *q == 0xff) && q != program_library_start) {
         if (*q == T_NEWLINE) {
             (void) profile_line_stats(q, &count, &ns);
             if (count) {

@@ -237,7 +237,7 @@ void cmd_edit(void) {
             *cmd_run_args = '\0';
             ON_FAILURE_ERROR(PrepareProgram(true));
             if (*ProgMemory == T_NEWLINE) {
-                nextstmt = ProgMemory;
+                nextstmt = program_first_statement();
                 RunDepth = ExecDepth;
             }
         }

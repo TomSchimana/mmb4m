@@ -90,6 +90,32 @@ MmResult program_get_inc_file(const char *parent_file, const char *filename, cha
 /** @return  kOk on success. */
 MmResult program_load_file(const char *filename);
 
+// The library, as in version 8: BASIC source that is in memory behind every
+// program, so that the program can use its SUBs, FUNCTIONs, fonts and DATA. Its
+// own statements run before the program's first. It is the file "library.bas"
+// in MMBasic's directory, or for one run the files LIBRARY LOAD ..., RAM names.
+
+#define MAX_LIBRARY_FILES  8
+
+/** Where the library starts in ProgMemory, NULL if there is none. */
+extern const char *program_library_start;
+
+/** Set by LIBRARY LOAD ..., RAM for the next program_load_file(), the same program again: its files stay the library. */
+extern bool program_library_keep;
+
+/** The files of LIBRARY LOAD ..., RAM. */
+extern char program_library_ram[MAX_LIBRARY_FILES][STRINGSIZE];
+extern int program_library_ram_count;
+
+/** The path of library.bas, which need not exist. */
+MmResult program_library_path(char *path, size_t size);
+
+/** The files in memory as the library: a line marked "LIBRARY" is from the first, "LIBRARY2" from the second. */
+extern char program_library_files[MAX_LIBRARY_FILES][STRINGSIZE];
+
+/** The statement a run starts with: the library's first, or the program's. */
+const char *program_first_statement(void);
+
 void program_list_csubs(int all);
 
 #endif

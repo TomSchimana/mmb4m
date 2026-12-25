@@ -118,6 +118,15 @@ static bool program_in_sub = false;  // Between a SUB or FUNCTION and its END ?
 
 static bool program_in_block = false;  // Within a /* */ comment ?
 
+const char *program_library_start = NULL;
+bool program_library_keep = false;
+char program_library_ram[MAX_LIBRARY_FILES][STRINGSIZE];
+int program_library_ram_count = 0;
+char program_library_files[MAX_LIBRARY_FILES][STRINGSIZE];
+
+/** Which of the library's files is being read, -1 for none. */
+static int program_library_index = -1;
+
 // fixed in PicoMite 1789f74
 // /* and */ are commands, as on the PicoMite: the two characters at p.
 static bool program_is_comment_mark(const char *p, const char *mark) {
@@ -255,12 +264,68 @@ static MmResult program_append_to_progmem(const char *src) {
 /**
  * The first line in the ProgramMemory should be a comment containing the CurrentFile.
  */
+static MmResult program_open_file(const char *filename);
+MmResult program_process_file();
+
 static MmResult program_append_header() {
     memset(inpbuf, 0, INPBUF_SIZE);
     sprintf(inpbuf, "'%s", CurrentFile);
     tokenise(false);
     MmResult result = program_append_to_progmem(tknbuf);
     return result;
+}
+
+MmResult program_library_path(char *path, size_t size) {
+    ON_FAILURE_RETURN(file_get_config_dir(path, size));
+    return file_append_path(path, "library.bas", size);
+}
+
+const char *program_first_statement(void) {
+    return program_library_start ? program_library_start : ProgMemory;
+}
+
+/** Reads the library into memory behind the program's END. */
+static MmResult program_append_library(void) {
+    program_library_start = NULL;
+    if (!program_library_keep) program_library_ram_count = 0;
+    program_library_keep = false;
+    int count = program_library_ram_count;
+    for (int i = 0; i < count; i++) strcpy(program_library_files[i], program_library_ram[i]);
+    if (count == 0) {
+        char path[PATH_MAX];
+        if (FAILED(program_library_path(path, sizeof(path))) || !path_exists(path)) {
+            errno = 0;  // no library is no error, and program_load_file() looks at it
+            return kOk;
+        }
+        ON_FAILURE_RETURN(cstring_cpy(program_library_files[0], path, STRINGSIZE));
+        count = 1;
+    }
+
+    // The program's file and number of lines are not the library's.
+    char program_file[STRINGSIZE];
+    strcpy(program_file, CurrentFile);
+    const int line_count = program_line_count;
+    const char *start = program_progmem_insert;
+    MmResult result = kOk;
+    for (int i = 0; i < count && SUCCEEDED(result); i++) {
+        result = program_open_file(program_library_files[i]);
+        if (FAILED(result)) break;
+        strcpy(program_library_files[i], CurrentFile);
+        program_library_index = i;
+        result = program_process_file();
+        program_library_index = -1;
+    }
+    strcpy(CurrentFile, program_file);
+    program_line_count = line_count;
+    ON_FAILURE_RETURN(result);
+
+    // Behind the library's last statement the program itself starts.
+    memset(inpbuf, 0, INPBUF_SIZE);
+    strcpy(inpbuf, "END LIBRARY");
+    tokenise(false);
+    ON_FAILURE_RETURN(program_append_to_progmem(tknbuf));
+    program_library_start = start;
+    return kOk;
 }
 
 static MmResult program_append_footer() {
@@ -270,6 +335,8 @@ static MmResult program_append_footer() {
     tokenise(false);
     MmResult result = program_append_to_progmem(tknbuf);
     if (FAILED(result)) return result;
+
+    ON_FAILURE_RETURN(program_append_library());
 
     // The program should be terminated by at least two zeroes (NOTE: it may already have one).
     // A terminating 0xFF may also be expected; it's not completely clear.
@@ -750,8 +817,14 @@ MmResult program_process_file() {
         if (*inpbuf) {
             // Append file and line-number.
             result = cstring_cat(inpbuf, "'|", STRINGSIZE);
-            if (program_file_stack->size > 1) {
-                if (SUCCEEDED(result)) result = cstring_cat(inpbuf, program_file_stack->head->filename, STRINGSIZE);
+            if (program_library_index >= 0 || program_file_stack->size > 1) {
+                // A library's lines carry a mark: its path could be too long for the line.
+                char mark[16];
+                sprintf(mark, program_library_index > 0 ? "LIBRARY%d" : "LIBRARY", program_library_index + 1);
+                if (SUCCEEDED(result)) {
+                    result = cstring_cat(inpbuf, program_library_index >= 0
+                            ? mark : program_file_stack->head->filename, STRINGSIZE);
+                }
                 if (SUCCEEDED(result)) result = cstring_cat(inpbuf, ",", STRINGSIZE);
             }
             if (SUCCEEDED(result)) result = cstring_cat_int64(inpbuf, first_line, STRINGSIZE);
@@ -1103,6 +1176,7 @@ MmResult program_load_file(const char *filename) {
 
     program_internal_alloc();
     program_line_count = 0;
+    program_library_start = NULL;
 
     MmResult result = program_open_file(filename2);
     if (SUCCEEDED(result)) result = program_append_header();

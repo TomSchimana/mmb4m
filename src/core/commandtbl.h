@@ -198,6 +198,8 @@ void cmd_troff(void);
 void cmd_tron(void);
 void cmd_unimplemented(void);
 void cmd_type(void);
+void cmd_library(void);
+void cmd_end_library(void);
 void cmd_chain(void);
 void cmd_var(void);
 void cmd_end_type(void);
