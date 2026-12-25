@@ -101,7 +101,7 @@ static int64_t nn_count(const uint16_t *dims) {
 }
 
 /** Do 'count' things of 'size' bytes at 'offset', a multiple of that, lie in 'limit' bytes? */
-static bool nn_fits(uint32_t offset, int64_t count, int size, uint32_t limit) {
+static bool nn_fits(uint64_t offset, int64_t count, int size, uint32_t limit) {
     return offset % size == 0 && offset <= limit && count <= (int64_t) (limit - offset) / size;
 }
 
@@ -121,6 +121,7 @@ static bool nn_layer_ok(const tml_head_t *h, uint32_t buf_size) {
             const int each = l->depth_mul ? 1 : in_c;  // the inputs one output is made of
             if (kernel < 1 || kernel > TM_MAX_KSIZE || out_c > TM_MAX_CSIZE) return false;
             if (kernel * (l->depth_mul ? out_c : in_c) > TM_MAX_KCSIZE) return false;
+            if (l->depth_mul > (uint32_t) out_c) return false;
             if (l->depth_mul && (int64_t) in_c * l->depth_mul < out_c) return false;
             if (kernel == 1 && ((h->out_dims[1] - 1) * l->stride_h >= h->in_dims[1]
                                 || (h->out_dims[2] - 1) * l->stride_w >= h->in_dims[2])) return false;
@@ -159,7 +160,9 @@ static bool nn_check_layers(size_t size) {
         const tml_head_t *h = (const tml_head_t *) p;
         if ((size_t) (end - p) < sizeof(*h) || h->size < sizeof(*h) || h->size % 4 || h->size > (size_t) (end - p)
                 || !nn_layer_ok(h, b->buf_size)) return false;
-        if (i == 0 && nn_count(h->in_dims) != nn_count(b->in_dims)) return false;
+        for (int j = 1; i == 0 && j < 4; ++j) {  // the first layer is run with the model's
+            if (h->in_dims[j] != b->in_dims[j]) return false;
+        }
         if (h->is_out) {
             if (nn.out) return false;
             nn.out = h;
@@ -171,7 +174,7 @@ static bool nn_check_layers(size_t size) {
     nn.outputs = (int) nn_count(nn.out->out_dims);
     // The outputs as floats go behind the output.
     return nn_fits(0, nn.inputs, 1, b->buf_size)
-            && (!b->out_deq || nn_fits(TM_ALIGN((size_t) nn.out->out_oft + nn.outputs), nn.outputs,
+            && (!b->out_deq || nn_fits(TM_ALIGN((uint64_t) nn.out->out_oft + nn.outputs), nn.outputs,
                                        sizeof(float), b->buf_size));
 }
 

@@ -108,6 +108,7 @@ void cmd_git_info(const char *p) {
 #endif
 #define TOKEN_FILE  "git-token"
 #define STATE_FILE  ".cmm2git"
+#define PART_FILE   STATE_FILE ".part"  // a file that is being written
 #define SECONDS     30L    // the longest wait for GitHub
 #define MAX_NAME    1000   // of a file's path in the repository
 #define MAX_PATH    (PATH_MAX + MAX_NAME + 16)
@@ -491,6 +492,11 @@ static const char *json_next(const char *p) {
     return *p == ',' ? json_space(p + 1) : NULL;
 }
 
+/** Did all of the array at p arrive? Something follows it, as it is part of an object. */
+static bool json_is_whole(const char *p) {
+    return *json_space(json_skip(p)) != '\0';
+}
+
 /*********************************************************************************
  Requests
 **********************************************************************************/
@@ -679,14 +685,15 @@ static void git_local_name(char *out, const char *path) {
 
 /** Can a file of the repository be here? None may be beside the folder, nor be GIT's own record or git's. */
 static bool git_name_ok(const char *path) {
-    if (strlen(path) >= MAX_NAME || !*path || strcmp(path, STATE_FILE) == 0) return false;
+    if (strlen(path) >= MAX_NAME || !*path) return false;
     for (const char *p = path; *p; ++p) {
-        if ((unsigned char) *p < 32 || *p == 127) return false;
+        if ((unsigned char) *p < 32 || *p == 127 || *p == '\\') return false;  // a '\' is a '/' to path.c
     }
     for (const char *p = path; ; ) {
         const size_t length = strcspn(p, "/");
         if (length == 0 || (length == 1 && *p == '.') || (length == 2 && strncmp(p, "..", 2) == 0)
-                || (length == 4 && strncasecmp(p, ".git", 4) == 0)) return false;
+                || (length == 4 && strncasecmp(p, ".git", 4) == 0)
+                || strncasecmp(p, STATE_FILE, sizeof(STATE_FILE) - 1) == 0) return false;
         if (!p[length]) return true;
         p += length + 1;
     }
@@ -734,9 +741,38 @@ static void git_hash_file(Entry *e) {
     git.file = NULL;
 }
 
+/** Is there anything of that name in the folder? */
+static bool git_is_there(const char *path) {
+    char name[MAX_PATH];
+    struct stat st;
+    git_local_name(name, path);
+    return lstat(name, &st) == 0;
+}
+
+/** A file of GitHub's cannot be where a folder is, unless that is empty. */
+static void git_make_room(const char *path) {
+    char name[MAX_PATH];
+    struct stat st;
+    git_local_name(name, path);
+    if (lstat(name, &st) != 0 || !S_ISDIR(st.st_mode)) return;
+    if (rmdir(name) != 0) git_fail("%.100s is a folder here, and a file on GitHub", path);
+}
+
+/** What is behind a symbolic link is not the repository's: stops if a folder of the path is one. */
+static void git_check_folders(const char *path) {
+    char name[MAX_PATH], folder[MAX_NAME];
+    struct stat st;
+    for (const char *p = strchr(path, '/'); p; p = strchr(p + 1, '/')) {
+        snprintf(folder, sizeof(folder), "%.*s", (int) (p - path), path);
+        git_local_name(name, folder);
+        if (lstat(name, &st) != 0) return;
+        if (S_ISLNK(st.st_mode)) git_fail("%.100s is a symbolic link here, and a folder on GitHub", folder);
+    }
+}
+
 /** Gets a file from GitHub and writes it as 'to' in the folder. Its line endings here, given those it had. */
 static char git_fetch(const RemoteEntry *r, const char *to, char eol) {
-    char path[STRINGSIZE * 2], name[MAX_PATH], parent[MAX_PATH], sha[41];
+    char path[STRINGSIZE * 2], name[MAX_PATH], parent[MAX_PATH], part[MAX_PATH], sha[41];
     snprintf(path, sizeof(path), "/repos/%s/git/blobs/%s", git.repo, r->sha);
     if (git_request("GET", path, NULL, "application/vnd.github.raw+json") != 200) {
         git_fail("%.80s: GitHub said %ld, %s", r->path, git.status, git_message());
@@ -751,9 +787,13 @@ static char git_fetch(const RemoteEntry *r, const char *to, char eol) {
     if (FAILED(path_get_parent(name, parent, sizeof(parent))) || FAILED(path_mkdir(parent))) {
         git_fail("Cannot make the folder of %.100s", to);
     }
-    FILE *file = fopen(name, "wb");
+    // Beside it first: what cannot be written whole changes nothing.
+    git_local_name(part, PART_FILE);
+    FILE *file = fopen(part, "wb");
     if (!file) git_fail("Cannot write %.100s", to);
     bool ok = true;
+    struct stat old;
+    if (lstat(name, &old) == 0 && S_ISREG(old.st_mode)) (void) fchmod(fileno(file), old.st_mode & 07777);
     if (eol == 'L') {
         for (size_t i = 0; ok && i < size; ++i) {
             if (data[i] == '\n') ok = fputc('\r', file) != EOF;
@@ -768,7 +808,11 @@ static char git_fetch(const RemoteEntry *r, const char *to, char eol) {
             (void) fchmod(fileno(file), st.st_mode | ((st.st_mode & 0444) >> 2));  // for those who can read it
         }
     }
-    if (fclose(file) != 0 || !ok) git_fail("Cannot write %.100s", to);
+    if (fclose(file) != 0) ok = false;
+    if (!ok || rename(part, name) != 0) {
+        (void) remove(part);
+        git_fail("Cannot write %.100s", to);
+    }
     return eol;
 }
 
@@ -901,6 +945,8 @@ static const char *git_commit_name(void) {
     return name;
 }
 
+static bool git_same_name(const char *a, const char *b);
+
 /** The files of a commit, into git.remote. How many are left out. */
 static int git_read_tree(const char *commit, char tree[41]) {
     char path[STRINGSIZE * 2], name[MAX_NAME + 100], type[16], mode[16];
@@ -916,7 +962,9 @@ static int git_read_tree(const char *commit, char tree[41]) {
     if (truncated && strncmp(truncated, "true", 4) == 0) {
         git_fail("The repository has more files than GitHub lists at once");
     }
-    for (const char *p = json_first(json_get(git.body.data, "tree")); p; p = json_next(p)) {
+    const char *list = json_get(git.body.data, "tree");
+    if (!list || *list != '[' || !json_is_whole(list)) git_fail("GitHub's list of the files is incomplete");
+    for (const char *p = json_first(list); p; p = json_next(p)) {
         json_string(json_get(p, "type"), type, sizeof(type));
         if (strcmp(type, "tree") == 0) continue;
         json_string(json_get(p, "path"), name, sizeof(name));
@@ -924,6 +972,9 @@ static int git_read_tree(const char *commit, char tree[41]) {
         const char *why = strcmp(type, "blob") != 0 ? "a submodule"
                 : strcmp(mode, "120000") == 0 ? "a symbolic link"
                 : !git_name_ok(name) ? "a name it cannot have here" : NULL;
+        for (int i = 0; !why && i < git.remote_count; ++i) {
+            if (git_same_name(git.remote[i].path, name)) why = "the same name here as another file";
+        }
         if (why) {
             git_say("  skipped: %s (%s)\r\n", name, why);
             ++skipped;
@@ -957,11 +1008,11 @@ static bool git_same_name(const char *a, const char *b) {
 }
 
 /** Is a file one that GIT does not send? */
-static bool git_ignored(const char *relative, const char *name) {
-    const size_t length = strlen(name);
-    return strcmp(relative, STATE_FILE) == 0 || strcmp(relative, STATE_FILE ".new") == 0
-            || strcmp(name, ".DS_Store") == 0                               // the Finder's
-            || (length > 7 && strcmp(name + length - 7, ".remote") == 0);   // PULL's copies of GitHub's
+static bool git_ignored(const char *name) {
+    size_t length = strlen(name);
+    while (length > 0 && isdigit((unsigned char) name[length - 1])) --length;
+    return strcmp(name, ".DS_Store") == 0                                   // the Finder's
+            || (length > 7 && strncmp(name + length - 7, ".remote", 7) == 0);  // PULL's copies of GitHub's
 }
 
 /** Adds the files under a directory that the record does not have; symbolic links are left out. */
@@ -971,10 +1022,14 @@ static int git_scan(const char *relative, int known) {
     git_local_name(path, relative);
     const int n = scandir(path, &list, NULL, alphasort);
     // Copied first: an error below would lose the list.
-    char **names = n > 0 ? GetTempMemory((size_t) n * sizeof(char *)) : NULL;
+    // In one block, as there are 256 at most.
+    size_t size = 0;
+    for (int i = 0; i < n; ++i) size += sizeof(char *) + strlen(list[i]->d_name) + 1;
+    char **names = n > 0 ? GetTempMemory((int) size) : NULL;
+    char *next = (char *) (names + max(n, 0));
     for (int i = 0; i < n; ++i) {
-        names[i] = GetTempMemory(strlen(list[i]->d_name) + 1);
-        strcpy(names[i], list[i]->d_name);
+        names[i] = strcpy(next, list[i]->d_name);
+        next += strlen(next) + 1;
         free(list[i]);
     }
     free(list);
@@ -982,7 +1037,7 @@ static int git_scan(const char *relative, int known) {
     for (int i = 0; i < n; ++i) {
         if (strcmp(names[i], ".") == 0 || strcmp(names[i], "..") == 0) continue;
         snprintf(name, sizeof(name), "%s%s%s", relative, *relative ? "/" : "", names[i]);
-        if (!git_name_ok(name) || git_ignored(name, names[i])) continue;
+        if (!git_name_ok(name) || git_ignored(names[i])) continue;
         git_local_name(path, name);
         struct stat st;
         if (lstat(path, &st) != 0) continue;
@@ -998,6 +1053,7 @@ static int git_scan(const char *relative, int known) {
             ++found;
         }
     }
+    if (names) ClearSpecificTempMemory(names);
     return found;
 }
 
@@ -1143,29 +1199,9 @@ static void git_pull(const char *p) {
     }
     git_read_tree(now, tree);
     git_say("Pulling %s, branch %s: %s to commit %.7s\r\n", git.repo, git.branch, git_commit_name(), now);
-    for (int i = 0; i < git.remote_count; ++i) {
-        const RemoteEntry *r = &git.remote[i];
-        Entry *e = git_find_entry(r->path);
-        if (e && strcmp(e->sha, r->sha) == 0) continue;  // the same on GitHub as it was
-        if (!e || e->state == 0) {                       // new or changed on GitHub alone
-            const char eol = git_fetch(r, r->path, e ? e->eol : '-');
-            git_say("  %s %s\r\n", e ? "updated:" : "new:    ", r->path);
-            if (!e) e = git_add_entry(r->path);
-            e->eol = eol;
-            ++updated;
-        } else if (e->state != 'D' && strcmp(e->newsha, r->sha) == 0) {
-            // the same change on both sides
-        } else {                                         // changed on both sides: GitHub's beside it
-            snprintf(remote_name, sizeof(remote_name), "%s.remote", r->path);
-            git_fetch(r, remote_name, e->eol);
-            git_say("  both changed: %s (GitHub's is %s)\r\n", r->path, remote_name);
-            ++conflicts;
-        }
-        strcpy(e->sha, r->sha);  // The next PUSH sends what this folder has.
-        e->exec = r->exec;
-        e->state = 0;
-    }
-    for (int i = 0; i < git.count; ++i) {                // what GitHub no longer has
+    for (int i = 0; i < git.count; ++i) git_check_folders(git.entries[i].path);
+    for (int i = 0; i < git.remote_count; ++i) git_check_folders(git.remote[i].path);
+    for (int i = 0; i < git.count; ++i) {                // first what GitHub no longer has: a new name may need its place
         Entry *e = &git.entries[i];
         bool there = !e->sha[0];
         for (int j = 0; !there && j < git.remote_count; ++j) there = strcmp(git.remote[j].path, e->path) == 0;
@@ -1180,6 +1216,33 @@ static void git_pull(const char *p) {
             git_say("  deleted on GitHub, changed here: %s (kept)\r\n", e->path);
         }
         e->sha[0] = '\0';
+    }
+    for (int i = 0; i < git.remote_count; ++i) {
+        const RemoteEntry *r = &git.remote[i];
+        Entry *e = git_find_entry(r->path);
+        if (e && strcmp(e->sha, r->sha) == 0) continue;  // the same on GitHub as it was
+        if (!e) git_make_room(r->path);
+        if (e ? e->state == 0 : !git_is_there(r->path)) {  // new or changed on GitHub alone
+            const char eol = git_fetch(r, r->path, e ? e->eol : '-');
+            git_say("  %s %s\r\n", e ? "updated:" : "new:    ", r->path);
+            if (!e) e = git_add_entry(r->path);
+            e->eol = eol;
+            ++updated;
+        } else if (e && e->state != 'D' && strcmp(e->newsha, r->sha) == 0) {
+            // the same change on both sides
+        } else {                                         // changed on both sides: GitHub's beside it
+            snprintf(remote_name, sizeof(remote_name), "%s.remote", r->path);
+            for (int n = 2; git_is_there(remote_name); ++n) {
+                snprintf(remote_name, sizeof(remote_name), "%s.remote%d", r->path, n);
+            }
+            git_fetch(r, remote_name, e ? e->eol : '-');
+            if (!e) e = git_add_entry(r->path);
+            git_say("  both changed: %s (GitHub's is %s)\r\n", r->path, remote_name);
+            ++conflicts;
+        }
+        strcpy(e->sha, r->sha);  // The next PUSH sends what this folder has.
+        e->exec = r->exec;
+        e->state = 0;
     }
     strcpy(git.commit, now);
     strcpy(git.tree, tree);
