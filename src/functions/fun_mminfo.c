@@ -806,12 +806,20 @@ static void mminfo_boot(const char *p) {
     g_rtn_type = T_STR;
 }
 
+/** MM.INFO(HARDWARE): not 0 on a CMM2 of the first generation, the one MM.DEVICE$ names under -s CMM2. */
+static void mminfo_hardware(const char *p) {
+    if (mmb_options.simulate != kSimulateCmm2) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_integer_rtn = 1;
+    g_rtn_type = T_INT;
+}
+
 // The PicoMite's and the CMM2's hardware, firmware memory and network: their
 // MM.INFO selectors stop with "Not supported on this platform".
 static bool mminfo_is_hardware(const char *p) {
     static const char *const hardware[] = {
         "ADC DMA", "ADC", "BATTERY", "BIOS", "BLUETOOTH", "BOOT COUNT",
-        "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "DEBUG", "FLASHTOP", "HARDWARE",
+        "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "DEBUG", "FLASHTOP",
         "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "IP ADDRESS", "LCD320",
         "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
         "OVERRUN", "PIN", "PIO RX DMA", "PIO TX DMA", "PSRAM",
@@ -1289,6 +1297,8 @@ void fun_mminfo(void) {
         mminfo_sample_playing(p);
     } else if (thread_mminfo(ep)) {
         // THREAD ..., STACK FREE
+    } else if ((p = checkstring(ep, "HARDWARE"))) {
+        mminfo_hardware(p);
     } else if (mminfo_is_hardware(ep)) {
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {
