@@ -2800,7 +2800,9 @@ void makeargs(const char **p, int maxargs, char *argbuf, char *argv[], int *argc
     if (expect_bracket && *tp != ')') ON_FAILURE_ERROR(kSyntax);
     while(op - 1 > argbuf && *(op-1) == ' ') --op;                  // trim any trailing spaces on the last argument
     *op = 0;                                                        // terminate the last argument
-    if (*argc == 0) argv[0] = op;                                   // no arguments: the first reads as empty
+    // fixed in PicoMite d33a1f9
+    // After a trailing delimiter, or with no arguments, the next one reads as empty.
+    if (*argc < maxargs) argv[*argc] = op;
 }
 
 
