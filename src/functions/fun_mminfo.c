@@ -70,6 +70,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/system.h"
 #include "../common/utility.h"
 
+#include "../commands/cmd_git.h"
 #include "../core/thread.h"
 
 extern char cmd_run_args[STRINGSIZE];
@@ -1150,6 +1151,8 @@ void fun_mminfo(void) {
         mminfo_fontwidth(p);
     } else if ((p = checkstring(ep, "GAMEPAD"))) {
         mminfo_gamepad(p);
+    } else if ((p = checkstring(ep, "GIT"))) {
+        cmd_git_info(p);
     } else if ((p = checkstring(ep, "HRES"))) {
         mminfo_hres(p, true);
     } else if ((p = checkstring(ep, "HPOS"))) {

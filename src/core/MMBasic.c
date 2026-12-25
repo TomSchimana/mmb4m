@@ -1159,7 +1159,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 // as IF (a) = b THEN does.
 static bool command_name_is_variable(int command, const char *after) {
     static const char *const own[] = { "Flags", "Case", "Rem", "Run", "Data" };
-    static const char *const arrays[] = { "NN", "Tile", "Type" };
+    static const char *const arrays[] = { "Git", "NN", "Tile", "Type" };
     const char *name = commandtbl[command].name;
     if (*after == '$' || *after == '%' || *after == '!') after++;
     skipspace(after);
