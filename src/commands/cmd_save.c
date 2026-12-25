@@ -43,6 +43,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/mmb4l.h"
+#include "../core/Commands.h"
+#include "../core/context.h"
 #include "../common/features.h"
 #include "../common/graphics.h"
 #include "../common/image.h"
@@ -149,6 +151,8 @@ static MmResult cmd_save_program(const char *p) {
     return result;
 }
 
+Context *mmb_saved_context = NULL;  // SAVE CONTEXT's
+
 void cmd_save(void) {
     MmResult result = kOk;
     const char *p;
@@ -194,8 +198,20 @@ void cmd_save(void) {
         result = cmd_save_jpg(p);
     } else if ((p = checkstring(cmdline, "DATA"))) {
         result = cmd_save_data(p);
-    } else if (checkstring(cmdline, "CONTEXT")) {
-        ERROR_UNIMPLEMENTED("SAVE CONTEXT");  // Version 8's, not built yet.
+    } else if ((p = checkstring(cmdline, "CONTEXT"))) {
+        // SAVE CONTEXT [CLEAR], as in version 8: the variables are put aside
+        // until LOAD CONTEXT, in memory; CLEAR then erases them.
+        const bool clear = checkstring(p, "CLEAR") != NULL;
+        if (!clear && !parse_is_end(p)) ERROR_SYNTAX;
+        ON_FAILURE_ERROR(context_save(&mmb_saved_context, false));
+        if (clear) {
+            // ClearVars(0) would also end the SUB this is in and free the
+            // temporary memory of the statements that called it.
+            vartbl_delete_all(0);
+            forindex = doindex = 0;
+            mmb_options.base = 0;
+            DimUsed = false;
+        }
     } else if (checkstring(cmdline, "PNG")) {
         ERROR_UNIMPLEMENTED("SAVE PNG");  // Version 8's, not built yet.
     } else {

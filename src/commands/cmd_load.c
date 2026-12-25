@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/mmb4l.h"
+#include "../core/context.h"
 #include "../common/error.h"
 #include "../common/graphics.h"
 #include "../common/image.h"
@@ -196,8 +197,12 @@ void cmd_load(void) {
         result = cmd_load_font(p);
     } else if ((p = checkstring(cmdline, "PNG"))) {
         result = cmd_load_png(p);
-    } else if (checkstring(cmdline, "CONTEXT")) {
-        ERROR_UNIMPLEMENTED("LOAD CONTEXT");  // Version 8's, not built yet.
+    } else if ((p = checkstring(cmdline, "CONTEXT"))) {
+        // LOAD CONTEXT [KEEP], as in version 8; KEEP leaves it for another time.
+        const bool keep = checkstring(p, "KEEP") != NULL;
+        if (!keep && !parse_is_end(p)) ERROR_SYNTAX;
+        ON_FAILURE_ERROR(context_restore(mmb_saved_context));
+        if (!keep) context_free(&mmb_saved_context);
     } else {
         result = cmd_load_default(cmdline);
     }

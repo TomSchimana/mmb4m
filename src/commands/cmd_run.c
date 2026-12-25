@@ -52,6 +52,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/program.h"
 #include "../common/utility.h"
 #include "../core/MMBasic.h"
+#include "../core/context.h"
 #include "../core/tokentbl.h"
 
 char cmd_run_args[STRINGSIZE];
@@ -219,6 +220,47 @@ MmResult cmd_run_parse_args(const char *p, OptionsSimulate *simulate, char *file
     return kOk;
 }
 
+/** Loads a program and starts it, with the variables in 'context' if there is one. */
+static void run_program(const char *filename, OptionsSimulate simulate, const Context *context) {
+    // The program is read with the keywords of the device it runs as: what
+    // one board alone has is a keyword only under its -s (keyword_on_device).
+    keyword_device = (simulate == kSimulateUnspecified) ? mmb_state.default_simulate : simulate;
+    bool trace_on_bak = TraceOn;
+    MmResult result = program_load_file(filename);
+    keyword_device = kSimulateUnspecified;
+    ON_FAILURE_ERROR(result);
+    ON_FAILURE_ERROR(ClearRuntime());
+    TraceOn = trace_on_bak;
+    ON_FAILURE_ERROR(SwitchPlatform(simulate));
+    ON_FAILURE_ERROR(PrepareProgram(true));
+    if (context) ON_FAILURE_ERROR(context_restore(context));
+    if (*ProgMemory != T_NEWLINE) return;  // no program to run
+    nextstmt = ProgMemory;
+    RunDepth = ExecDepth;  // 1 from the prompt, 2 from AUTOSAVE's F2
+}
+
+/**
+ * CHAIN file$ [, cmdline$], as in version 8: runs another program with the
+ * global variables of this one. A variable of a structure keeps the number of
+ * its TYPE, so the next program declares its TYPEs in the same order.
+ */
+void cmd_chain(void) {
+    if (ExecDepth > 1 && CurrentLinePtr) {
+        error_throw_ex(kError, "CHAIN is not possible in a FUNCTION");
+        return;
+    }
+    OptionsSimulate simulate = kSimulateUnspecified;
+    char filename[STRINGSIZE];
+    ON_FAILURE_ERROR(cmd_run_parse_args(cmdline, &simulate, filename, cmd_run_args));
+    if (!*filename) ERROR_SYNTAX;
+    if (simulate == kSimulateUnspecified) simulate = mmb_options.simulate;
+
+    static Context *context = NULL;  // Static, so that an error in the next program's text does not lose it.
+    ON_FAILURE_ERROR(context_save(&context, true));
+    run_program(filename, simulate, context);
+    context_free(&context);
+}
+
 void cmd_run(void) {
     // LOG_FN_ENTRY("cmdline=\"%s\"", cmdline);
 
@@ -253,20 +295,7 @@ void cmd_run(void) {
     simulate = kSimulatePicocalc;
 #endif
 
-    // The program is read with the keywords of the device it runs as: what
-    // one board alone has is a keyword only under its -s (keyword_on_device).
-    keyword_device = (simulate == kSimulateUnspecified) ? mmb_state.default_simulate : simulate;
-    bool trace_on_bak = TraceOn;
-    MmResult result = program_load_file(filename);
-    keyword_device = kSimulateUnspecified;
-    ON_FAILURE_ERROR(result);
-    ON_FAILURE_ERROR(ClearRuntime());
-    TraceOn = trace_on_bak;
-    ON_FAILURE_ERROR(SwitchPlatform(simulate));
-    ON_FAILURE_ERROR(PrepareProgram(true));
-    if (*ProgMemory != T_NEWLINE) return;  // no program to run
-    nextstmt = ProgMemory;
-    RunDepth = ExecDepth;  // 1 from the prompt, 2 from AUTOSAVE's F2
+    run_program(filename, simulate, NULL);
 
     RETURN_VOID();
 }
