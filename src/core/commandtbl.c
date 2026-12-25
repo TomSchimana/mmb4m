@@ -276,7 +276,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Ray",            T_CMD,              0, cmd_unimplemented },
     { "Refresh",        T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
     { "Slew",           T_CMD,              0, cmd_unimplemented },
-    { "SQL",            T_CMD,              0, cmd_unimplemented },
+    { "SQL",            T_CMD,              0, cmd_sql },
     { "Struct",         T_CMD,              0, cmd_struct },
     { "Thread",         T_CMD,              0, cmd_thread },
     { "Tile",           T_CMD,              0, cmd_unimplemented },

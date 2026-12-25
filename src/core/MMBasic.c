@@ -2944,6 +2944,7 @@ MmResult ClearRuntime(void) {
     }
 
     thread_end_all();
+    sql_close();
     ON_FAILURE_RETURN(gamepad_term());
     ON_FAILURE_RETURN(audio_term());
     ON_FAILURE_RETURN(gpio_term());

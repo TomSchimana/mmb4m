@@ -203,6 +203,9 @@ void cmd_end_library(void);
 void cmd_chain(void);
 void cmd_var(void);
 void cmd_end_type(void);
+void cmd_sql(void);
+/** Closes the database, if one is open. */
+void sql_close(void);
 void cmd_struct(void);
 void cmd_thread(void);
 void error_if_unimplemented(const char *p, const char *command, const char *const *names);
