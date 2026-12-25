@@ -54,6 +54,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string.h>
 #include <sys/types.h>
 
+#if !defined(_WIN32)
+#include <sys/resource.h>
+#endif
+
 #include <SDL_mutex.h>
 #include <SDL_thread.h>
 #include <SDL_timer.h>
@@ -90,6 +94,28 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 
 #define error error_throw_legacy
+
+// fixed in PicoMite f118978
+// An expression nested past the C stack is an error, not a crash: getvalue()
+// stops this far short of the end of the stack.
+#define STACK_MARGIN (512 * 1024)
+static uintptr_t stack_floor = 0;
+static uintptr_t main_floor = 0;
+
+void mmbasic_stack_in_use(const char *thread_stack) {
+    stack_floor = thread_stack ? (uintptr_t)thread_stack + STACK_MARGIN : main_floor;
+}
+
+static void init_stack_floor(void) {
+#if !defined(_WIN32)
+    struct rlimit limit;
+    if (getrlimit(RLIMIT_STACK, &limit) == 0 && limit.rlim_cur != RLIM_INFINITY
+            && limit.rlim_cur > STACK_MARGIN) {
+        main_floor = (uintptr_t)__builtin_frame_address(0) - (limit.rlim_cur - STACK_MARGIN);
+        stack_floor = main_floor;
+    }
+#endif
+}
 
 static bool is_other_hardware(const char *name, bool function);
 
@@ -181,6 +207,7 @@ MmResult InitBasic(void) {
 
     SDL_AtomicSet(&MMAbort, false);
     srand(0);  // seed the random generator with zero
+    init_stack_floor();
     ProgMemory[0] = '\0';
     ProgMemory[1] = '\0';
     ProgMemory[2] = '\0';
@@ -1777,6 +1804,8 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
     int t = T_NOTYPE;
     const char *tp;
     int i;
+
+    if ((uintptr_t)__builtin_frame_address(0) < stack_floor) error("Stack overflow");
 
     skipspace(p);
     if (*p >= C_BASETOKEN) { //don't waste time if not a built-in function

@@ -211,6 +211,9 @@ extern MmBasicState mmb_state;
 
 MmResult InitBasic(void);
 
+/** A thread's stack, at its lower end, is in use from now on; NULL: the main program's. */
+void mmbasic_stack_in_use(const char *thread_stack);
+
 int32_t FloatToInt32(MMFLOAT x);
 MMINTEGER FloatToInt64(MMFLOAT x);
 

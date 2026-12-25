@@ -383,6 +383,7 @@ static void context_out(Thread *t) {
 }
 
 static void context_in(Thread *t) {
+    mmbasic_stack_in_use(t->stack);
     nextstmt = t->nextstmt;
     cmdline = t->cmdline;
     CurrentLinePtr = t->current_line;
@@ -439,6 +440,7 @@ static void free_thread(Thread *t) {
 
 /** The main program runs on alone. */
 static void threads_off(void) {
+    mmbasic_stack_in_use(NULL);
     free_thread(threads[0]);
     threads[0] = cur = NULL;
     thread_active = false;
