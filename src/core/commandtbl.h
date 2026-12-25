@@ -82,6 +82,7 @@ void cmd_array_slice(void);
 void cmd_autosave(void);
 void cmd_bit(void);
 void cmd_bezier(void);
+void cmd_help(void);
 void cmd_mandelbrot(void);
 void cmd_blit(void);
 void cmd_box(void);
