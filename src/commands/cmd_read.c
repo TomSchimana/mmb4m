@@ -53,30 +53,25 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define ERROR_NOTHING_TO_RESTORE  error_throw_ex(kError, "Nothing to restore")
 #define ERROR_TOO_MANY_SAVES      error_throw_ex(kError, "Too many saves")
 
-// This odd number allows us to match the behavious of MMB4W.
-#define READ_STACK_SIZE  49
-
-static DataReadPointer cmd_read_stack[READ_STACK_SIZE] = { 0 };
-static DataReadPointer* cmd_read_sp = cmd_read_stack;
+DataReadState cmd_read_state = { 0 };
 
 void cmd_read_clear_cache() {
     assert(sizeof(DataReadPointer) == sizeof(MMINTEGER));
-    memset(cmd_read_stack, 0, sizeof(cmd_read_stack));
-    cmd_read_sp = cmd_read_stack;
+    memset(&cmd_read_state, 0, sizeof(cmd_read_state));
 }
 
 static void cmd_read_save(void) {
-    if (cmd_read_sp == cmd_read_stack + READ_STACK_SIZE) ERROR_TOO_MANY_SAVES;
-    cmd_read_sp->next_line_offset = NextDataLine - ProgMemory;
-    cmd_read_sp->next_data = NextData;
-    cmd_read_sp++;
+    if (cmd_read_state.count == READ_STACK_SIZE) ERROR_TOO_MANY_SAVES;
+    DataReadPointer *sp = &cmd_read_state.stack[cmd_read_state.count++];
+    sp->next_line_offset = NextDataLine - ProgMemory;
+    sp->next_data = NextData;
 }
 
 static void cmd_read_restore(void) {
-    if (cmd_read_sp == cmd_read_stack) ERROR_NOTHING_TO_RESTORE;
-    cmd_read_sp--;
-    NextDataLine = ProgMemory + cmd_read_sp->next_line_offset;
-    NextData = cmd_read_sp->next_data;
+    if (cmd_read_state.count == 0) ERROR_NOTHING_TO_RESTORE;
+    const DataReadPointer *sp = &cmd_read_state.stack[--cmd_read_state.count];
+    NextDataLine = ProgMemory + sp->next_line_offset;
+    NextData = sp->next_data;
 }
 
 /** Is this a(), all of the array findvar() just found, or pts().x ? */

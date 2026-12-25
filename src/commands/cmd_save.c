@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../core/Commands.h"
 #include "../core/context.h"
+#include "../core/thread.h"
 #include "../common/features.h"
 #include "../common/graphics.h"
 #include "../common/image.h"
@@ -203,6 +204,7 @@ void cmd_save(void) {
         // until LOAD CONTEXT, in memory; CLEAR then erases them.
         const bool clear = checkstring(p, "CLEAR") != NULL;
         if (!clear && !parse_is_end(p)) ERROR_SYNTAX;
+        thread_none();
         ON_FAILURE_ERROR(context_save(&mmb_saved_context, false));
         if (clear) {
             // ClearVars(0) would also end the SUB this is in and free the

@@ -125,6 +125,28 @@ bool struct_is_strided(const struct s_vartbl *var);
 /** Writes what a command at this depth changed in copies of members of arrays back to them. */
 void struct_write_back(int depth);
 
+// A copy of one member of all elements of an array, for a command that works
+// on an array of numbers or strings laid end to end.
+typedef struct {
+    char *base;      // The member in the first element.
+    char *copy;
+    char *original;  // The values as they were copied: only what a command changed is written back.
+    int count;
+    int stride;
+    int element;
+    int depth;       // ExecuteProgram()'s, of the command that made it.
+} StructCopy;
+
+/** The copies not written back yet; each thread has its own. */
+typedef struct {
+    StructCopy *copies;
+    int count;
+    int capacity;
+} StructWriteBack;
+
+/** Exchanges the running thread's with 'other'. */
+void struct_write_back_exchange(StructWriteBack *other);
+
 /** Forgets the copies made at this depth or deeper, after an error. */
 void struct_write_back_discard(int depth);
 

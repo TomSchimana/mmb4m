@@ -59,6 +59,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <SDL_timer.h>
 
 #include "structs.h"
+#include "thread.h"
 #include "MMBasic.h"
 #include "Commands.h"
 #include "commandtbl.h"
@@ -231,6 +232,10 @@ void ExecuteProgram(const char *p) {
                 // looks like it has duplication with cmd_trace.c#TraceLines()
                 char buf[STRINGSIZE], buff[10];
                 display_puts("[");
+                if (thread_current) {
+                    snprintf(buff, sizeof(buff), "#%d:", thread_current);
+                    display_puts(buff);
+                }
                 memcpy(buf, p, STRINGSIZE);
                 char *ename, *cpos = NULL;
                 // fixed in PicoMite 6aa8870
@@ -333,6 +338,7 @@ void ExecuteProgram(const char *p) {
                 }
                 if (TempMemoryIsChanged) ClearTempMemory();          // at the end of each command we need to clear any temporary string vars
                 perform_background_tasks_after_statement();
+                if (__builtin_expect(thread_active, 0)) thread_schedule();
                 interrupt_check();                                  // check for an MMBasic interrupt and handle it
             }
             p = nextstmt;
@@ -2937,6 +2943,7 @@ MmResult ClearRuntime(void) {
         mmb_state.default_simulate = kSimulateMmb4l;
     }
 
+    thread_end_all();
     ON_FAILURE_RETURN(gamepad_term());
     ON_FAILURE_RETURN(audio_term());
     ON_FAILURE_RETURN(gpio_term());
@@ -3467,6 +3474,7 @@ const char *GetIntAddress(const char *p) {
         if (SUCCEEDED(result)) result = funtbl_find(name, kLabel | kSub, &fun_idx);
         switch (result) {
             case kOk:
+                thread_interrupt_own(funtbl[fun_idx].addr);
                 return funtbl[fun_idx].addr;
             case kNameTooLong:
                 error_throw_ex(result, "Label/subroutine name too long");
@@ -3695,7 +3703,7 @@ typedef struct {
     int64_t start_ns;
     int64_t line_start_ns;
     int line_offset;            // -1 before the first line
-    struct { int index; int level; int64_t start_ns; int64_t child_ns; } stack[MAXGOSUB];
+    ProfileFrame *stack;        // [MAXGOSUB], each thread's own: profile_exchange()
     int depth;
 } Profile;
 
@@ -3756,10 +3764,24 @@ void profile_command(CommandToken cmd) {
     if (cmd < commandtbl_size) profile.cmd_count[cmd]++;
 }
 
+/** Exchanges the running thread's part with 'other'. The time a thread does not run is nobody's. */
+void profile_exchange(ProfileThread *other) {
+    const int64_t now = mmtime_now_ns();
+    if (profile.line_offset >= 0) profile.line_ns[profile.line_offset] += now - profile.line_start_ns;
+    const ProfileThread mine = { profile.stack, profile.depth, profile.line_offset, now };
+    profile.stack = other->stack;
+    profile.depth = other->depth;
+    profile.line_offset = other->depth || other->left_ns ? other->line_offset : -1;
+    profile.line_start_ns = now;
+    for (int i = 0; i < profile.depth; i++) profile.stack[i].start_ns += now - other->left_ns;
+    *other = mine;
+}
+
 /** A SUB or FUNCTION is entered at call depth 'level' (gosubindex after the push). */
 void profile_sub_enter(int index, int level) {
     while (profile.depth > 0 && profile.stack[profile.depth - 1].level >= level) profile.depth--;
     if (profile.depth >= MAXGOSUB || index < 0 || index >= MAXSUBFUN) return;
+    if (!profile.stack && !(profile.stack = calloc(MAXGOSUB, sizeof(ProfileFrame)))) return;
     profile.statements++;
     profile.user_subs++;
     profile.sub_calls[index]++;

@@ -100,7 +100,7 @@ struct s_vartbl {                                     // structure of the variab
 #define LEVEL_LOW(l)   ((uint8_t) ((l) <= 255 ? (l) : ((l) - 1) % 255 + 1))
 #define LEVEL_HIGH(l)  ((uint8_t) ((l) <= 255 ? 0 : ((l) - 1) / 255))
 
-/** The level of a variable. */
+/** The level of a variable; those of a thread are from LEVELS_PER_THREAD times its number. */
 static inline int vartbl_level(const struct s_vartbl *var) {
     return var->level_high * 255 + var->level;
 }
@@ -206,7 +206,8 @@ void vartbl_delete(int var_idx);
  * @brief  Deletes all variables of a given 'level' or above from the
  *         variable table.
  *
- * @param  level  variables of this level and above will be deleted.
+ * @param  level  variables of this level and above will be deleted, but
+ *                not those of another thread, see thread.h.
  *                A value of 0 deletes all variables including globals
  *                (which by definition are of level 0).
  */

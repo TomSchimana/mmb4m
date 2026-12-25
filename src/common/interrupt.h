@@ -147,6 +147,12 @@ void interrupt_pause(const char *return_stmt);
  */
 bool interrupt_pause_needs_resuming(void);
 
+/** Sets the flag interrupt_pause_needs_resuming() checks; each thread has its own. */
+void interrupt_set_pause_flag(bool flag);
+
+/** After interrupt_check() found one: the routine returns to 'return_stmt'. */
+void interrupt_return_to(const char *return_stmt);
+
 /**
  * Enables the interrupt of a serial port.
  *

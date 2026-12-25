@@ -57,12 +57,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "serial.h"
 #include "utility.h"
 #include "../core/commandtbl.h"
+#include "../core/thread.h"
 
 #define ERROR_NOT_AN_INTERRUPT  error_throw_ex(kError, "Not in interrupt")
 #define ERROR_TOO_MANY_SUBS     error_throw_ex(kError, "Too many SUBs for interrupt")
 #define WINDOW_EVENT_QUEUE_CAPACITY  10
 
 #define skipelement(x)  while(*x) x++
+
+// Whether the thread an interrupt belongs to can take it now; otherwise it stays due.
+#define MAY(routine)  (!thread_active || thread_interrupt_may(routine))
 
 typedef struct {
     int64_t due_ns;
@@ -150,6 +154,10 @@ bool interrupt_running() {
 }
 
 static bool handle_interrupt(const char *interrupt_address) {
+    interrupt_count++;  // it stays due until the thread it belongs to takes it
+    if (!thread_interrupt_here(interrupt_address, interrupt_address)) return false;
+    interrupt_count--;
+
     LocalIndex++;  // IRETURN will decrement this unless the interrupt routine is a SUB in which
                    // case exiting the SUB decrements it.
     mmb_error_state_ptr = &interrupt_error_state;                 // Swap to the interrupt error state
@@ -181,6 +189,17 @@ static inline void interrupt_add_local_integer_const(const char *name, MMINTEGER
     ON_FAILURE_ERROR(vartbl_add(name, T_INT | T_CONST | T_IMPLIED, LocalIndex, NULL, 0,
                                   &var_idx));
     vartbl[var_idx].val.i = value;
+}
+
+/** Handed to the thread a window's routine belongs to. */
+static const char WINDOW_EVENT[] = "";
+
+/** The routine of the window the oldest event is for, or NULL. */
+static const char *window_event_routine(void) {
+    SDL_WindowEvent event;
+    memcpy(&event, interrupt_window_event_queue.front, sizeof(event));
+    const MmSurfaceId id = graphics_find_window(event.windowID);
+    return graphics_surface_exists(id) ? graphics_surfaces[id].interrupt_addr : NULL;
 }
 
 static bool handle_window_interrupt() {
@@ -271,16 +290,30 @@ bool interrupt_check(void) {
     // Quick exit if no interrupts have been set.
     if (interrupt_count < 1) return false;
 
+    // An interrupt that another thread found for this one.
+    const char *handed_over = thread_active ? thread_interrupt_take() : NULL;
+    if (handed_over) {
+        interrupt_count--;
+        if (handed_over == WINDOW_EVENT) {
+            if (!queue_is_empty(&interrupt_window_event_queue)) (void) handle_window_interrupt();
+            if (interrupt_return_stmt != NULL) return true;
+            thread_interrupt_done();  // an event nobody asked for
+            return false;
+        }
+        return handle_interrupt(handed_over);
+    }
+
     // Skip interrupt processing if we are already processing an interrupt or are in immediate mode.
     if (interrupt_return_stmt != NULL || CurrentLinePtr == NULL) return false;
 
     // Check for an ON KEY loc interrupt.
-    if (interrupt_any_key_addr && keybuf_count()) {
+    if (interrupt_any_key_addr && keybuf_count() && MAY(interrupt_any_key_addr)) {
         return handle_interrupt(interrupt_any_key_addr);
     }
 
     // Check for an ON KEY ascii_code%, handler_sub() interrupt.
-    if (interrupt_specific_key_addr && SDL_AtomicGet(&interrupt_specific_key_pressed)) {
+    if (interrupt_specific_key_addr && SDL_AtomicGet(&interrupt_specific_key_pressed)
+            && MAY(interrupt_specific_key_addr)) {
         SDL_AtomicSet(&interrupt_specific_key_pressed, false);
         return handle_interrupt(interrupt_specific_key_addr);
     }
@@ -289,7 +322,8 @@ bool interrupt_check(void) {
 
     // Check for MATH PID channels, first as on the PicoMite.
     for (int i = 1; i <= MAX_PID_CHANNELS; ++i) {
-        if (interrupt_pid[i].active && now_ns >= interrupt_pid[i].due_ns) {
+        if (interrupt_pid[i].active && now_ns >= interrupt_pid[i].due_ns
+                && MAY(interrupt_pid[i].interrupt_addr)) {
             interrupt_pid[i].due_ns = now_ns + interrupt_pid[i].period_ns;
             return handle_interrupt(interrupt_pid[i].interrupt_addr);
         }
@@ -303,7 +337,8 @@ bool interrupt_check(void) {
         //         interrupt_ticks[i].period_ns,
         //         interrupt_ticks[i].due_ns,
         //         interrupt_ticks[i].interrupt_addr);
-        if (now_ns >= interrupt_ticks[i].due_ns) {
+        if (now_ns >= interrupt_ticks[i].due_ns
+                && (interrupt_ticks[i].paused || MAY(interrupt_ticks[i].interrupt_addr))) {
             interrupt_ticks[i].due_ns += interrupt_ticks[i].period_ns;
             if (!interrupt_ticks[i].paused) {
                 return handle_interrupt(interrupt_ticks[i].interrupt_addr);
@@ -316,18 +351,27 @@ bool interrupt_check(void) {
         SerialRxStruct *entry = &(interrupt_serial_rx[i]);
         if (entry->interrupt_addr
                 && (entry->ch ? serial_rx_queue_contains(i, (char) entry->ch)
-                              : serial_rx_queue_size(i) >= entry->count)) {
+                              : serial_rx_queue_size(i) >= entry->count)
+                && MAY(entry->interrupt_addr)) {
             return handle_interrupt(entry->interrupt_addr);
         }
     }
 
     // Check for window interrupts.
-    if (!queue_is_empty(&interrupt_window_event_queue)) handle_window_interrupt();
+    if (!queue_is_empty(&interrupt_window_event_queue)) {
+        const char *routine = thread_active ? window_event_routine() : NULL;
+        if (MAY(routine)) {
+            interrupt_count++;  // it stays due until the thread it belongs to takes it
+            if (!thread_interrupt_here(routine, WINDOW_EVENT)) return false;
+            interrupt_count--;
+            handle_window_interrupt();
+        }
+    }
 
     // All other interrupts.
     for (size_t i = 0; i < kInterruptLast; ++i) {
         Interrupt *interrupt = interrupt_list + i;
-        if (interrupt->fn && interrupt->fired) {
+        if (interrupt->fn && interrupt->fired && MAY(interrupt->fn)) {
             interrupt->fired = false;
             return handle_interrupt(interrupt->fn);
         }
@@ -354,6 +398,7 @@ void interrupt_return(void) {
     // end of a FUNCTION's statement, deeper than the SKIP, it is not.
     if (mmb_error_state_ptr->skip > 0 && ExecDepth <= mmb_error_state_ptr->skip_depth)
         mmb_error_state_ptr->skip++;
+    thread_interrupt_done();
 }
 
 void interrupt_disable_any_key() {
@@ -443,6 +488,14 @@ bool interrupt_pause_needs_resuming(void) {
     bool result = interrupt_pause_flag;
     interrupt_pause_flag = false;
     return result;
+}
+
+void interrupt_set_pause_flag(bool flag) {
+    interrupt_pause_flag = flag;
+}
+
+void interrupt_return_to(const char *return_stmt) {
+    interrupt_return_stmt = return_stmt;
 }
 
 void interrupt_enable_serial_rx(int fnbr, int64_t count, int ch, const char *interrupt_addr) {

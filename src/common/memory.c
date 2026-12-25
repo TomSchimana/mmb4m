@@ -63,7 +63,7 @@ bool memory_initialised = false;
 // memory for the program
 char ProgMemory[PROG_FLASH_SIZE];
 
-static uint32_t *mmap;
+static uint32_t *memory_map;
 static size_t memory_map_size;
 static char *MMHeap;
 static size_t memory_heap_size;
@@ -81,7 +81,7 @@ static size_t memory_min_free;
 // arrays used to track temporary strings
 char *StrTmp[MAXTEMPSTRINGS];           // used to track temporary string space on the heap
 int16_t StrTmpLocalIndex[MAXTEMPSTRINGS];  // used to track the LocalIndex for each temporary string space on the heap
-static int StrTmpIndex = 0;             // the next free entry: StrTmp[] is a stack, as on the PicoMite
+int StrTmpIndex = 0;             // the next free entry: StrTmp[] is a stack, as on the PicoMite
 bool TempMemoryIsChanged = false;       // used to prevent unnecessary scanning of strtmp[]
 
 // Defined in "core/MMBasic.c"
@@ -117,9 +117,9 @@ static void memory_free_aligned(void *ptr) {
 
 static void memory_release(void) {
     memory_free_aligned(MMHeap);
-    free(mmap);
+    free(memory_map);
     MMHeap = NULL;
-    mmap = NULL;
+    memory_map = NULL;
     memory_heap_size = 0;
     memory_map_size = 0;
     memory_initialised = false;
@@ -133,7 +133,7 @@ MmResult memory_clear_heap(void) {
     if (!memory_initialised) {
         return INTERNAL_FAULT_EX("memory module not initialised");
     }
-    memset(mmap, 0, memory_map_size * sizeof(*mmap));
+    memset(memory_map, 0, memory_map_size * sizeof(*memory_map));
     for (size_t i = 0; i < MAXTEMPSTRINGS; i++) StrTmp[i] = NULL;
     StrTmpIndex = 0;
     MBitsSet((char *) RAMEND, PUSED | PLAST);
@@ -160,9 +160,9 @@ MmResult memory_init(size_t heap_size) {
     memory_heap_size = heap_size;
     memory_map_size = ((heap_size / PAGESIZE) / PAGESPERWORD) + 1;
     MMHeap = memory_allocate_aligned(memory_heap_size);
-    mmap = calloc(memory_map_size, sizeof(*mmap));
+    memory_map = calloc(memory_map_size, sizeof(*memory_map));
 
-    if (MMHeap == NULL || mmap == NULL) {
+    if (MMHeap == NULL || memory_map == NULL) {
         memory_release();
         return mmresult_ex(kOutOfSystemMemory, "failed to allocate %zu-byte heap", heap_size);
     }
@@ -333,7 +333,7 @@ static unsigned int MBitsGet(void *addr) {
     unsigned int i, *p;
     // addr -= (int)MMHeap;
     uintptr_t addrx = (uintptr_t)addr - (uintptr_t)MMHeap;
-    p = &mmap[(addrx / PAGESIZE) / PAGESPERWORD];  // point to the word in the memory map
+    p = &memory_map[(addrx / PAGESIZE) / PAGESPERWORD];  // point to the word in the memory map
     i = (((addrx / PAGESIZE)) & (PAGESPERWORD - 1)) * PAGEBITS;  // get the position of the bits in the word
     return (*p >> i) & ((1 << PAGEBITS) - 1);
 }
@@ -342,7 +342,7 @@ static void MBitsSet(void *addr, int bits) {
     unsigned int i, *p;
     // addr -= (int)MMHeap;
     uintptr_t addrx = (uintptr_t)addr - (uintptr_t)MMHeap;
-    p = &mmap[(addrx / PAGESIZE) / PAGESPERWORD];  // point to the word in the memory map
+    p = &memory_map[(addrx / PAGESIZE) / PAGESPERWORD];  // point to the word in the memory map
     i = (((addrx / PAGESIZE)) & (PAGESPERWORD - 1)) * PAGEBITS;  // get the position of the bits in the word
     *p = (bits << i) | (*p & (~(((1 << PAGEBITS) - 1) << i)));
 }

@@ -67,6 +67,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/system.h"
 #include "../common/utility.h"
 
+#include "../core/thread.h"
+
 extern char cmd_run_args[STRINGSIZE];
 
 static void mminfo_architecture(const char *p) {
@@ -94,7 +96,7 @@ static void mminfo_bcolour(const char *p) {
 
 static void mminfo_calldepth(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
-    g_integer_rtn = LocalIndex;
+    g_integer_rtn = LocalIndex % LEVELS_PER_THREAD;
     g_rtn_type = T_INT;
 }
 
@@ -753,8 +755,7 @@ static void mminfo_vpos(const char *p) {
 }
 
 // The PicoMite's and the CMM2's hardware, firmware memory and network: their
-// MM.INFO selectors stop with "Not supported on this platform". STACK FREE,
-// the V8 threads' selector, is not the hardware's STACK.
+// MM.INFO selectors stop with "Not supported on this platform".
 static bool mminfo_is_hardware(const char *p) {
     static const char *const hardware[] = {
         "ADC DMA", "ADC", "BATTERY", "BIOS", "BLUETOOTH", "BOOT COUNT", "BOOT",
@@ -767,7 +768,6 @@ static bool mminfo_is_hardware(const char *p) {
         "SYSTEM I2C", "SYSTICK", "TCP PORT", "TCP REQUEST", "TCPIP STATUS", "TELNET",
         "TLSHEAP", "TLSHEAPERR", "TLSHEAPMAX", "TOUCH", "UDP PORT", "USBDRIVE",
         "VALID CPUSPEED", "WIFI STATUS", "WRITEBUFF", NULL };
-    if (checkstring(p, "STACK FREE")) return false;
     for (const char *const *h = hardware; *h; h++) {
         if (checkstring(p, (char *) *h)) return true;
     }
@@ -1128,14 +1128,15 @@ void fun_mminfo(void) {
         mminfo_fast_time(p);
     } else if ((p = checkstring(ep, "FONTCOUNT"))) {
         mminfo_fontcount(p);
+    } else if (thread_mminfo(ep)) {
+        // THREAD ..., STACK FREE
     } else if (mminfo_is_hardware(ep)) {
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {
         // Version 8's selectors not built yet.
         static const char *const unimplemented[] = {
             "BBC BUFFER", "DISPLAY", "FLASH", "FRAMEBUFFER", "FRAMEH", "FRAMEV", "MAX PAGES",
-            "PAGE ADDRESS", "SAMPLE PLAYING", "SEARCH PATH", "STACK FREE", "THREAD",
-            "TILE HEIGHT", "WRITE PAGE", NULL };
+            "PAGE ADDRESS", "SAMPLE PLAYING", "SEARCH PATH", "TILE HEIGHT", "WRITE PAGE", NULL };
         error_if_unimplemented(ep, "MM.INFO(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");
     }

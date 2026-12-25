@@ -63,6 +63,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/program.h"
 #include "../common/prompt.h"
 #include "../core/Commands.h"
+#include "../core/thread.h"
 
 void cmd_run_again(void);
 
@@ -328,6 +329,7 @@ static void library_load(const char *p) {
 }
 
 void cmd_library(void) {
+    thread_main_only();
     const char *p;
     if ((p = checkstring(cmdline, "LOAD"))) library_load(p);
     else if (checkstring(cmdline, "SAVE")) library_save();

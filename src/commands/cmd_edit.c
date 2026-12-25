@@ -54,6 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/path.h"
 #include "../common/program.h"
 #include "../common/utility.h"
+#include "../core/thread.h"
 
 #define CMD_SIZE  (STRINGSIZE * 2)
 
@@ -132,6 +133,7 @@ static MmResult delete_if_empty(char *file_path) {
 extern char cmd_run_args[STRINGSIZE];
 
 void cmd_edit(void) {
+    thread_main_only();
     // Check if the first argument overides the EDITOR option.
     const char *editor = mmb_options.editor;
     const char *p = NULL;

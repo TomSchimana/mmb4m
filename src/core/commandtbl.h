@@ -204,6 +204,7 @@ void cmd_chain(void);
 void cmd_var(void);
 void cmd_end_type(void);
 void cmd_struct(void);
+void cmd_thread(void);
 void error_if_unimplemented(const char *p, const char *command, const char *const *names);
 void cmd_unsupported(void);
 void cmd_xmodem(void);

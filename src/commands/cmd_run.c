@@ -54,6 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/MMBasic.h"
 #include "../core/context.h"
 #include "../core/tokentbl.h"
+#include "../core/thread.h"
 
 char cmd_run_args[STRINGSIZE];
 
@@ -252,6 +253,7 @@ void cmd_run_again(void) {
  * its TYPE, so the next program declares its TYPEs in the same order.
  */
 void cmd_chain(void) {
+    thread_main_only();
     if (ExecDepth > 1 && CurrentLinePtr) {
         error_throw_ex(kError, "CHAIN is not possible in a FUNCTION");
         return;
@@ -269,6 +271,7 @@ void cmd_chain(void) {
 }
 
 void cmd_run(void) {
+    thread_main_only();
     // LOG_FN_ENTRY("cmdline=\"%s\"", cmdline);
 
 #if defined(__ANDROID__)

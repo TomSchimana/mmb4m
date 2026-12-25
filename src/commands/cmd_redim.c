@@ -50,6 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 #include "../core/structs.h"
 #include "../core/vartbl.h"
+#include "../core/thread.h"
 
 // The bounds of "name(e1, e2)" evaluated once, into dims and as numbers into
 // bounds ("name(10,20)"), the text the new array is made from: they may use the
@@ -115,6 +116,7 @@ static bool redim_last_only(const DIMTYPE *in, const DIMTYPE *out) {
 // a global array made again with the new bounds, of its type and (a string's)
 // length; with PRESERVE it keeps its contents and only the last bound may change.
 void cmd_redim(void) {
+    thread_none();
     const char *tp = checkstring(cmdline, "PRESERVE");
     const bool preserve = (tp != NULL);
     if (!tp) tp = cmdline;

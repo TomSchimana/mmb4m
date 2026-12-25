@@ -48,10 +48,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/streamio.h"
 #include "../common/utility.h"
 #include "../common/xmodem.h"
+#include "../core/thread.h"
 
 // TODO: Disable and restore break key ?
 
 void cmd_xmodem(void) {
+    thread_main_only();
     const char *p;
     bool receive;
     if ((p = checkstring(cmdline, "RECEIVE"))) {

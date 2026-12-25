@@ -44,6 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/mmb4l.h"
 #include "../common/exit_codes.h"
+#include "../core/thread.h"
 
 #include <string.h>
 
@@ -80,6 +81,7 @@ void cmd_end(void) {
             mmb_state.exit_code = (uint8_t) code;
         }
     }
+    thread_stop_all();
     if (!noend && !in_mm_end && FindSubFun("MM.END", kSub) >= 0) {
         mmb_end_command[0] = '\0';  // as on the PicoMite, MM.END takes the place of cmd$
         in_mm_end = true;

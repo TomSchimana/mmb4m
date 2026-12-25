@@ -77,6 +77,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/prompt.h"
 #include "common/streamio.h"
 #include "common/utility.h"
+#include "core/thread.h"
 #include "core/tokentbl.h"
 
 #define MM_VERSION_STR  xstringify(MM_MAJOR) "." xstringify(MM_MINOR) "." xstringify(MM_MICRO)
@@ -270,6 +271,9 @@ static bool restart_flag = false;
 /** Handle return via longjmp(). */
 void longjmp_handler(int jmp_state) {
     display_redirect = NULL;  // a break in LIST ALL #n
+    const bool had_threads = thread_active;
+    if (jmp_state == JMP_ERROR || jmp_state == JMP_BREAK) thread_note_state();
+    thread_end_all();
     struct_write_back_count = 0;  // an END or a break in a command that had some
 
     if (mmb_args.show_prompt) {
@@ -289,6 +293,7 @@ void longjmp_handler(int jmp_state) {
 
     switch (jmp_state) {
         case JMP_BREAK:
+            thread_show_state();
             mmb_state.exit_code = EX_BREAK;
             mmb_state.exiting = !mmb_args.show_prompt;
             break;
@@ -301,6 +306,7 @@ void longjmp_handler(int jmp_state) {
         case JMP_ERROR:
             display_puts(mmb_error_state_ptr->message);
             display_puts("\r\n");
+            thread_show_state();
             mmb_state.exit_code = error_to_exit_code(mmb_error_state_ptr->code);
             mmb_state.exiting = !mmb_args.show_prompt;
             if (mmb_normal_error_state.restart) {
@@ -338,7 +344,7 @@ void longjmp_handler(int jmp_state) {
     // program, cannot go on: the ExecuteProgram() that ran its body is
     // gone, and its END FUNCTION would end the prompt's run without a word.
     ContinueLocalIndex = LocalIndex;
-    if (ExecDepth > RunDepth) ContinuePoint = NULL;
+    if (ExecDepth > RunDepth || had_threads) ContinuePoint = NULL;
     RunDepth = 1;
     // fixed in PicoMite 74f8f23
     // Every way a program ends comes here (running off its end too, through the

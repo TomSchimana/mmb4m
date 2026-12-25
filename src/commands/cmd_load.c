@@ -51,6 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/program.h"
 #include "../common/utility.h"
 #include "../core/commandtbl.h"
+#include "../core/thread.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -201,9 +202,11 @@ void cmd_load(void) {
         // LOAD CONTEXT [KEEP], as in version 8; KEEP leaves it for another time.
         const bool keep = checkstring(p, "KEEP") != NULL;
         if (!keep && !parse_is_end(p)) ERROR_SYNTAX;
+        thread_none();
         ON_FAILURE_ERROR(context_restore(mmb_saved_context));
         if (!keep) context_free(&mmb_saved_context);
     } else {
+        thread_main_only();
         result = cmd_load_default(cmdline);
     }
     ON_FAILURE_ERROR(result);

@@ -341,20 +341,16 @@ int struct_find_base(const char *p, const char **dot) {
     return idx;
 }
 
-// A copy of one member of all elements of an array, for a command that works
-// on an array of numbers or strings laid end to end.
-typedef struct {
-    char *base;      // The member in the first element.
-    char *copy;
-    char *original;  // The values as they were copied: only what a command changed is written back.
-    int count;
-    int stride;
-    int element;
-    int depth;       // ExecuteProgram()'s, of the command that made it.
-} StructCopy;
-
 static StructCopy *copies = NULL;
 static int copies_capacity = 0;
+
+void struct_write_back_exchange(StructWriteBack *other) {
+    const StructWriteBack mine = { copies, struct_write_back_count, copies_capacity };
+    copies = other->copies;
+    struct_write_back_count = other->count;
+    copies_capacity = other->capacity;
+    *other = mine;
+}
 
 static char *struct_copy_out(char *base, int count, int stride, int element) {
     for (int i = 0; i < struct_write_back_count; i++) {

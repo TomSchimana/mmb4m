@@ -46,11 +46,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/parse.h"
 #include "../common/utility.h"
 #include "../core/vartbl.h"
+#include "../core/thread.h"
 
 #include <string.h>
 
 /** This command can only erase global variables. */
 void cmd_erase(void) {
+    thread_none();
     getargs(&cmdline, (MAX_ARG_COUNT * 2) - 1, DELIM_COMMA);
     if ((argc & 0x01) == 0) ERROR_ARGUMENT_COUNT;
 

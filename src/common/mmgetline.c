@@ -54,6 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mmtime.h"
 #include "options.h"
 #include "streamio.h"
+#include "../core/thread.h"
 
 // get a line from the keyboard or a file handle
 void MMgetline(int fnbr, char *p) {
@@ -68,7 +69,10 @@ void MMgetline(int fnbr, char *p) {
 
         // -1 - no character.
         //  0 - the null character which we ignore.
-        if (c <= 0) continue;
+        if (c <= 0) {
+            thread_poll(0);
+            continue;
+        }
 
         // if this is the console, check for a programmed function key and
         // insert the text

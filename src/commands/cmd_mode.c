@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "../core/thread.h"
 
 /**
  * MODE mode [, colour_depth [, background [, interrupt]]]
@@ -124,4 +125,5 @@ void cmd_mode(void) {
             break;
     }
     ON_FAILURE_ERROR(result);
+    thread_screen_reset();
 }

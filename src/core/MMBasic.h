@@ -217,6 +217,18 @@ void profile_line(const char *p);
 void profile_command(CommandToken cmd);
 void profile_sub_enter(int index, int level);
 void profile_sub_leave(int level);
+
+typedef struct { int index; int level; int64_t start_ns; int64_t child_ns; } ProfileFrame;
+
+/** What OPTION PROFILING keeps for each thread: the SUBs it is in and its line. */
+typedef struct {
+    ProfileFrame *stack;
+    int depth;
+    int line_offset;
+    int64_t left_ns;  // when it last ran
+} ProfileThread;
+
+void profile_exchange(ProfileThread *other);
 void profile_report(void);
 bool profile_line_stats(const char *p, uint32_t *count, int64_t *ns);
 MmResult SwitchPlatform(OptionsSimulate platform);

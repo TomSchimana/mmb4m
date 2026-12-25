@@ -55,6 +55,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 extern bool TempMemoryIsChanged;  // Used to prevent unnecessary scanning of strtmp[]
 extern char ProgMemory[];
 
+/** The temporary buffers and the levels they belong to; each thread has its own. */
+extern char *StrTmp[MAXTEMPSTRINGS];
+extern int16_t StrTmpLocalIndex[MAXTEMPSTRINGS];
+extern int StrTmpIndex;
+
 MmResult memory_init(size_t heap_size);
 MmResult memory_term(void);
 MmResult memory_clear_heap(void);

@@ -42,11 +42,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include "thread.h"
 #include "vartbl.h"
 #include "../common/hash.h"
 #include "../common/mmb4l.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <string.h>
 
 bool vartbl_init_called = false;
@@ -221,8 +223,10 @@ void vartbl_delete_all(int level) {
     // We traverse the table in reverse so that 'varcnt' will be decremented
     // as much as possible.
     const int original_count = varcnt;
+    const int limit = level == 0 ? INT_MAX : (level / LEVELS_PER_THREAD + 1) * LEVELS_PER_THREAD;
     for (int ii = original_count - 1; ii >= 0; --ii) {
-        if (vartbl_level(&vartbl[ii]) >= level) {
+        const int its_level = vartbl_level(&vartbl[ii]);
+        if (its_level >= level && its_level < limit) {
             vartbl_delete(ii);
         }
     }

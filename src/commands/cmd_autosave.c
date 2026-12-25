@@ -54,6 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/program.h"
 #include "../common/streamio.h"
 #include "../common/utility.h"
+#include "../core/thread.h"
 
 /** Reads input from the keyboard buffer into a buffer, echoing it unless told not to. */
 static int cmd_autosave_read(char *buf, bool echo) {
@@ -129,6 +130,7 @@ static void cmd_autosave_write_file(char *filename, char *buf) {
 }
 
 void cmd_autosave(void) {
+    thread_main_only();
     if (CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
     if (checkstring(cmdline, "APPEND")) ERROR_UNIMPLEMENTED("AUTOSAVE APPEND");  // Version 8's, not built yet.
 

@@ -58,6 +58,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "prompt_private.h"
 #include "streamio.h"
 #include "utility.h"
+#include "../core/thread.h"
 
 #define LINE_TOO_LONG_TO_EDIT  "Line is too long to edit"
 #define TAB_CHAR_IN_FN_DEF     "Tab character in function key definition"
@@ -84,6 +85,7 @@ MmResult prompt_getc(int *ch) {
                 *ch = '\n';
                 break;
             } else {
+                thread_poll(0);  // INPUT in one thread lets the others run
                 mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(1));
                 continue;
             }

@@ -50,8 +50,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/options.h"
 #include "../common/program.h"
 #include "../common/utility.h"
+#include "../core/thread.h"
 
 void cmd_new(void) {
+    thread_main_only();
 //    if(CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
     checkend(cmdline);
     console_set_title("MMBasic - Untitled", false);

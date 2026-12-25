@@ -62,6 +62,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/Commands.h"
 #include "../core/structs.h"
 #include "../core/tokentbl.h"
+#include "../core/thread.h"
 
 #define ERROR_NOTHING_TO_LIST  error_throw_ex(kError, "Nothing to list")
 
@@ -576,6 +577,7 @@ static MmResult cmd_list_default(const char *p) {
 }
 
 void cmd_list(void) {
+    thread_main_only();
     const char *p;
     skipspace(cmdline);
 

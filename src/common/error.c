@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdlib.h>
 #include <string.h>
 
+#include "../core/thread.h"
 #include "../core/vartbl.h"
 #include "cstring.h"
 #include "display.h"
@@ -221,7 +222,12 @@ static void verror(MmResult error, const char *msg, va_list argp) {
 void error_set_message(MmResult error, const char *msg, va_list argp) {
     char buf[STRINGSIZE * 2];
 
-    if (mmb_error_state_ptr->line <= 0) {
+    if (thread_current && mmb_error_state_ptr->line > 0) {
+        const bool other_file = strcmp(mmb_error_state_ptr->file, CurrentFile) != 0;
+        sprintf(buf, "Error in thread %d, %s%sline %d: ", thread_current,
+                other_file ? mmb_error_state_ptr->file : "", other_file ? " " : "",
+                mmb_error_state_ptr->line);
+    } else if (mmb_error_state_ptr->line <= 0) {
         sprintf(buf, "Error: ");
     } else if (strcmp(mmb_error_state_ptr->file, CurrentFile) == 0) {
         sprintf(buf, "Error in line %d: ", mmb_error_state_ptr->line);

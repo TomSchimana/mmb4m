@@ -96,6 +96,19 @@ typedef struct {
     uint32_t next_data;
 } DataReadPointer;
 
+// This odd number allows us to match the behavious of MMB4W.
+#define READ_STACK_SIZE  49
+
+/** What READ SAVE keeps, defined in "commands/cmd_read.c"; each thread has its own. */
+typedef struct {
+    DataReadPointer stack[READ_STACK_SIZE];
+    int count;
+} DataReadState;
+extern DataReadState cmd_read_state;
+
+/** When the PAUSE that runs ends, defined in "commands/cmd_pause.c". */
+extern int64_t cmd_pause_wakeup_ns;
+
 // various debug macros
 #if defined(DEBUGMODE)
     void dump(char *p, int nbr);   // defined in Main.c,  dump an area of memory in hex and ascii

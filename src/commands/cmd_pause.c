@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/interrupt.h"
 #include "../common/mmtime.h"
+#include "../core/thread.h"
 
 static void cmd_pause_in_interrupt(int64_t duration_ns) {
     int64_t wakeup = mmtime_now_ns() + duration_ns;
@@ -60,15 +61,16 @@ static void cmd_pause_in_interrupt(int64_t duration_ns) {
     return;
 }
 
+int64_t cmd_pause_wakeup_ns = 0;
+
 static void cmd_pause_in_main_program(int64_t duration_ns) {
-    static int64_t wakeup = 0;
 
     if (!interrupt_pause_needs_resuming()) {
         // Completely new PAUSE.
-        wakeup = mmtime_now_ns() + duration_ns;
+        cmd_pause_wakeup_ns = mmtime_now_ns() + duration_ns;
     }
 
-    while (mmtime_now_ns() < wakeup) {
+    while (mmtime_now_ns() < cmd_pause_wakeup_ns) {
         perform_background_tasks();
 
         if (interrupt_check()) {
@@ -82,6 +84,7 @@ static void cmd_pause_in_main_program(int64_t duration_ns) {
             interrupt_pause(cmdline);
             return;
         }
+        thread_sleep(cmd_pause_wakeup_ns);  // the other threads run
 
         // A short sleep so we do not continue to thrash CPU when paused.
         mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(1));
@@ -121,7 +124,10 @@ void cmd_sync(void) {
             const int64_t left = next_ns - now;
             if (left > MILLISECONDS_TO_NANOSECONDS(2)) {
                 perform_background_tasks();
-                mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(500));
+                thread_poll(next_ns);
+                if (next_ns - mmtime_now_ns() > MILLISECONDS_TO_NANOSECONDS(1)) {
+                    mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(500));
+                }
             } else if (left > MICROSECONDS_TO_NANOSECONDS(200)) {
                 mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(50));
             }
