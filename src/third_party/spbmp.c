@@ -670,6 +670,11 @@ static void generate_rgb332_table(uint8_t table[256][4]) {
     }
 }
 
+// The bytes of a row of pixels, padded to 4.
+static int64_t spbmp_row_size(int width, int bits) {
+    return ((int64_t) width * bits + 31) / 32 * 4;
+}
+
 static SpBmpResult spbmp_init_header(SpBmpFormat format, int width, int height, BmpHeader *header) {
     if (width <= 0 || height <= 0) return kSpBmpError;
 
@@ -711,7 +716,7 @@ static SpBmpResult spbmp_init_header(SpBmpFormat format, int width, int height, 
 
         case kSpBmp4bppRgb121:
         case kSpBmp4bppRgb121Rle4: {
-            const int64_t image_size = (int64_t) width * (int64_t) height / 2 + 1; // +1 to round up for odd pixels
+            const int64_t image_size = spbmp_row_size(width, 4) * height;
             if (image_size > UINT32_MAX) return kSpBmpError;
             header->image_size = (uint32_t) image_size;
             header->pixel_array_offset = BMP_BASIC_HEADER_SIZE + 16 * 4;
@@ -726,7 +731,7 @@ static SpBmpResult spbmp_init_header(SpBmpFormat format, int width, int height, 
 
         case kSpBmp8bppRgb222:
         case kSpBmp8bppRgb222Rle8: {
-            const int64_t image_size = (int64_t) width * (int64_t) height;
+            const int64_t image_size = spbmp_row_size(width, 8) * height;
             if (image_size > UINT32_MAX) return kSpBmpError;
             header->image_size = (uint32_t) image_size;
             header->pixel_array_offset = BMP_BASIC_HEADER_SIZE + 64 * 4;
@@ -741,7 +746,7 @@ static SpBmpResult spbmp_init_header(SpBmpFormat format, int width, int height, 
 
         case kSpBmp8bppRgb332:
         case kSpBmp8bppRgb332Rle8: {
-            const int64_t image_size = (int64_t) width * (int64_t) height;
+            const int64_t image_size = spbmp_row_size(width, 8) * height;
             if (image_size > UINT32_MAX) return kSpBmpError;
             header->image_size = (uint32_t) image_size;
             header->pixel_array_offset = BMP_BASIC_HEADER_SIZE + 256 * 4;
@@ -756,7 +761,7 @@ static SpBmpResult spbmp_init_header(SpBmpFormat format, int width, int height, 
 
         case kSpBmp16bppRgb555:
         case kSpBmp16bppRgb565: {
-            const int64_t image_size = 2 * (int64_t) width * (int64_t) height;
+            const int64_t image_size = spbmp_row_size(width, 16) * height;
             if (image_size > UINT32_MAX) return kSpBmpError;
             header->image_size = (uint32_t) image_size;
             if (format == kSpBmp16bppRgb565) {
@@ -774,7 +779,7 @@ static SpBmpResult spbmp_init_header(SpBmpFormat format, int width, int height, 
         }
 
         case kSpBmp24bpp: {
-            const int64_t image_size = 3 * (int64_t) width * (int64_t) height;
+            const int64_t image_size = spbmp_row_size(width, 24) * height;
             if (image_size > UINT32_MAX) return kSpBmpError;
             header->image_size = (uint32_t) image_size;
             header->pixel_array_offset = BMP_BASIC_HEADER_SIZE;

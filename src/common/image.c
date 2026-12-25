@@ -970,6 +970,25 @@ MmResult image_save_bmp(MmSurface *surface, char *filename, BmpFormat format, in
     SpBmpResult bmp_result = spbmp_write(file_table[fnbr].file_ptr, spFormat, surface, x, y,
                                          width, height);
 
+    // How long compressed data is, is known only now: the header's two sizes.
+    const bool compressed = spFormat == kSpBmp4bppRgb121Rle4 || spFormat == kSpBmp8bppRgb222Rle8
+            || spFormat == kSpBmp8bppRgb332Rle8;
+    if (SUCCEEDED(bmp_result) && compressed) {
+        FILE *file = file_table[fnbr].file_ptr;
+        const long size = ftell(file);
+        // The pixels start after the 54 bytes of headers and the colour table.
+        const long colours = spFormat == kSpBmp4bppRgb121Rle4 ? 16
+                : spFormat == kSpBmp8bppRgb222Rle8 ? 64 : 256;
+        const long sizes[2] = { size, size - 54 - 4 * colours }, at[2] = { 2, 34 };
+        bool ok = size > 0;
+        for (int i = 0; ok && i < 2; ++i) {
+            const uint8_t value[4] = { (uint8_t) sizes[i], (uint8_t) (sizes[i] >> 8),
+                    (uint8_t) (sizes[i] >> 16), (uint8_t) (sizes[i] >> 24) };
+            ok = fseek(file, at[i], SEEK_SET) == 0 && fwrite(value, 4, 1, file) == 1;
+        }
+        if (!ok) bmp_result = kSpBmpError;
+    }
+
     ON_FAILURE_LOG(streamio_close(fnbr));
 
     return SUCCEEDED(bmp_result) ? kOk : kGraphicsSaveBitmapFailed;
