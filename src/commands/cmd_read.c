@@ -84,7 +84,8 @@ void cmd_read_data(void) {
     char *vtbl[MAX_ARG_COUNT];
     int vtype[MAX_ARG_COUNT];
     int vsize[MAX_ARG_COUNT];
-    int vcnt, vidx;
+    int vcount[MAX_ARG_COUNT];  // values to read: a whole array, READ a(), takes one per element
+    int vcnt, vidx, element = 0;
     getargs(&cmdline, (MAX_ARG_COUNT * 2) - 1, DELIM_COMMA);  // getargs macro must be the first executable stmt in a block
 
     if (argc == 0) ERROR_SYNTAX;
@@ -95,10 +96,21 @@ void cmd_read_data(void) {
             if (*argv[i] != ',') ERROR_SYNTAX;
         }
         else {
-            vtbl[vcnt] = findvar(argv[i], V_FIND);
+            vtbl[vcnt] = findvar(argv[i], V_FIND | V_EMPTY_OK);
             if(vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
             vtype[vcnt] = TypeMask(vartbl[VarIndex].type);
             vsize[vcnt] = vartbl[VarIndex].size;
+            vcount[vcnt] = 1;
+            const char *bracket = strchr(argv[i], '(');
+            if (bracket) {
+                bracket++;
+                skipspace(bracket);
+                if (*bracket == ')') {
+                    for (int k = 0; k < MAXDIM && vartbl[VarIndex].dims[k] != 0; k++) {
+                        vcount[vcnt] *= DimUpper(vartbl[VarIndex].dims[k]) + 1 - mmb_options.base;
+                    }
+                }
+            }
             vcnt++;
         }
     }
@@ -147,19 +159,21 @@ search_again:
             CurrentLinePtr = lineptr;
             if(vtype[vidx] & T_STR) {
                 char *p1, *p2;
+                char buf[STRINGSIZE * 2];  // the length is checked before the value is stored
                 if(*argv[NextData] == '"') {                               // if quoted string
                     const char *end = argv[NextData] + 1;
                     while (*end && *end != '"') end++;              // copy up to the quote,
-                    len = parse_string_constant(argv[NextData] + 1, end, vtbl[vidx]);  // escapes replaced
-                    p1 = vtbl[vidx] + len;
+                    len = parse_string_constant(argv[NextData] + 1, end, buf);  // escapes replaced
+                    p1 = buf + len;
                 } else {                                            // else if not quoted
-                    for(len = 0, p1 = vtbl[vidx], p2 = argv[NextData]; *p2 && *p2 != '\'' ; len++, p1++, p2++) {
+                    for(len = 0, p1 = buf, p2 = argv[NextData]; *p2 && *p2 != '\'' ; len++, p1++, p2++) {
                         if(*p2 < 0x20 || *p2 >= 0x7f) ERROR_INVALID_CHARACTER;
                         *p1 = *p2;                                  // copy up to the comma
                     }
                 }
                 if (len > vsize[vidx]) ERROR_STRING_TOO_LONG;
                 *p1 = 0;                                            // terminate the string
+                memcpy(vtbl[vidx], buf, len + 1);
                 CtoM(vtbl[vidx]);                                   // convert to a MMBasic string
             }
             else if(vtype[vidx] & T_INT)
@@ -167,7 +181,12 @@ search_again:
             else
                 *((MMFLOAT *)vtbl[vidx]) = getnumber(argv[NextData]);      // same for numeric variable
 
-            vidx++;
+            if (++element == vcount[vidx]) {
+                element = 0;
+                vidx++;
+            } else {
+                vtbl[vidx] += (vtype[vidx] & T_STR) ? vsize[vidx] + 1 : 8;
+            }
             NextData += 2;
         }
     }
