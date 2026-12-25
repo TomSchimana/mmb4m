@@ -52,6 +52,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmtime.h"
 #include "../core/MMBasic.h"
 #include "../core/maths.h"
+#include "../core/commandtbl.h"
 #include "../core/Functions.h"
 #include "../third_party/aes.h"
 
@@ -1305,6 +1306,21 @@ static bool math_nn(const char *cmd) {
 	return true;
 }
 
+/**
+ * MATH SET, ADD, SLICE and INSERT are ARRAY's: when argument n of the text at p names strings, 'array_command'
+ * runs with it.
+ */
+static bool math_of_strings(const char *p, int n, void (*array_command)(void)) {
+    const char *args = p;
+    getargs(&p, 2 * MAXDIM + 3, DELIM_COMMA);
+    if (argc <= n) return false;
+    findvar(argv[n], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
+    if (!(vartbl[VarIndex].type & T_STR)) return false;
+    cmdline = args;
+    array_command();
+    return true;
+}
+
 void cmd_math(void){
 	const char *tp;
     int t = T_NBR;
@@ -1350,6 +1366,7 @@ void cmd_math(void){
 
 		tp = checkstring(cmdline,  "SET");
 		if(tp) {
+			if(math_of_strings(tp, 2, cmd_array_set)) return;
 			int i,card1=1;
 			MMFLOAT *a1float=NULL;
 			int64_t *a1int=NULL;
@@ -1436,6 +1453,7 @@ void cmd_math(void){
 
 		tp = checkstring(cmdline,  "SLICE");
 		if(tp) {
+			if(math_of_strings(tp, 0, cmd_array_slice)) return;
 			int i, j, start, increment, dim[MAXDIM], pos[MAXDIM],off[MAXDIM], dimcount=0, target=-1, toarray=0;
 			int64_t *a1int=NULL,*a2int=NULL;
 			MMFLOAT *a1float=NULL,*a2float=NULL;
@@ -2032,7 +2050,7 @@ void cmd_math(void){
 			MMFLOAT y=getnumber(argv[4]);
 			MMFLOAT z=getnumber(argv[6]);
 			card=parsefloatrarray(argv[8],&q,5,1, dims, true);
-			if(card!=5)error_throw_legacy("Argument 4 must be a 5 element floating point array");
+			if(card!=5)error_throw_legacy("Argument 5 must be a 5 element floating point array");
 			MMFLOAT sineterm= sin(theta/2.0/ANGLE_CONVERSION);
 			// fixed in PicoMite ee680d4
 			q[0]=cos(theta/2.0/ANGLE_CONVERSION);  // OPTION ANGLE for both terms
@@ -2095,6 +2113,7 @@ void cmd_math(void){
 		}
 		tp = checkstring(cmdline,  "ADD");
 		if(tp) {
+			if(math_of_strings(tp, 0, cmd_array_add)) return;
 			int i,card1=1, card2=1;
 			MMFLOAT *a1float=NULL,*a2float=NULL, scale;
 			int64_t *a1int=NULL, *a2int=NULL;
@@ -2288,6 +2307,7 @@ void cmd_math(void){
 		}
 		tp = checkstring(cmdline,  "INSERT");
 		if(tp) {
+			if(math_of_strings(tp, 0, cmd_array_insert)) return;
 			int i, j, start, increment, dim[MAXDIM], pos[MAXDIM],off[MAXDIM], dimcount=0, target=-1;
 			int64_t *a1int=NULL,*a2int=NULL;
 			MMFLOAT *a1float=NULL,*a2float=NULL;
@@ -2803,12 +2823,14 @@ void fun_math(void){
 			MMFLOAT crossing=0.0;
 			int direction=1;
 			int found=-1;
-			getargs(&tp,5, DELIM_COMMA);
+			int confirm=1;  // How many samples have to stay past the level.
+			getargs(&tp,7, DELIM_COMMA);
 			if(argc<1)ERROR_SYNTAX;
 			if(argc>=3 && *argv[2])crossing = getnumber(argv[2]);
-			if(argc==5) direction=getint(argv[4],-1,1);
+			if(argc>=5 && *argv[4]) direction=getint(argv[4],-1,1);
 			if(direction==0)error_throw_legacy("Valid are -1 and 1");
 			arraylength=parsenumberarray(argv[0],&a1float,&a1int,1,1,dims, false);
+			if(argc==7 && *argv[6]) confirm=getint(argv[6],1,arraylength);
 			// fixed in PicoMite ee680d4
 			// The first sample at or past the level whose predecessor is on the
 			// other side, as in PicoMite; the older pattern search stopped three
@@ -2818,7 +2840,14 @@ void fun_math(void){
 				MMFLOAT here = a1float ? a1float[i] : (MMFLOAT)a1int[i];
 				// fixed in PicoMite ec27921
 				// The index as the array numbers it, under OPTION BASE 1 too; -1 if none.
-				if((direction==1 && before<crossing && here>=crossing) || (direction==-1 && before>crossing && here<=crossing)) found=i+mmb_options.base;
+				if(!((direction==1 && before<crossing && here>=crossing) || (direction==-1 && before>crossing && here<=crossing))) continue;
+				if(i+confirm>arraylength) break;
+				int held=1;
+				for(; held<confirm; held++){
+					const MMFLOAT v = a1float ? a1float[i+held] : (MMFLOAT)a1int[i+held];
+					if((direction==1 && v<crossing) || (direction==-1 && v>crossing)) break;
+				}
+				if(held==confirm) found=i+mmb_options.base;
 			}
 			targ=T_INT;
 			iret=found;
@@ -3004,7 +3033,7 @@ void fun_math(void){
 		tp = checkstring(ep,  "MAX");
 		if(tp) {
 			int i,card1=1;
-			MMFLOAT *a1float=NULL, max=-3.0e+38;
+			MMFLOAT *a1float=NULL, max;
 			int64_t *a1int=NULL;
 			long long int *temp=NULL;
 			getargs(&tp, 3, DELIM_COMMA);
@@ -3018,6 +3047,9 @@ void fun_math(void){
 				if(!(vartbl[VarIndex].type & T_INT)) error_throw_legacy("Invalid variable");
 			}
 
+			// fixed in PicoMite 9749c83
+			max = a1float != NULL ? *a1float : (MMFLOAT)(*a1int);  // from the first element on
+			if(temp!=NULL) *temp=mmb_options.base;
 			if(a1float!=NULL){
 				for(i=0; i< card1;i++){
 					if((*a1float)>max){
@@ -3046,7 +3078,7 @@ void fun_math(void){
 		tp = checkstring(ep,  "MIN");
 		if(tp) {
 			int i,card1=1;
-			MMFLOAT *a1float=NULL, min=3.0e+38;
+			MMFLOAT *a1float=NULL, min;
 			int64_t *a1int=NULL;
 			long long int *temp=NULL;
 			getargs(&tp, 3, DELIM_COMMA);
@@ -3059,6 +3091,9 @@ void fun_math(void){
 				temp = findvar(argv[2], V_FIND);
 				if(!(vartbl[VarIndex].type & T_INT)) error_throw_legacy("Invalid variable");
 			}
+			// fixed in PicoMite 9749c83
+			min = a1float != NULL ? *a1float : (MMFLOAT)(*a1int);  // from the first element on
+			if(temp!=NULL) *temp=mmb_options.base;
 			if(a1float!=NULL){
 				for(i=0; i< card1;i++){
 					if((*a1float)<min){
@@ -3638,6 +3673,7 @@ static ArrayRef array_ref(const char *arg, int argno, bool disallow_const) {
     a.base = findvar(arg, V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
     if (disallow_const && (vartbl[VarIndex].type & T_CONST)) ERROR_CANNOT_CHANGE_A_CONSTANT;
     if (vartbl[VarIndex].dims[0] <= 0 || a.base != vartbl[VarIndex].val.s) {
+        if (vartbl[VarIndex].type & T_STR) error_throw_ex(kError, "Argument % must be a string array", argno);
         error_throw_ex(kError, "Argument % must be an array", argno);
     }
     a.type = vartbl[VarIndex].type & (T_INT | T_NBR | T_STR);
