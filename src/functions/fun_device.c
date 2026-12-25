@@ -64,6 +64,7 @@ MmResult fun_device_gamepad(const char *p) {
     }
 
     MmResult result = kOk;
+    bool is_trigger = false;
     targ = T_INT;
     if ((p2 = checkstring(funct, "B"))) {
         result = gamepad_read_buttons(gamepad_id, &iret);
@@ -78,8 +79,10 @@ MmResult fun_device_gamepad(const char *p) {
         result = gamepad_read_right_y(gamepad_id, &iret);
     } else if ((p2 = checkstring(funct, "L"))) {
         result = gamepad_read_left_analog_button(gamepad_id, &iret);
+        is_trigger = true;
     } else if ((p2 = checkstring(funct, "R"))) {
         result = gamepad_read_right_analog_button(gamepad_id, &iret);
+        is_trigger = true;
     } else if ((p2 = checkstring(funct, "H"))) {
         return gamepad_read_hat(gamepad_id, &iret);
     } else if ((p2 = checkstring(funct, "T"))) {
@@ -100,7 +103,7 @@ MmResult fun_device_gamepad(const char *p) {
         switch (mmb_features.gamepad_type) {
             case kGamepadTypeMmb4w:
             case kGamepadTypePicomiteUsb:
-                iret = gamepad_axis_to_byte(iret);
+                iret = is_trigger ? gamepad_trigger_to_byte(iret) : gamepad_axis_to_byte(iret);
                 break;
             default:
                 // Do nothing.
