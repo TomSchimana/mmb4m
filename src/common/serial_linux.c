@@ -207,7 +207,7 @@ static void serial_parse_comspec(const char* comspec_str, ComSpec *comspec) {
 
         else if (cstring_casecmp(argv[argc - 1], "ODD") == 0) { // Odd parity.
             if (comspec->parity != PARITY_NONE) ERROR_SYNTAX;
-            comspec->parity = PARITY_EVEN;
+            comspec->parity = PARITY_ODD;
             argc -= 2;
         }
 
