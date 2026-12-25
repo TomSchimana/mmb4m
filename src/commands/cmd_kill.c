@@ -42,20 +42,67 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <ctype.h>
 #include <string.h>
 
 #include "../common/mmb4l.h"
+#include "../common/display.h"
 #include "../common/error.h"
 #include "../common/file.h"
+#include "../common/file_match.h"
+#include "../common/keybuf.h"
 #include "../common/parse.h"
+#include "../common/prompt.h"
+
+/** Waits for Y or N at the prompt, shows it, and says whether it was Y. */
+static bool kill_confirmed(void) {
+    ON_FAILURE_ERROR_EX(display_flush(), false);
+    int ch = -1;
+    do {
+        ON_FAILURE_ERROR_EX(prompt_getc(&ch), false);
+        ch = ch == '\r' && keybuf_exhausted() ? 'N' : toupper(ch);  // the input has ended
+    } while (ch != 'Y' && ch != 'N');
+    display_puts(ch == 'Y' ? "Y\r\n" : "N\r\n");
+    return ch == 'Y';
+}
+
+/** KILL "*.txt" [, ALL], as in version 8: at the prompt only, asked file by file, or once with ALL. */
+static void kill_matching(const char *fspec, bool all) {
+    if (CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
+    char dir[PATH_MAX];
+    const char *name = file_match_names(fspec, dir, sizeof(dir));
+    if (all) {
+        display_puts("Deleting ");
+        display_puts(fspec);
+        display_puts("\r\nAre you sure ? (Y/N) ");
+        if (!kill_confirmed()) return;
+    }
+    for (; *name; name += strlen(name) + 1) {
+        display_puts("Deleting ");
+        display_puts(name);
+        if (all) {
+            display_puts("\r\n");
+        } else {
+            display_puts(" ? (Y/N) ");
+            if (!kill_confirmed()) continue;
+        }
+        char path[PATH_MAX];
+        if (snprintf(path, sizeof(path), "%s%s", dir, name) >= (int) sizeof(path)) {
+            ON_FAILURE_ERROR(kFilenameTooLong);
+        }
+        ON_FAILURE_ERROR(file_delete(path));
+    }
+}
 
 void cmd_kill(void) {
-    // Version 8's KILL with * or ? in the name, and its ", ALL": not built yet.
     getargs(&cmdline, 3, DELIM_COMMA);
-    if (argc == 3 && checkstring(argv[2], "ALL")) ERROR_UNIMPLEMENTED("KILL with wildcards");
-    if (argc != 1) ERROR_SYNTAX;
+    const bool all = argc == 3 && checkstring(argv[2], "ALL");
+    if (argc != 1 && !all) ERROR_SYNTAX;
     char *filename = GetTempStrMemory();
     ON_FAILURE_ERROR(parse_filename(argv[0], filename, STRINGSIZE));
-    if (strchr(filename, '*') || strchr(filename, '?')) ERROR_UNIMPLEMENTED("KILL with wildcards");
-    ON_FAILURE_ERROR(file_delete(filename));
+    if (file_match_is_wildcard(filename)) {
+        kill_matching(filename, all);
+    } else {
+        ON_FAILURE_ERROR(file_delete(filename));
+    }
 }

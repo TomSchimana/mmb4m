@@ -44,7 +44,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <string.h>
 
+#include "../common/display.h"
 #include "../common/error.h"
+#include "../common/file.h"
+#include "../common/file_match.h"
 #include "../common/mmb4l.h"
 #include "../common/streamio.h"
 #include "../common/utility.h"
@@ -52,23 +55,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <sys/stat.h>
 
-void cmd_copy(void) {
-    // Version 8's copies between its drives: not built yet.
-    static const char *const unimplemented[] = { "A2A", "A2B", "B2A", "B2B", NULL };
-    error_if_unimplemented(cmdline, "COPY", unimplemented);
-
-    const DelimType delim[] = { tokenTO, 0 };
-    getargs(&cmdline, 3, delim);
-    if (argc != 3) ON_FAILURE_ERROR(kArgumentCount);
-
-    char *src_filename = GetTempStrMemory();
-    ON_FAILURE_ERROR(parse_filename(argv[0], src_filename, STRINGSIZE));
-    // Version 8's COPY with * or ? in the source: not built yet.
-    if (strchr(src_filename, '*') || strchr(src_filename, '?')) ERROR_UNIMPLEMENTED("COPY with wildcards");
-
-    char *dst_filename = GetTempStrMemory();
-    ON_FAILURE_ERROR(parse_filename(argv[2], dst_filename, STRINGSIZE));
-
+static void copy_file(const char *src_filename, const char *dst_filename) {
     // fixed in PicoMite ee680d4
     // Opening the destination with "w" empties it, so a copy onto the source
     // itself, under any name or through a link, would leave an empty file.
@@ -106,4 +93,57 @@ void cmd_copy(void) {
         ON_FAILURE_ERROR(result);
     }
     ON_FAILURE_ERROR(streamio_close(dst_fnbr));
+}
+
+/** COPY "*.txt" TO dir$, as in version 8: at the prompt only, each file named as it is copied. */
+static void copy_matching(const char *fspec, const char *to) {
+    if (CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
+    if (!file_exists_dir(to)) error_throw_ex(kError, "$ not a directory", to);
+    char dir[PATH_MAX];
+    const char *name = file_match_names(fspec, dir, sizeof(dir));
+    const char *slash = to[strlen(to) - 1] == '/' ? "" : "/";
+    for (; *name; name += strlen(name) + 1) {
+        display_puts("Copying ");
+        display_puts(name);
+        display_puts("\r\n");
+        char src[PATH_MAX], dst[PATH_MAX];
+        if (snprintf(src, sizeof(src), "%s%s", dir, name) >= (int) sizeof(src)
+                || snprintf(dst, sizeof(dst), "%s%s%s", to, slash, name) >= (int) sizeof(dst)) {
+            ON_FAILURE_ERROR(kFilenameTooLong);
+        }
+        copy_file(src, dst);
+    }
+}
+
+void cmd_copy(void) {
+    // Version 8's copies between its drives: not built yet.
+    static const char *const unimplemented[] = { "A2A", "A2B", "B2A", "B2B", NULL };
+    error_if_unimplemented(cmdline, "COPY", unimplemented);
+
+    const DelimType delim[] = { tokenTO, 0 };
+    getargs(&cmdline, 3, delim);
+    if (argc != 3) ON_FAILURE_ERROR(kArgumentCount);
+
+    char *src_filename = GetTempStrMemory();
+    ON_FAILURE_ERROR(parse_filename(argv[0], src_filename, STRINGSIZE));
+    char *dst_filename = GetTempStrMemory();
+    ON_FAILURE_ERROR(parse_filename(argv[2], dst_filename, STRINGSIZE));
+
+    if (file_match_is_wildcard(src_filename)) {
+        copy_matching(src_filename, dst_filename);
+        return;
+    }
+
+    // Into a directory: the copy keeps the file's name.
+    char path[PATH_MAX];
+    if (file_exists_dir(dst_filename)) {
+        const char *name = strrchr(src_filename, '/');
+        name = name ? name + 1 : src_filename;
+        const char *slash = dst_filename[strlen(dst_filename) - 1] == '/' ? "" : "/";
+        if (snprintf(path, sizeof(path), "%s%s%s", dst_filename, slash, name) >= (int) sizeof(path)) {
+            ON_FAILURE_ERROR(kFilenameTooLong);
+        }
+        dst_filename = path;
+    }
+    copy_file(src_filename, dst_filename);
 }

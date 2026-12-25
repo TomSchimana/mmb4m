@@ -246,6 +246,8 @@ static void mminfo_exists_file(const char *p) {
     FileInfo info;
     ON_FAILURE_ERROR(file_info(path, &info));
     g_rtn_type = T_INT;
+    // Version 8 says -1 for a directory; Thomas Hugo Williams' sptools add this
+    // to MM.INFO(EXISTS DIR), which would then find no directory at all.
     g_integer_rtn = info.exists && (info.type == kFileTypeRegularFile);
 }
 
