@@ -70,7 +70,7 @@ void vartbl_init() {
 MmResult vartbl_add(
         const char *name,
         uint8_t type,
-        uint8_t level,
+        int level,
         DIMTYPE* dims,
         uint8_t slen,
         int *var_idx) {
@@ -159,7 +159,8 @@ MmResult vartbl_add(
     strncpy(vartbl[*var_idx].name, name, MAXVARLEN);
 
     vartbl[*var_idx].type = type;
-    vartbl[*var_idx].level = level;
+    vartbl[*var_idx].level = LEVEL_LOW(level);
+    vartbl[*var_idx].level_high = LEVEL_HIGH(level);
     vartbl[*var_idx].owner = vartbl_owner;
     vartbl[*var_idx].size = slen;
 
@@ -213,7 +214,7 @@ void vartbl_delete(int var_idx) {
     if (var_idx < vartbl_free_idx) vartbl_free_idx = var_idx;
 }
 
-void vartbl_delete_all(uint8_t level) {
+void vartbl_delete_all(int level) {
 
     assert(vartbl_init_called);
 
@@ -221,7 +222,7 @@ void vartbl_delete_all(uint8_t level) {
     // as much as possible.
     const int original_count = varcnt;
     for (int ii = original_count - 1; ii >= 0; --ii) {
-        if (vartbl[ii].level >= level) {
+        if (vartbl_level(&vartbl[ii]) >= level) {
             vartbl_delete(ii);
         }
     }
@@ -234,8 +235,17 @@ void vartbl_delete_all(uint8_t level) {
     }
 }
 
+/** Is it strncmp(a, b, MAXVARLEN) == 0 ? Most names are too short for the call to pay. */
+static inline bool vartbl_same_name(const char *a, const char *b) {
+    for (int i = 0; i < MAXVARLEN; i++) {
+        if (a[i] != b[i]) return false;
+        if (a[i] == '\0') return true;
+    }
+    return true;
+}
+
 MmResult vartbl_find(
-        const char *name, uint8_t level, int *var_idx, int *global_idx) {
+        const char *name, int level, int *var_idx, int *global_idx) {
 
     assert(vartbl_init_called);
 
@@ -249,6 +259,7 @@ MmResult vartbl_find(
     MmResult result = kVariableNotFound;
     VarHashValue hash = hash_cstring(name, MAXVARLEN) % VARS_HASHMAP_SIZE;
     VarHashValue original_hash = hash;
+    const uint8_t low = LEVEL_LOW(level), high = LEVEL_HIGH(level);
 
     do {
         *var_idx = vartbl_hashmap[hash];
@@ -261,10 +272,10 @@ MmResult vartbl_find(
             // Compare 'name' with referenced 'vartbl' entry.
             // Both names should be in upper-case, but if they are MAXVARLEN
             // chars long then they are not NULL terminated.
-            if (vartbl[*var_idx].owner == vartbl_owner
-                    && strncmp(name, vartbl[*var_idx].name, MAXVARLEN) == 0) {
-                if (vartbl[*var_idx].level == 0) *global_idx = *var_idx;
-                if (vartbl[*var_idx].level == level) {
+            const struct s_vartbl *var = &vartbl[*var_idx];
+            if (var->owner == vartbl_owner && vartbl_same_name(name, var->name)) {
+                if (var->level == 0) *global_idx = *var_idx;
+                if (var->level == low && var->level_high == high) {
                     result = kOk;
                     break;
                 }

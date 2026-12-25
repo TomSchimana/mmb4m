@@ -80,7 +80,7 @@ static size_t memory_min_free;
 
 // arrays used to track temporary strings
 char *StrTmp[MAXTEMPSTRINGS];           // used to track temporary string space on the heap
-char StrTmpLocalIndex[MAXTEMPSTRINGS];  // used to track the LocalIndex for each temporary string space on the heap
+int16_t StrTmpLocalIndex[MAXTEMPSTRINGS];  // used to track the LocalIndex for each temporary string space on the heap
 static int StrTmpIndex = 0;             // the next free entry: StrTmp[] is a stack, as on the PicoMite
 bool TempMemoryIsChanged = false;       // used to prevent unnecessary scanning of strtmp[]
 

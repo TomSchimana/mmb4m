@@ -395,7 +395,8 @@ static int list_variable_compare(const void *a, const void *b) {
     list_variable_name(&vartbl[ib], nb, sizeof(nb));
     const int c = strcmp(na, nb);
     if (c != 0) return c;
-    if (vartbl[ia].level != vartbl[ib].level) return vartbl[ia].level - vartbl[ib].level;
+    const int la = vartbl_level(&vartbl[ia]), lb = vartbl_level(&vartbl[ib]);
+    if (la != lb) return la - lb;
     return ia - ib;
 }
 
@@ -424,7 +425,7 @@ static MmResult cmd_list_variables(const char *p) {
 
     for (int i = 0; i < MAXVARS; ++i) {
         if (!vartbl[i].type) continue;
-        if (level != -1 && level != vartbl[i].level) continue;
+        if (level != -1 && level != vartbl_level(&vartbl[i])) continue;
         order[nbr++] = i;
     }
     qsort(order, nbr, sizeof(order[0]), list_variable_compare);
@@ -475,7 +476,7 @@ static MmResult cmd_list_variables(const char *p) {
             }
         }
 
-        sprintf(inpbuf, "| %-33s | %-13s | %-5d | %-16s | \r\n", name, type, var->level,
+        sprintf(inpbuf, "| %-33s | %-13s | %-5d | %-16s | \r\n", name, type, vartbl_level(var),
                 dimensions);
         display_puts(inpbuf);
         count++;

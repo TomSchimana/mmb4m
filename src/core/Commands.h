@@ -51,7 +51,7 @@ struct s_forstack {
     const char *nextptr;                    // pointer to the NEXT command in program memory
     void *var;                              // value of the FOR variable
     char vartype;                           // type of the variable
-    char level;                             // the sub/function level that the loop was created
+    int16_t level;                          // the sub/function level that the loop was created
     union u_totype {
         MMFLOAT f;                          // the TO value if it is a MMFLOAT
         long long int i;                    // the TO value if it is an integer
@@ -69,7 +69,7 @@ struct s_dostack {
     const char *evalptr;                    // pointer to the expression to be evaluated
     const char *loopptr;                    // pointer to the loop statement
     const char *doptr;                      // pointer to the DO statement
-    char level;                             // the sub/function level that the loop was created
+    int16_t level;                          // the sub/function level that the loop was created
     bool untiltest;                         // DO UNTIL: loop while the expression is false
 };
 

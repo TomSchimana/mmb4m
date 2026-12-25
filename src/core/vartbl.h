@@ -78,11 +78,13 @@ typedef int16_t VarHashValue;
 struct s_vartbl {                                     // structure of the variable table
     char name[MAXVARLEN];                             // variable's name
     char type;                                        // its type (T_NBR, T_INT or T_STR)
-    char level;                                       // its subroutine or function level (used to track local variables)
+    uint8_t level;                                    // its subroutine or function level (used to track local variables):
+                                                      // 0 for a global, else see vartbl_level()
     int16_t owner;                                    // for the data of a STATIC, 1 + index in funtbl of its SUB or
                                                       // FUNCTION, else 0; in what was padding
     DIMTYPE dims[MAXDIM];                             // the dimensions. it is an array if the first dimension is NOT zero
     uint8_t size;                                     // the number of chars to allocate for each element in a string array
+    uint8_t level_high;                               // the rest of its level; in what was padding
     VarHashValue hash;                                // index into the hash table for the variable
     ALIGNED_PREFIX(8) union u_val {
         MMFLOAT f;                                    // the value if it is a float
@@ -92,6 +94,16 @@ struct s_vartbl {                                     // structure of the variab
         char *s;                                      // pointer to the allocated memory if it is a string
     } ALIGNED_SUFFIX(8) val;
 };
+
+// A level above 0 in the two bytes of a variable: 'level' is 1 to 255 and never
+// 0, and up to 255 it is the level itself, where PEEK(VARHEADER) finds it.
+#define LEVEL_LOW(l)   ((uint8_t) ((l) <= 255 ? (l) : ((l) - 1) % 255 + 1))
+#define LEVEL_HIGH(l)  ((uint8_t) ((l) <= 255 ? 0 : ((l) - 1) / 255))
+
+/** The level of a variable. */
+static inline int vartbl_level(const struct s_vartbl *var) {
+    return var->level_high * 255 + var->level;
+}
 
 /** Bytes of one structure of each type, kept by structs.c; and see struct_write_back() there. */
 extern int struct_sizes[255];
@@ -178,7 +190,7 @@ void vartbl_init();
 MmResult vartbl_add(
         const char *name,
         uint8_t type,
-        uint8_t level,
+        int level,
         DIMTYPE* dims,
         uint8_t slen,
         int *var_idx);
@@ -198,7 +210,7 @@ void vartbl_delete(int var_idx);
  *                A value of 0 deletes all variables including globals
  *                (which by definition are of level 0).
  */
-void vartbl_delete_all(uint8_t level);
+void vartbl_delete_all(int level);
 
 /**
  * @brief  Finds a variable by name in the variables table.
@@ -223,6 +235,6 @@ void vartbl_delete_all(uint8_t level);
  *                global variable.
  */
 MmResult vartbl_find(
-        const char *name, uint8_t level, int *var_idx, int *global_idx);
+        const char *name, int level, int *var_idx, int *global_idx);
 
 #endif // #if !defined(MMB4L_VARTBL_H)
