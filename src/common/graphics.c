@@ -820,6 +820,7 @@ static MmResult graphics_surface_reset(MmSurfaceId id) {
     s->blit_flags = 0x0;
     s->edge_collisions = 0x0;
     bitset_reset(s->sprite_collisions, 256);
+    s->met_count = 0;
     return kOk;
 }
 

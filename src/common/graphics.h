@@ -195,6 +195,13 @@ typedef struct MmSurfaceStruct {
     /** Which static objects is the sprite collided with? Bit n - 1 for object n. */
     uint64_t static_collisions;
 
+    /**
+     * What SPRITE(C, id, n) gives as version 8's devices: the sprites, edges (0xFFFn) and static objects
+     * (0xFF80 + n) it has met in the last check, each of the first two only when it begins.
+     */
+    uint16_t met[132];
+    uint8_t met_count;
+
     /** How far what is under the sprite reaches into it, by side, see sprite_background_hits(). */
     int background_hits[8];
 } MmSurface;

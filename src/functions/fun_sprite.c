@@ -62,7 +62,7 @@ static MmResult fun_sprite_address(int argc, char **argv) {
     if (argc != 3) return kArgumentCount;
 
     MmSurfaceId sprite_id = -1;
-    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdMustExist, &sprite_id));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], 0x0, &sprite_id));
 
     targ = T_INT;
     iret = (uintptr_t) graphics_surfaces[sprite_id].pixels;
@@ -76,6 +76,7 @@ static MmResult fun_sprite_address(int argc, char **argv) {
  * If m == 0 (unset) returns the number of currently active collisions for sprite_id.
  *   If sprite_id == 0 returns the number of sprites that have a currently
  *   active collision following a SPRITE SCROLL command
+ *   -1 if there is none on another device than MMB4L.
  *
  * If m != 0 returns the id of the sprite which caused the "m”th collision of sprite_id.
  *   If sprite_id == 0 returns the id of “m”th sprite that has a currently
@@ -191,6 +192,11 @@ static MmResult fun_sprite_collision(int argc, char **argv) {
 #endif
     }
 
+    // The PicoMite and the CMM2 give -1 for none.
+    if (SUCCEEDED(result) && iret == 0 && m == -1 && mmb_features.graphics_type != kGraphicsTypeMmb4l) {
+        iret = -1;
+    }
+
     return result;
 }
 
@@ -262,11 +268,11 @@ static MmResult fun_sprite_distance(int argc, char **argv) {
     if (argc != 5) return kArgumentCount;
 
     MmSurfaceId sprite_id1 = -1;
-    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdMustExist, &sprite_id1));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], 0x0, &sprite_id1));
     MmSurface *sprite1 = &graphics_surfaces[sprite_id1];
 
     MmSurfaceId sprite_id2 = -1;
-    ON_FAILURE_RETURN(parse_sprite_id(argv[4], kParseSpriteIdMustExist, &sprite_id2));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[4], 0x0, &sprite_id2));
     MmSurface *sprite2 = &graphics_surfaces[sprite_id2];
 
     targ = T_NBR;
@@ -294,7 +300,7 @@ static MmResult fun_sprite_edges(int argc, char **argv) {
     if (argc != 3) return kArgumentCount;
 
     MmSurfaceId sprite_id = -1;
-    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdMustExist, &sprite_id));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdAllowZero, &sprite_id));
     MmSurface *sprite = &graphics_surfaces[sprite_id];
 
     targ = T_INT;
@@ -334,7 +340,7 @@ static MmResult fun_sprite_layer(int argc, char **argv) {
     if (argc != 3) return kArgumentCount;
 
     MmSurfaceId sprite_id = -1;
-    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdMustExist, &sprite_id));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdAllowZero, &sprite_id));
     MmSurface *sprite = &graphics_surfaces[sprite_id];
 
     targ = T_INT;
@@ -390,11 +396,11 @@ static MmResult fun_sprite_vector(int argc, char **argv) {
     if (argc != 5) return kArgumentCount;
 
     MmSurfaceId sprite_id1 = -1;
-    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdMustExist, &sprite_id1));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], 0x0, &sprite_id1));
     MmSurface *sprite1 = &graphics_surfaces[sprite_id1];
 
     MmSurfaceId sprite_id2 = -1;
-    ON_FAILURE_RETURN(parse_sprite_id(argv[4], kParseSpriteIdMustExist, &sprite_id2));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[4], 0x0, &sprite_id2));
     MmSurface *sprite2 = &graphics_surfaces[sprite_id2];
 
     targ = T_NBR;
@@ -418,7 +424,7 @@ static MmResult fun_sprite_touching(int argc, char **argv) {
     if (argc != 3) return kArgumentCount;
 
     MmSurfaceId sprite_id = -1;
-    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdMustExist, &sprite_id));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdAllowZero, &sprite_id));
     MmSurface *sprite = &graphics_surfaces[sprite_id];
 
     targ = T_INT;

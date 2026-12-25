@@ -745,14 +745,14 @@ MmResult parse_sprite_id(const char *p, uint64_t flags, MmSurfaceId *sprite_id) 
     switch (graphics_surfaces[*sprite_id].type) {
         case kGraphicsNone:
             if (flags & kParseSpriteIdMustExist) {
-                return mmresult_ex(kGraphicsInvalidSprite, "Invalid sprite: %d", *sprite_id);
+                return mmresult_ex(kGraphicsInvalidSprite, "Invalid sprite: %d", sprite_id_from_surface_id(*sprite_id));
             }
             break;
         case kGraphicsInactiveSprite:
         case kGraphicsSprite:
             break;
         default:
-            return mmresult_ex(kGraphicsInvalidSprite, "Invalid sprite: %d", *sprite_id);
+            return mmresult_ex(kGraphicsInvalidSprite, "Invalid sprite: %d", sprite_id_from_surface_id(*sprite_id));
     }
 
     return kOk;

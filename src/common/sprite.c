@@ -61,6 +61,16 @@ int sprite_static_hit_object = -1;
 static int sprite_static_top = 0;  // No object above this one is active.
 static bool sprite_initialised = false;
 static bool sprite_all_hidden = false;
+static MmSurfaceId sprite_scene_met[GRAPHICS_MAX_ID + 1];  // SPRITE(C, 0, n), see sprite_like_version_8()
+static uint32_t sprite_scene_count = 0;
+
+/**
+ * On the PicoMite and the CMM2 layer 0 is always under the others, and a collision is reported when it
+ * begins and not again while it lasts. MMB4L's own device reports those there are.
+ */
+static inline bool sprite_like_version_8() {
+    return mmb_features.graphics_type != kGraphicsTypeMmb4l;
+}
 
 MmResult sprite_init() {
     if (sprite_initialised) return kOk;
@@ -127,6 +137,15 @@ MmResult sprite_destroy(MmSurface *sprite) {
 
 MmResult sprite_destroy_all() {
     MmResult result = kOk;
+    // Hidden ones have nothing to restore; on version 8's devices the pictures stay on the screen.
+    if (sprite_all_hidden || sprite_like_version_8()) {
+        while (stack_size(&sprite_z_stack) > 0) {
+            MmSurfaceId id = -1;
+            ON_FAILURE_RETURN(stack_pop(&sprite_z_stack, &id));
+            graphics_surfaces[id].type = kGraphicsInactiveSprite;
+        }
+    }
+    sprite_all_hidden = false;
     for (MmSurfaceId id = 0; SUCCEEDED(result) && id <= GRAPHICS_MAX_ID; ++id) {
         MmSurface *sprite = &graphics_surfaces[id];
         switch (sprite->type) {
@@ -194,6 +213,10 @@ static inline MmResult sprite_update_background(MmSurface *sprite, MmSurface *sr
 }
 
 MmResult sprite_get_num_collisions(MmSurface *sprite, uint32_t *count) {
+    if (sprite_like_version_8()) {
+        *count = sprite->met_count;
+        return kOk;
+    }
     *count = 0;
     for (MmSurface *other = sprite_first_active(); other; other = sprite_next_active(other)) {
         *count += bitset_get(sprite->sprite_collisions, other->id) ? 1 : 0;
@@ -206,6 +229,10 @@ MmResult sprite_get_num_collisions(MmSurface *sprite, uint32_t *count) {
 MmResult sprite_get_collision(MmSurface *sprite, uint32_t n, MmSurfaceId *id) {
     assert(n != 0);
     *id = -1;
+    if (sprite_like_version_8()) {
+        if (n <= sprite->met_count) *id = sprite->met[n - 1];
+        return kOk;
+    }
     uint32_t count = 0;
     for (MmSurface *other = sprite_first_active(); other; other = sprite_next_active(other)) {
         if (bitset_get(sprite->sprite_collisions, other->id)) {
@@ -241,6 +268,10 @@ static inline bool sprite_has_collided(MmSurface *sprite) {
 }
 
 MmResult sprite_get_num_collided_sprites(uint32_t *count) {
+    if (sprite_like_version_8()) {
+        *count = sprite_scene_count;
+        return kOk;
+    }
     *count = 0;
     for (MmSurface *sprite = sprite_first_active(); sprite; sprite = sprite_next_active(sprite)) {
         *count += sprite_has_collided(sprite) ? 1 : 0;
@@ -250,6 +281,10 @@ MmResult sprite_get_num_collided_sprites(uint32_t *count) {
 
 MmResult sprite_get_collided_sprite(uint32_t n, MmSurfaceId *id) {
     assert(n != 0);
+    if (sprite_like_version_8()) {
+        *id = n <= sprite_scene_count ? sprite_scene_met[n - 1] : -1;
+        return kOk;
+    }
     uint32_t count = 0;
     for (MmSurface *sprite = sprite_first_active(); sprite; sprite = sprite_next_active(sprite)) {
         if (sprite_has_collided(sprite)) {
@@ -415,6 +450,47 @@ static inline bool sprite_check_for_edge_collision(MmSurface *sprite, MmSurface 
     return sprite->edge_collisions > 0;
 }
 
+/** Can two sprites meet, and do their rectangles overlap or touch ? */
+static inline bool sprite_is_at(const MmSurface *sprite, const MmSurface *other) {
+    if (sprite == other
+            || (sprite->layer != other->layer && sprite->layer != 0 && other->layer != 0)) return false;
+    return !(other->x + other->width < sprite->x || other->x > sprite->x + sprite->width
+            || other->y + other->height < sprite->y || other->y > sprite->y + sprite->height);
+}
+
+static bool sprite_check_for_static_collision(MmSurface *sprite);
+
+/**
+ * Version 8's check of a sprite: fills met[].
+ *
+ * @param  alone  Only this one has moved: that it is met is no news to the other either.
+ * @return        Has it met anything ?
+ */
+static bool sprite_find_met(MmSurface *sprite, bool alone) {
+    int n = 0;
+    for (MmSurface *other = sprite_first_active(); other; other = sprite_next_active(other)) {
+        if (sprite_is_at(sprite, other)) {
+            if (!bitset_get(sprite->sprite_collisions, other->id)) sprite->met[n++] = other->id;
+            bitset_set(sprite->sprite_collisions, other->id);
+            if (alone) bitset_set(other->sprite_collisions, sprite->id);
+        } else {
+            bitset_clear(sprite->sprite_collisions, other->id);
+            if (alone) bitset_clear(other->sprite_collisions, sprite->id);
+        }
+    }
+    const uint8_t before = sprite->edge_collisions;
+    (void) sprite_check_for_edge_collision(sprite, graphics_current);
+    for (int edge = kSpriteEdgeLeft; edge <= kSpriteEdgeBottom; edge <<= 1) {
+        if (sprite->edge_collisions & ~before & edge) sprite->met[n++] = 0xFFF0 | edge;
+    }
+    (void) sprite_check_for_static_collision(sprite);
+    for (int i = 1; i <= SPRITE_MAX_STATIC; ++i) {
+        if ((sprite->static_collisions >> (i - 1)) & 1) sprite->met[n++] = 0xFF80 | i;
+    }
+    sprite->met_count = (uint8_t) n;
+    return n > 0;
+}
+
 static inline bool sprite_check_for_sprite_collision(MmSurface *sprite, MmSurface *other) {
     assert(sprite->type == kGraphicsSprite);
     assert(other->type == kGraphicsSprite);
@@ -480,12 +556,13 @@ static inline void sprite_clear_collisions(MmSurface *sprite) {
     // Clear this sprites collisions with edges and static objects.
     sprite->edge_collisions = 0x0;
     sprite->static_collisions = 0;
+    sprite->met_count = 0;
 }
 
 MmResult sprite_update_collisions(MmSurface *sprite) {
     assert(sprite);
 
-    sprite_clear_collisions(sprite);
+    if (!sprite_like_version_8() || sprite->type != kGraphicsSprite) sprite_clear_collisions(sprite);
 
     switch (sprite->type) {
         case kGraphicsSprite: break;
@@ -497,9 +574,14 @@ MmResult sprite_update_collisions(MmSurface *sprite) {
     //printf("Update collisions for %d\n", sprite->id - 128);
 
     bool has_collision = false;
+    if (sprite_like_version_8()) {
+        sprite_scene_count = 0;
+        has_collision = sprite_find_met(sprite, true);
+    }
 
     // Check for collisions with other sprites.
-    for (MmSurface *other = sprite_first_active(); other; other = sprite_next_active(other)) {
+    for (MmSurface *other = sprite_like_version_8() ? NULL : sprite_first_active(); other;
+         other = sprite_next_active(other)) {
         //printf("  %d\n", other->id - 128);
         has_collision |= sprite_check_for_sprite_collision(sprite, other);
     }
@@ -507,8 +589,10 @@ MmResult sprite_update_collisions(MmSurface *sprite) {
     //if (has_collision) printf("Sprite %d has collision\n", sprite->id - 128);
 
     // Check for collisions with surface edge.
-    has_collision |= sprite_check_for_edge_collision(sprite, graphics_current);
-    has_collision |= sprite_check_for_static_collision(sprite);
+    if (!sprite_like_version_8()) {
+        has_collision |= sprite_check_for_edge_collision(sprite, graphics_current);
+        has_collision |= sprite_check_for_static_collision(sprite);
+    }
 
     // if (has_collision) {
     //     printf("Sprite %d has collision\n", sprite->id);
@@ -542,11 +626,18 @@ static inline void sprite_clear_all_collisions() {
 }
 
 MmResult sprite_update_all_collisions() {
-    sprite_clear_all_collisions();
+    if (!sprite_like_version_8()) sprite_clear_all_collisions();
 
     bool has_collision = false;
+    sprite_scene_count = 0;
 
     for (MmSurface *sprite = sprite_first_active(); sprite; sprite = sprite_next_active(sprite)) {
+        if (sprite_like_version_8()) {
+            if (sprite_find_met(sprite, false)) sprite_scene_met[sprite_scene_count++] = sprite->id;
+            has_collision = sprite_scene_count > 0;
+            continue;
+        }
+
         // Check for collisions with other sprites.
         for (MmSurface *other = sprite_next_active(sprite); other; other = sprite_next_active(other)) {
             has_collision |= sprite_check_for_sprite_collision(sprite, other);
@@ -578,6 +669,12 @@ MmResult sprite_get_collision_bitset(MmSurface *sprite, uint8_t start, uint64_t 
 
 MmResult sprite_restore_all() {
     if (!sprite_all_hidden) return kSpritesNotHidden;
+    if (sprite_like_version_8()) {  // SPRITE NEXT's places, but for layer 0
+        const MmSurfaceId *top = (MmSurfaceId *) sprite_z_stack.top;
+        for (const MmSurfaceId *pid = (MmSurfaceId *) sprite_z_stack.storage; pid < top; ++pid) {
+            if (graphics_surfaces[*pid].layer != 0) sprite_update_position(&graphics_surfaces[*pid]);
+        }
+    }
     ON_FAILURE_RETURN(sprite_tmp_restore());
     sprite_all_hidden = false;
     return sprite_update_all_collisions();
@@ -781,6 +878,20 @@ int sprite_background_hits(MmSurface *sprite) {
     return result;
 }
 
+/**
+ * Adds a sprite to the stack: at its top, with version 8's devices one of layer 0 under all of the
+ * other layers. As there it is still drawn over them until they are drawn again, by SPRITE MOVE.
+ */
+static MmResult sprite_add_to_stack(MmSurface *sprite) {
+    ON_FAILURE_RETURN(stack_push(&sprite_z_stack, sprite->id));
+    if (sprite->layer != 0 || !sprite_like_version_8()) return kOk;
+    const MmSurfaceId *base = (MmSurfaceId *) sprite_z_stack.storage;
+    MmSurfaceId *place = (MmSurfaceId *) sprite_z_stack.top - 1;
+    for (; place > base && graphics_surfaces[place[-1]].layer != 0; --place) place[0] = place[-1];
+    *place = sprite->id;
+    return kOk;
+}
+
 static inline MmResult sprite_show_internal(MmSurface *sprite, MmSurface *dst_surface, int x, int y,
                                             unsigned layer, int blit_flags, bool add_to_stack) {
     assert(add_to_stack || stack_contains(&sprite_z_stack, sprite->id));
@@ -790,7 +901,7 @@ static inline MmResult sprite_show_internal(MmSurface *sprite, MmSurface *dst_su
     sprite->layer = layer;
     if (blit_flags != -1) sprite->blit_flags = (unsigned) blit_flags;
     ON_FAILURE_RETURN(sprite_update_background(sprite, dst_surface));
-    if (add_to_stack) ON_FAILURE_RETURN(stack_push(&sprite_z_stack, sprite->id));
+    if (add_to_stack) ON_FAILURE_RETURN(sprite_add_to_stack(sprite));
     ON_FAILURE_RETURN(sprite_render(sprite, dst_surface));
     sprite->type = kGraphicsSprite;
     return kOk;
@@ -826,6 +937,7 @@ MmResult sprite_show_safe(MmSurface *sprite, MmSurface *dst_surface, int x, int 
         return mmresult_ex(kGraphicsInvalidSprite, "Invalid sprite: %d", sprite->id);
     }
     if (dst_surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (sprite_like_version_8() && (layer == 0) != (sprite->layer == 0)) ontop = true;
 
     // 1) Temporarily hide all sprites shown after this sprite.
     ON_FAILURE_RETURN(sprite_tmp_hide(sprite));
@@ -886,13 +998,16 @@ MmResult sprite_swap(MmSurface *shown, MmSurface *hidden, MmSurface *dst_surface
     ON_FAILURE_RETURN(stack_replace(&sprite_z_stack, shown->id, hidden->id));
     const int x = shown->x, y = shown->y;
     const unsigned layer = shown->layer;
+    if (sprite_like_version_8()) {  // What the old one touched is no news to the new one.
+        memcpy(hidden->sprite_collisions, shown->sprite_collisions, sizeof(hidden->sprite_collisions));
+    }
     shown->x = shown->y = shown->next_x = shown->next_y = GRAPHICS_OFF_SCREEN;
     shown->layer = 0xFF;
     shown->type = kGraphicsInactiveSprite;
     ON_FAILURE_RETURN(sprite_show_internal(hidden, dst_surface, x, y, layer, blit_flags, false));
     ON_FAILURE_RETURN(sprite_tmp_restore());
     ON_FAILURE_RETURN(sprite_update_collisions(shown));
-    return sprite_update_collisions(hidden);
+    return sprite_like_version_8() ? kOk : sprite_update_collisions(hidden);
 }
 
 MmResult sprite_set_transparent_colour(MmGraphicsColour colour) {
