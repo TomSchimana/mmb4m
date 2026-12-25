@@ -90,6 +90,9 @@ void screen_colours_tile(int x, int y, int w, int h, int64_t fg, int64_t bg);
 /** Forgets the colours of the tiles. */
 void screen_colours_tiles_reset(void);
 
+/** The colour a pixel of this one shows in on its tile. */
+MmGraphicsColour screen_colours_on_tile(int x, int y, MmGraphicsColour colour);
+
 /** The pixels to show for a screen's pixels: themselves while nothing is mapped. */
 const uint32_t *screen_colours_apply(const uint32_t *pixels, int width, int height);
 

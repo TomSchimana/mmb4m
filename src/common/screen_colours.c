@@ -147,6 +147,13 @@ void screen_colours_tile(int x, int y, int w, int h, int64_t fg, int64_t bg) {
     tiling = true;
 }
 
+MmGraphicsColour screen_colours_on_tile(int x, int y, MmGraphicsColour colour) {
+    if (!tiling || colour < 0 || x / TILE_WIDTH >= TILE_COLUMNS || y / tile_height >= TILE_ROWS) return colour;
+    const Tile *tile = &tiles[(y / tile_height) * TILE_COLUMNS + x / TILE_WIDTH];
+    if (colour & 0xFFFFFF) return tile->has & TILE_HAS_FG ? (MmGraphicsColour) tile->fg : colour;
+    return tile->has & TILE_HAS_BG ? (MmGraphicsColour) tile->bg : colour;
+}
+
 const uint32_t *screen_colours_apply(const uint32_t *pixels, int width, int height) {
     if (!mapping && !tiling) return pixels;
     const size_t size = (size_t) width * height;

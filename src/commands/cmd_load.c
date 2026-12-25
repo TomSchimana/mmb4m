@@ -53,6 +53,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/parse.h"
 #include "../common/path.h"
 #include "../common/program.h"
+#include "../common/screen_memory.h"
 #include "../common/utility.h"
 #include "../core/commandtbl.h"
 #include "../core/thread.h"
@@ -104,13 +105,13 @@ static MmResult cmd_load_data(const char *p) {
     if (argc != 3) return kArgumentCount;
     char *filename = GetTempStrMemory();
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
-    char *to = (char *) get_poke_addr(argv[2]);
+    uintptr_t to = get_poke_addr(argv[2]);
     FILE *f = fopen(filename, "rb");
     if (!f) return errno;
     char buf[4096];
     size_t n;
     while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
-        memcpy(to, buf, n);
+        memory_write(to, buf, n);
         to += n;
     }
     fclose(f);

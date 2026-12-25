@@ -393,7 +393,7 @@ static MmResult cmd_blit_default(const char *p) {
     const int width = getinteger(argv[8]);
     const int height = getinteger(argv[10]);
     MmSurface *src_surface = graphics_current;
-    if (argc >= 13) {
+    if (has_arg(12)) {
         if (!mmb_features.has_cmd_page
                 && (mmb_features.graphics_type == kGraphicsTypePicomiteLcd
                     || mmb_features.graphics_type == kGraphicsTypePicomiteVga)) {

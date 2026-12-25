@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/error.h"
 #include "../common/memory.h"
+#include "../common/screen_memory.h"
 #include "../common/utility.h"
 #include "../core/commandtbl.h"
 #include "../core/funtbl.h"
@@ -56,7 +57,9 @@ static void peek_byte(int argc, char **argv, const char *p) {
     if (argc != 1) ERROR_SYNTAX;
 
     uintptr_t addr = get_peek_addr(p);
-    g_integer_rtn = *((uint8_t *) addr);
+    uint8_t byte;
+    memory_read(&byte, addr, sizeof(byte));
+    g_integer_rtn = byte;
     g_rtn_type = T_INT;
 }
 
@@ -130,22 +133,18 @@ static void peek_dataptr(int argc, char **argv, const char *p) {
 /** PEEK(INTEGER addr%) */
 static void peek_integer(int argc, char **argv, const char *p) {
     if (argc != 1) ERROR_SYNTAX;
-#if defined(ENV32BIT)
-    g_integer_rtn = *(uint64_t *)(get_peek_addr(p) & 0xFFFFFFF8);
-#else
-    g_integer_rtn = *(uint64_t *)(get_peek_addr(p) & 0xFFFFFFFFFFFFFFF8);
-#endif
+    uint64_t value;
+    memory_read(&value, get_peek_addr(p) & ~(uintptr_t) (sizeof(value) - 1), sizeof(value));
+    g_integer_rtn = value;
     g_rtn_type = T_INT;
 }
 
 /** PEEK(FLOAT addr%) */
 static void peek_float(int argc, char **argv, const char *p) {
     if (argc != 1) ERROR_SYNTAX;
-#if defined(ENV32BIT)
-    g_float_rtn = *(MMFLOAT *)(get_peek_addr(p) & 0xFFFFFFF8);
-#else
-    g_float_rtn = *(MMFLOAT *)(get_peek_addr(p) & 0xFFFFFFFFFFFFFFF8);
-#endif
+    MMFLOAT value;
+    memory_read(&value, get_peek_addr(p) & ~(uintptr_t) (sizeof(value) - 1), sizeof(value));
+    g_float_rtn = value;
     g_rtn_type = T_NBR;
 }
 
@@ -161,11 +160,9 @@ static void peek_progmem(int argc, char **argv, const char *p) {
 /** PEEK(SHORT addr%) */
 static void peek_short(int argc, char **argv, const char *p) {
     if (argc != 1) ERROR_SYNTAX;
-#if defined(ENV32BIT)
-    g_integer_rtn = *(uint16_t *)(get_peek_addr(p) & 0xFFFFFFFE);
-#else
-    g_integer_rtn = *(uint16_t *)(get_peek_addr(p) & 0xFFFFFFFFFFFFFFFE);
-#endif
+    uint16_t value;
+    memory_read(&value, get_peek_addr(p) & ~(uintptr_t) (sizeof(value) - 1), sizeof(value));
+    g_integer_rtn = value;
     g_rtn_type = T_INT;
 }
 
@@ -207,11 +204,9 @@ static void peek_vartbl(int argc, char **argv, const char *p) {
 /** PEEK(WORD addr%) */
 static void peek_word(int argc, char **argv, const char *p) {
     if (argc != 1) ERROR_SYNTAX;
-#if defined(ENV32BIT)
-    g_integer_rtn = *(uint32_t *)(get_peek_addr(p) & 0xFFFFFFFC);
-#else
-    g_integer_rtn = *(uint32_t *)(get_peek_addr(p) & 0xFFFFFFFFFFFFFFFC);
-#endif
+    uint32_t value;
+    memory_read(&value, get_peek_addr(p) & ~(uintptr_t) (sizeof(value) - 1), sizeof(value));
+    g_integer_rtn = value;
     g_rtn_type = T_INT;
 }
 
@@ -226,10 +221,22 @@ static void peek_postinc(int argc, const char *p, int width) {
     uintptr_t addr = (uintptr_t) vartbl[VarIndex].val.i;
     if (width == 2 && (addr & 1)) error_throw_ex(kError, "Not on short boundary");
     if (width == 4 && (addr & 3)) error_throw_ex(kError, "Not on word boundary");
+    uint8_t byte;
+    uint16_t half;
+    uint32_t word;
     switch (width) {
-        case 1: g_integer_rtn = *(uint8_t *) addr; break;
-        case 2: g_integer_rtn = *(uint16_t *) addr; break;
-        default: g_integer_rtn = *(uint32_t *) addr; break;
+        case 1:
+            memory_read(&byte, addr, sizeof(byte));
+            g_integer_rtn = byte;
+            break;
+        case 2:
+            memory_read(&half, addr, sizeof(half));
+            g_integer_rtn = half;
+            break;
+        default:
+            memory_read(&word, addr, sizeof(word));
+            g_integer_rtn = word;
+            break;
     }
     vartbl[VarIndex].val.i += width;
     g_rtn_type = T_INT;

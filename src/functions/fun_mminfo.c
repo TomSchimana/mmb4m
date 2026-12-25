@@ -65,6 +65,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/parse.h"
 #include "../common/path.h"
 #include "../common/program.h"
+#include "../common/screen_memory.h"
 #include "../common/system.h"
 #include "../common/utility.h"
 
@@ -795,7 +796,7 @@ static bool mminfo_is_hardware(const char *p) {
         "SERIAL", "SPEAKER", "SPI SPEED", "STACK", "STACKPEAK", "SYSTEM HEAP",
         "SYSTICK", "TCP PORT", "TCP REQUEST", "TCPIP STATUS", "TELNET",
         "TLSHEAP", "TLSHEAPERR", "TLSHEAPMAX", "TOUCH", "UDP PORT", "USBDRIVE",
-        "VALID CPUSPEED", "WIFI STATUS", "WRITEBUFF", NULL };
+        "VALID CPUSPEED", "WIFI STATUS", NULL };
     for (const char *const *h = hardware; *h; h++) {
         if (checkstring(p, (char *) *h)) return true;
     }
@@ -1031,13 +1032,21 @@ static void mminfo_text(const char *p, const char *text) {
 }
 
 /**
- * The CMM2's MM.INFO(PAGE ADDRESS n), (WRITE PAGE) and (FRAMEBUFFER): where the pixels are, 0 for a
- * page that is not there. A pixel here is 32 bits in every mode, &HAARRGGBB.
+ * The CMM2's MM.INFO(PAGE ADDRESS n), (WRITE PAGE) and (FRAMEBUFFER) and the PicoMite's
+ * MM.INFO(WRITEBUFF): where the pixels are, 0 for a page that is not there.
  */
 static void mminfo_pixels(const char *p, int id) {
     if (!mmb_features.has_cmd_page) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
     if (!parse_is_end(p)) ERROR_SYNTAX;
-    g_integer_rtn = graphics_surface_exists(id) ? (intptr_t) graphics_surfaces[id].pixels : 0;
+    g_integer_rtn = screen_memory_address(id);
+    g_rtn_type = T_INT;
+}
+
+static void mminfo_writebuff(const char *p) {
+    // A window of this computer's own has no memory that a program could know the layout of.
+    if (mmb_features.graphics_type == kGraphicsTypeMmb4l) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    g_integer_rtn = graphics_current ? screen_memory_address(graphics_current->id) : 0;
     g_rtn_type = T_INT;
 }
 
@@ -1233,6 +1242,8 @@ void fun_mminfo(void) {
     } else if ((p = checkstring(ep, "PAGE ADDRESS"))) {
         const int last = graphics_page_count() > 0 ? graphics_page_count() - 1 : 0;
         mminfo_pixels("", graphics_page_surface(getint(p, 0, last)));
+    } else if ((p = checkstring(ep, "WRITEBUFF"))) {
+        mminfo_writebuff(p);
     } else if ((p = checkstring(ep, "WRITE PAGE"))) {
         mminfo_pixels(p, graphics_current ? graphics_current->id : GRAPHICS_NONE);
     } else if ((p = checkstring(ep, "FRAMEBUFFER"))) {

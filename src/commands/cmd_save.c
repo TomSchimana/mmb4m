@@ -54,6 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/png_save.h"
 #include "../common/path.h"
 #include "../common/program.h"
+#include "../common/screen_memory.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -131,9 +132,15 @@ static MmResult cmd_save_data(const char *p) {
     if (argc != 5) return kArgumentCount;
     char *filename = GetTempStrMemory();
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
-    const char *from = (const char *) get_peek_addr(argv[2]);
+    const uintptr_t address = get_peek_addr(argv[2]);
     const MMINTEGER n = getinteger(argv[4]);
     if (n < 0) return mmresult_ex(kError, "Number out of bounds");
+    const char *from = (const char *) address;
+    if (screen_memory_has(address)) {
+        char *bytes = GetTempMemory(max(n, 1));
+        memory_read(bytes, address, n);
+        from = bytes;
+    }
     FILE *f = fopen(filename, "wb");
     if (!f) return errno;
     const size_t written = fwrite(from, 1, n, f);

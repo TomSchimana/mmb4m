@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/display.h"
 #include "../common/parse.h"
+#include "../common/screen_memory.h"
 #include "../common/streamio.h"
 #include "../common/utility.h"
 #include "../core/vartbl.h"
@@ -81,7 +82,16 @@ static void memory_copy_internal(const char *p, size_t element_size) {
     uintptr_t dst = get_poke_addr(argv[2]);
     if (dst % element_size) ERROR_DST_ADDRESS_NOT_DIVISIBLE_BY(element_size);
     size_t num = (size_t) getint64(argv[4], 0, UINT32_MAX);
-    memmove((void *) dst, (void *) src, num * element_size);
+    if (screen_memory_has(src) && screen_memory_has(dst)) {
+        // Aside, as the two may overlap.
+        void *bytes = GetTempMemory(max(num * element_size, 1));
+        memory_read(bytes, src, num * element_size);
+        memory_write(dst, bytes, num * element_size);
+    } else if (screen_memory_has(src)) {
+        memory_read((void *) dst, src, num * element_size);
+    } else {
+        memory_write(dst, (const void *) src, num * element_size);
+    }
 }
 
 /** MEMORY COPY BYTE src, dst, number_of_bytes */
@@ -139,11 +149,11 @@ static void memory_set_internal(const char *p, size_t element_size, int64_t min,
     if ((uintptr_t) to % element_size) ERROR_ADDRESS_NOT_DIVISIBLE_BY(element_size);
     int64_t value = getint64(argv[2], min, max);
     int64_t num = getint64(argv[4], 0, UINT32_MAX);
-    if (element_size == 1) {
+    if (element_size == 1 && !screen_memory_has(to)) {
         memset((void *) to, (int) value, (size_t) num);
     } else {
         for (int32_t i = 0; i < num; ++i) {
-            memcpy((void *) (to + element_size * i), &value, element_size);
+            memory_write(to + element_size * i, &value, element_size);
         }
     }
 }
@@ -162,7 +172,7 @@ static void memory_set_float(const char *p) {
     MMFLOAT value = getnumber(argv[2]);
     int64_t num = getint64(argv[4], 0, UINT32_MAX);
     for (int32_t i = 0; i < num; ++i) {
-        memcpy((void *) (to + 8 * i), &value, 8);
+        memory_write(to + 8 * i, &value, 8);
     }
 }
 
@@ -333,10 +343,16 @@ static void memory_file(const char *p, bool print) {
     int64_t size;
     char *mem = memory_file_target(argv[4], &size);
     if (size >= 0 && size < n) error_throw_ex(kError, "Source array too small");
+    // The screen's memory goes through a buffer.
+    const bool screen = screen_memory_has((uintptr_t) mem);
+    char *bytes = screen ? GetTempMemory(max(n, 1)) : mem;
     if (print) {
-        if (streamio_write(fnbr, mem, n) != (size_t) n) error_throw_ex(kError, "Write error");
+        if (screen) memory_read(bytes, (uintptr_t) mem, n);
+        if (streamio_write(fnbr, bytes, n) != (size_t) n) error_throw_ex(kError, "Write error");
     } else {
-        if (streamio_read(fnbr, mem, n) != (size_t) n) error_throw_ex(kError, "End of file");
+        const size_t count = streamio_read(fnbr, bytes, n);
+        if (screen) memory_write((uintptr_t) mem, bytes, count);
+        if (count != (size_t) n) error_throw_ex(kError, "End of file");
     }
 }
 
@@ -371,6 +387,18 @@ static void memory_pack(const char *p, bool pack) {
     if ((uintptr_t) wide % 8) error_throw_ex(kError, "Address not divisible by 8");
     if (size == 16 && (uintptr_t) narrow % 2) error_throw_ex(kError, "Address not divisible by 2");
     if (size == 32 && (uintptr_t) narrow % 4) error_throw_ex(kError, "Address not divisible by 4");
+    // The screen's memory goes through a buffer.
+    const uintptr_t wide_address = (uintptr_t) wide;
+    const uintptr_t narrow_address = (uintptr_t) narrow;
+    const size_t narrow_size = (n * size + 7) / 8;
+    if (screen_memory_has(wide_address)) {
+        wide = GetTempMemory(n * 8);
+        memory_read(wide, wide_address, n * 8);
+    }
+    if (screen_memory_has(narrow_address)) {
+        narrow = GetTempMemory(narrow_size);
+        memory_read(narrow, narrow_address, narrow_size);
+    }
     for (MMINTEGER i = 0; i < n; i++) {
         switch (size) {
             case 1:
@@ -402,6 +430,8 @@ static void memory_pack(const char *p, bool pack) {
                 break;
         }
     }
+    if (pack && screen_memory_has(narrow_address)) memory_write(narrow_address, narrow, narrow_size);
+    if (!pack && screen_memory_has(wide_address)) memory_write(wide_address, wide, n * 8);
 }
 
 void cmd_memory(void) {

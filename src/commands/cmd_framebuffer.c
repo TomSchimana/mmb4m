@@ -168,7 +168,8 @@ static MmResult cmd_framebuffer_layer(const char *p, MmSurfaceId id) {
         if (graphics_mode == 1) return mmresult_ex(kInvalidMode, "Invalid for this screen mode");
     }
     skipspace(p);
-    const MmGraphicsColour transparent = parse_is_end(p) ? RGB_BLACK : framebuffer_transparent(p);
+    MmGraphicsColour transparent = parse_is_end(p) ? RGB_BLACK : framebuffer_transparent(p);
+    if (graphics_mode == 1 && !is_lcd()) transparent = RGB_BLACK;  // two colours, what is set shows
 
     ON_FAILURE_RETURN(graphics_buffer_create(
         id,

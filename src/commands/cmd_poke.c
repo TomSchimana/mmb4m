@@ -46,6 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/mmb4l.h"
 #include "../common/error.h"
+#include "../common/screen_memory.h"
 #include "../common/utility.h"
 
 #define ERROR_ADDRESS_NOT_DIVISIBLE_BY(i)  error_throw_ex(kError, "Address not divisible by %", i)
@@ -57,7 +58,8 @@ static void poke_byte(int argc, char** argv, const char *p) {
     uintptr_t addr = get_poke_addr(p);
     int64_t value = getinteger(argv[2]);
 
-    *((uint8_t *) addr) = (uint8_t) value;
+    const uint8_t bytes = (uint8_t) value;
+    memory_write(addr, &bytes, sizeof(bytes));
 }
 
 /** POKE DATAPTR ptr% */
@@ -78,7 +80,7 @@ static void poke_float(int argc, char** argv, const char *p) {
     if (addr % 8) ERROR_ADDRESS_NOT_DIVISIBLE_BY(8);
     MMFLOAT value = getnumber(argv[2]);
 
-    *((MMFLOAT *) addr) = value;
+    memory_write(addr, &value, sizeof(value));
 }
 
 /** POKE INTEGER addr%, integer% */
@@ -89,7 +91,8 @@ static void poke_integer(int argc, char** argv, const char *p) {
     if (addr % 8) ERROR_ADDRESS_NOT_DIVISIBLE_BY(8);
     int64_t value = getinteger(argv[2]);
 
-    *((uint64_t *) addr) = (uint64_t) value;
+    const uint64_t bytes = (uint64_t) value;
+    memory_write(addr, &bytes, sizeof(bytes));
 }
 
 /** POKE SHORT addr%, short% */
@@ -100,7 +103,8 @@ static void poke_short(int argc, char** argv, const char *p) {
     if (addr % 2) ERROR_ADDRESS_NOT_DIVISIBLE_BY(2);
     int64_t value = getinteger(argv[2]);
 
-    *((uint16_t *) addr) = (uint16_t) value;
+    const uint16_t bytes = (uint16_t) value;
+    memory_write(addr, &bytes, sizeof(bytes));
 }
 
 /** POKE VAR var, offset%, byte% */
@@ -135,7 +139,8 @@ static void poke_word(int argc, char** argv, const char *p) {
     if (addr % 4) ERROR_ADDRESS_NOT_DIVISIBLE_BY(4);
     int32_t value = getinteger(argv[2]);
 
-    *((uint32_t *) addr) = (uint32_t) value;
+    const uint32_t bytes = (uint32_t) value;
+    memory_write(addr, &bytes, sizeof(bytes));
 }
 
 void cmd_poke(void) {

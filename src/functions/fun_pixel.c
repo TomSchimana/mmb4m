@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
+#include "../common/screen_colours.h"
 
 /**
  * colour% = PIXEL(x%, y%)
@@ -67,6 +68,9 @@ void fun_pixel(void) {
         surface = &graphics_surfaces[page];
     }
     ON_FAILURE_ERROR(graphics_get_pixel(surface, x, y, &colour));
+    // The PicoMite's mode 1 reads the colour of the tile.
+    const bool tiles = graphics_mode == 1 && (mmb_features.graphics_type == kGraphicsTypePicomiteVga
+                                              || mmb_features.graphics_type == kGraphicsTypePicomiteHdmi);
     targ = T_INT;
-    iret = colour;
+    iret = tiles ? screen_colours_on_tile(x, y, colour) : colour;
 }
