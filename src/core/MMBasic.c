@@ -994,6 +994,26 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 // the result in tknbuf[] is terminated with MMFLOAT zero chars
 // if the arg console is true then do not add a line number
 
+// A command's name as a variable's, as in version 8: at the start of a statement
+// NAME = x, or NAME$, NAME% or NAME! = x, is an assignment, so a program that
+// used the name before the command came still runs. Not where the name is a
+// keyword, an operator or a function as well (FOR, TIMER, DATE$: the variable
+// could not be read back), nor where NAME = is the command's own.
+static bool command_name_is_variable(int command, const char *after) {
+    static const char *const own[] = { "Flags", "Case", "Rem", "Run", "Data" };
+    if (*after == '$' || *after == '%' || *after == '!') after++;
+    skipspace(after);
+    if (*after != '=') return false;
+    const char *name = commandtbl[command].name;
+    for (size_t i = 0; i < sizeof(own) / sizeof(own[0]); i++) {
+        if (strcasecmp(name, own[i]) == 0) return false;
+    }
+    for (int i = 0; i < tokentbl_size - 1; i++) {
+        if (strcasecmp(name, tokentbl[i].name) == 0) return false;
+    }
+    return true;
+}
+
 // A comment's character as the tokeniser keeps it, in ASCII, as the bytes of
 // 0x80 and more are tokens in a tokenised line.
 static char tokenise_ascii(char c) {
@@ -1139,6 +1159,10 @@ void tokenise(int console) {
                         }
                     }
                 }
+            }
+
+            if (match_i > -1 && isnamestart(*p) && command_name_is_variable(match_i, match_p)) {
+                match_i = -1;                                       // the name is copied as text below
             }
 
             if (match_i > -1) {
