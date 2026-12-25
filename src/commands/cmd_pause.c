@@ -70,18 +70,18 @@ static void cmd_pause_in_main_program(int64_t duration_ns) {
         cmd_pause_wakeup_ns = mmtime_now_ns() + duration_ns;
     }
 
+    const char *statement = thread_keep_statement();
     while (mmtime_now_ns() < cmd_pause_wakeup_ns) {
         perform_background_tasks();
 
         if (interrupt_check()) {
-            // If there is an interrupt fake the return point to the start of
+            // If there is an interrupt fake the return point to a copy of
             // the PAUSE statement and return immediately to the program processor so
             // that it can send us off to the interrupt routine.  When the
             // interrupt routine finishes we should reexecute this PAUSE
             // statement and because the variable interrupted is static we can
             // see that we need to resume pausing rather than start a new pause time.
-            while (*cmdline && *cmdline != cmdtoken) cmdline--;
-            interrupt_pause(cmdline);
+            interrupt_pause(statement);
             return;
         }
         thread_sleep(cmd_pause_wakeup_ns);  // the other threads run
@@ -92,6 +92,7 @@ static void cmd_pause_in_main_program(int64_t duration_ns) {
 }
 
 void cmd_pause(void) {
+    thread_resume_statement();
     int64_t duration_ns = (int64_t) (getnumber(cmdline) * 1000000.0);
     if (duration_ns < 0) {
         ERROR_NUMBER_OUT_OF_BOUNDS;

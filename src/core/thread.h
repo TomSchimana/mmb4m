@@ -71,6 +71,15 @@ void thread_schedule(void);
 /** PAUSE: the others run until 'until_ns', or sooner if none can; the caller looks again. */
 void thread_sleep(int64_t until_ns);
 
+/**
+ * Keeps a copy of the statement that runs, for an interrupt routine to return
+ * to: in IF ... THEN ... ELSE the statement itself is gone by then.
+ */
+const char *thread_keep_statement(void);
+
+/** At the start of such a statement: when it is the copy, the program goes on after the original. */
+void thread_resume_statement(void);
+
 /** As thread_sleep(), for a wait that takes no interrupt: INPUT (0), SYNC. */
 void thread_poll(int64_t until_ns);
 

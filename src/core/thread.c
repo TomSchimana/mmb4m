@@ -95,7 +95,7 @@ extern int fun_array_count;
 typedef enum { kFree = 0, kReady, kDone, kSleep, kWait } ThreadState;
 typedef enum { kWaitLock = 1, kWaitThread, kWaitFlag } WaitKind;
 
-// THREAD WAIT or LOCK, cut short by an interrupt: after the routine this copy
+// PAUSE, THREAD WAIT or LOCK, cut short by an interrupt: after the routine this copy
 // of the statement runs, waits to the same time, and the program goes on at
 // 'next'. The statement itself may be gone by then, in IF ... THEN ... ELSE.
 typedef struct {
@@ -937,6 +937,27 @@ static Wait *my_wait(void) {
     return cur && cur->id ? &cur->wait : &main_wait;
 }
 
+static bool is_kept(const Wait *w) {
+    return cmdline >= w->statement && cmdline < w->statement + sizeof(w->statement);
+}
+
+const char *thread_keep_statement(void) {
+    Wait *w = my_wait();
+    if (!is_kept(w)) {
+        char *p = w->statement;
+        commandtbl_encode(&p, cmdtoken);
+        if (strlen(cmdline) + 4 > sizeof(w->statement)) ON_FAILURE_ERROR_EX(kLineTooLong, NULL);
+        strcpy(p, cmdline);
+        w->next = nextstmt;
+    }
+    return w->statement;
+}
+
+void thread_resume_statement(void) {
+    const Wait *w = my_wait();
+    if (is_kept(w)) nextstmt = w->next;
+}
+
 // Waits until the thing is so (1) or its time is up (0). -1 is an interrupt
 // for this thread: the statement runs again after the routine.
 static int wait_for(WaitKind kind, int arg, int64_t limit_ns) {
@@ -950,13 +971,7 @@ static int wait_for(WaitKind kind, int arg, int64_t limit_ns) {
     if (hold_count) error_throw_ex(kError, "Cannot wait while the threads are held");
     w->resume = false;
     if (!resume) w->limit_ns = limit_ns < 0 ? NO_LIMIT : mmtime_now_ns() + limit_ns;
-    if (cmdline < w->statement || cmdline >= w->statement + sizeof(w->statement)) {
-        char *p = w->statement;
-        commandtbl_encode(&p, cmdtoken);
-        if (strlen(cmdline) + 4 > sizeof(w->statement)) ON_FAILURE_ERROR_EX(kLineTooLong, 0);
-        strcpy(p, cmdline);
-        w->next = nextstmt;
-    }
+    (void) thread_keep_statement();
 
     for (;;) {
         if (wait_over(kind, arg)) return 1;
@@ -1111,8 +1126,7 @@ void cmd_thread(void) {
 #if defined(_WIN32)
     ERROR_NOT_SUPPORTED_ON_PLATFORM;
 #endif
-    const Wait *w = my_wait();
-    if (cmdline >= w->statement && cmdline < w->statement + sizeof(w->statement)) nextstmt = w->next;
+    thread_resume_statement();
     const char *p;
     if ((p = checkstring(cmdline, "YIELD"))) {
         if (!parse_is_end(p)) ERROR_SYNTAX;
