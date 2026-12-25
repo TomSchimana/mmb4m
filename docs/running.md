@@ -60,6 +60,16 @@ Tab completes a filename as far as it can, and rings the bell when it cannot.
 
 What follows `!` is passed on as it stands. Variables and expressions in it are not evaluated.
 
+## Files
+
+`FM` opens the file manager, as on the PicoMite: two panels to open, run, edit, copy, move, rename and delete files, described in the [FM manual](https://github.com/UKTailwind/PicoMite/blob/main/docs/FM_User_Manual.md). It has no drives `A:`, `B:` and `C:`, no track lists and no MIDI.
+
+`ZMODEM SEND file$` and `ZMODEM RECEIVE` move files between MMBasic and a terminal program that speaks ZMODEM, such as Tera Term, and `XMODEM` does the same for one that speaks XMODEM.
+
+## Help
+
+`HELP` and `HELP topic` show the pages of `help.txt`, read from MMBasic's directory, described above, or else from beside the program. The download does not include the file; it is [docs/help.txt](https://github.com/UKTailwind/PicoMite/blob/main/docs/help.txt) of the PicoMite repository.
+
 ## Programs that run themselves
 
 A `.bas` file can start with a shebang:

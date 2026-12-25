@@ -28,10 +28,16 @@ The key list stands at the bottom of the screen.
 ESC        leave the editor, keeping the file as it was
 F1         save and leave the editor
 F2         save and run the program
-F3         find, Shift+F3 finds again
-F4         start marking; then DEL deletes, F4 cuts, F5 copies
+F3         find, Shift+F3 or F6 finds again
+F4         start marking; then DEL deletes, F4 cuts, F5 copies, F10 writes to a file
 F5         paste
+F7         replace, F8 replaces again
+F9         read a file in
+F10        write the clipboard to a file
+F12        indent the program
 ```
+
+F12 leaves the lines inside a `/* */` comment as they are.
 
 You edit the real file, and F1 writes it. `SAVE "other.bas"` writes a copy of the program under another name.
 

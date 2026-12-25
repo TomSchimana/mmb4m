@@ -6,11 +6,19 @@ Most MMBasic programs run on a Mac as they are. This page lists what works diffe
 
 ## Windows instead of a screen
 
-A Mac has no screen modes. A program opens its own window with `GRAPHICS WINDOW` and draws into it, see [Graphics](graphics.md). `MODE`, `PAGE` and `FRAMEBUFFER` answer `Unsupported on current device/platform`. Started as a Colour Maximite 2, `MODE` and `PAGE` come back, and started as a PicoMite, `MODE` and `FRAMEBUFFER` do. See [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
+A Mac has no screen modes. A program opens its own window with `GRAPHICS WINDOW` and draws into it, see [Graphics](graphics.md). `MODE`, `PAGE` and `FRAMEBUFFER` answer `Unsupported on current device/platform`. Started as a Colour Maximite 2 all three come back, and started as a PicoMite, `MODE` and `FRAMEBUFFER` do. See [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
 
 `PRINT` always writes to the terminal, even with a window open and while simulating another device. `TEXT` draws text into the window.
 
 Sound and colour go through SDL, so they are close to the real devices but not identical.
+
+## Version 8 commands
+
+- `MAP` and `TILE` change what the screen shows. `PIXEL()` and `SAVE IMAGE` see the colours that were drawn. Text does not colour the tiles under it, and `CLS` forgets the tiles' colours. `TILE` is not there in the Colour Maximite 2's 1-bit mode.
+- The Colour Maximite 2's `FRAMEBUFFER` does not stop `MODE` from changing the colour depth.
+- `FRAME` leaves the terminal's size as it is.
+- `DRAW3D` removes hidden lines at any distance, and `OPTION Y_AXIS UP` leaves its picture where it is.
+- The turtle's cursor does not erase lines.
 
 ## Programs are files
 

@@ -12,7 +12,7 @@ mmbasic -s "Colour Maximite 2" prog.bas
 
 ## What comes back
 
-`MODE`, `PAGE COPY`, `PAGE SCROLL` and `PAGE WRITE`, `CONTROLLER CLASSIC OPEN` and `CLOSE`, and the function `CLASSIC()`. `OPTION DEFAULT MODE n [, 16]` at the prompt sets the mode every program starts in as a Colour Maximite 2, and is kept.
+`MODE`, the `PAGE` commands, `FRAMEBUFFER`, `MAP`, `TILE`, `CONTROLLER CLASSIC OPEN` and `CLOSE`, and the function `CLASSIC()`. `OPTION DEFAULT MODE n [, 16]` at the prompt sets the mode every program starts in as a Colour Maximite 2, and is kept.
 
 The commands only a Colour Maximite 2 has, such as `CC`, `CAN` or `DAC`, are commands in this mode only; elsewhere their names are free for variables, see [Compatibility](compatibility.md).
 
@@ -28,6 +28,6 @@ A few things of the Colour Maximite 2 work in every mode, without `-s`. `CFUNCTI
 
 ## What does not
 
-`FRAMEBUFFER` stays unavailable in this mode, although a Colour Maximite 2 has it. Box-drawing characters need `OPTION CODEPAGE CMM2`, see [Options](options.md).
+Box-drawing characters need `OPTION CODEPAGE CMM2`, see [Options](options.md).
 
 Everything a Mac does differently in general, from `PRINT` to `CSUB` and timing, is on [Differences](differences.md).

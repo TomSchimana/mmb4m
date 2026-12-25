@@ -12,7 +12,7 @@ The devices are `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB`, `PicoCalc` and 
 
 ## What comes back
 
-`MODE`, which opens a window: `MODE 1` gives 640 by 480. The drawing commands, `FRAMEBUFFER`, `PLAY` and `KEYDOWN`. On `PicoMiteVGA` and `PicoMiteHDMI`, `OPTION DEFAULT MODE n` sets the mode every program starts in as that device, and is kept; each device keeps its own.
+`MODE`, which opens a window: `MODE 1` gives 640 by 480. The drawing commands, `FRAMEBUFFER`, `MAP`, `TILE`, `PLAY` and `KEYDOWN`. On `PicoMiteVGA` and `PicoMiteHDMI`, `OPTION DEFAULT MODE n` sets the mode every program starts in as that device, and is kept; each device keeps its own.
 
 The commands only a PicoMite has, such as `LCD`, `PIO` or `KEYPAD`, are commands in these modes only; elsewhere their names are free for variables, see [Compatibility](compatibility.md).
 

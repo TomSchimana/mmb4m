@@ -59,7 +59,7 @@ Untested on a Mac.
 
 ## Smaller things
 
-`CHR$(UTF8 ...)` builds UTF-8 characters, which a terminal can show and neither device's screen can. `RUN` takes expressions where other platforms take literals. `PEEK(DATAPTR)` and `POKE DATAPTR` save and restore the `DATA` read position. `XMODEM` transfers over an open serial port; on both devices it goes over the console instead, which is what this build cannot do.
+`CHR$(UTF8 ...)` builds UTF-8 characters, which a terminal can show and neither device's screen can. `RUN` takes expressions where other platforms take literals. `PEEK(DATAPTR)` and `POKE DATAPTR` save and restore the `DATA` read position. `XMODEM SEND` and `RECEIVE` also take an open serial port.
 
 ## What the interpreter knows about itself
 

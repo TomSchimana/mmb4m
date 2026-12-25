@@ -47,6 +47,10 @@ IMAGE ROTATE 0, 0, 100, 100, 200, 320, 45
 
 `LOAD FONT "tiny.fnt"` puts a font in the place of font 8 until the program ends. The file looks like a `DefineFont #8` block in a program.
 
+## Saving the screen
+
+`SAVE PNG "name.png"` saves the surface, `SAVE IMAGE` a bitmap. After `OPTION PRINTSCREEN ON`, Print Screen and Ctrl-\ save the screen as `SCREEN_yyyymmdd_hhmmss.png` in the current directory, a `.bmp` under a PicoMite simulation. `OPTION PRINTSCREEN FORMAT` chooses.
+
 ## Which way y counts
 
 y counts from the top. `OPTION Y_AXIS UP` counts it from the bottom until the program ends, as on the Colour Maximite 2. Text and images are not turned over by it, but what `IMAGE ROTATE`, `IMAGE WARP_H`, `IMAGE WARP_V`, `BLIT FLASH` and `BLIT MEMORY` draw is.
