@@ -229,6 +229,7 @@ extern bool mmb_regex_pattern;  // a regular expression is being read: its \ are
 extern bool mmb_option_milliseconds;  // OPTION MILLISECONDS: TIME$ as HH:MM:SS.mmm
 extern bool mmb_option_logging;  // OPTION LOGGING: each error message added to log.txt
 extern int mmb_option_crlf;  // OPTION CRLF: 0 unset, 1 LF, 2 CR, 3 CRLF for Enter in INKEY$
+extern bool mmb_turtle_started;  // TURTLE has set itself up in this program
 extern bool mmb_option_crlf_lf;  // OPTION CRLF CRLF: the LF after a CR still to come
 
 // OPTION PROFILING and LIST PROFILE

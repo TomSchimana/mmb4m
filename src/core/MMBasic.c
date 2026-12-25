@@ -3026,6 +3026,7 @@ MmResult ClearRuntime(void) {
     mmb_option_logging = false;
     mmb_option_crlf = 0;
     mmb_option_crlf_lf = false;
+    mmb_turtle_started = false;
 
     // LOG_DEBUG("mmb_options.console=%d", mmb_options.console);
     RETURN_RESULT(kOk);

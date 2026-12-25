@@ -281,7 +281,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Thread",         T_CMD,              0, cmd_thread },
     { "Tile",           T_CMD,              0, cmd_unimplemented },
     { "Tilemap",        T_CMD,              0, cmd_unimplemented },
-    { "Turtle",         T_CMD,              0, cmd_unimplemented },
+    { "Turtle",         T_CMD,              0, cmd_turtle },
     { "Type",           T_CMD,              0, cmd_type },
     { "Var",            T_CMD,              0, cmd_var },
     { "Wii",            T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },

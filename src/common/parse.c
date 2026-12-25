@@ -833,6 +833,9 @@ int mmb_option_crlf = 0;
 /** OPTION CRLF CRLF: INKEY$ gave the CR of an Enter, its LF comes next. */
 bool mmb_option_crlf_lf = false;
 
+/** TURTLE has set itself up in this program; cleared by ClearRuntime(). */
+bool mmb_turtle_started = false;
+
 static int parse_hex_digit(char c) {
     return (c >= 'a') ? c - 'a' + 10 : (c >= 'A') ? c - 'A' + 10 : c - '0';
 }
