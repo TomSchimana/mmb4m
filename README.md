@@ -6,7 +6,7 @@ MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams broug
 
 ## Where it stands
 
-This is version 0.5.0, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.6.0, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
@@ -21,8 +21,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.5.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.5.0-intel.zip` for an Intel Mac
+- `mmb4m-0.6.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.6.0-intel.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -75,7 +75,7 @@ A program that calculates, prints or works with files needs nothing special. One
 | `PRINT` | Always writes to the terminal, even with a window open or with `-s`. `TEXT` writes into the window |
 | Editor | `OPTION EDITOR VIM`, `VSCODE` or `NANO` makes `EDIT` open [your own editor](docs/editor.md). |
 | Saving | Your program is a file, and the editor saves straight into it. `SAVE "copy.bas"` writes a copy |
-| Hardware | There are no pins and no buses. `I2C`, `SPI`, `PWM` and the like stop with `Not supported on this platform`, which `ON ERROR SKIP` [can catch](docs/compatibility.md) |
+| Hardware | There are no pins and no buses. `SETPIN`, `I2C`, `SPI` and the like stop with `Not supported on this platform`, which `ON ERROR SKIP` [can catch](docs/compatibility.md) |
 | `CSUB`, `CFUNCTION` | The program loads, but calling one stops it. The machine code is for another processor |
 | Game controllers | `DEVICE GAMEPAD` reads a controller connected to your Mac. It [takes the place](docs/commands.md) of the PicoMite's `GAMEPAD` |
 | Which machine | `MM.INFO$(DEVICE)` answers `MMB4L`, and with `-s` the machine you chose |
