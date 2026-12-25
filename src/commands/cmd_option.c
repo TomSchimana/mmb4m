@@ -488,6 +488,9 @@ static void cmd_option_timezone(const char *p) {
 
 void cmd_option(void) {
     const char *p;
+    // OPTION RESOLUTION PIXEL, which programs run for an older MMBasic for
+    // Linux: coordinates are pixels here anyway. CHARACTER is not.
+    if ((p = checkstring(cmdline, "RESOLUTION PIXEL")) && parse_is_end(p)) return;
     for (const char *const *h = options_hardware; *h; h++) {
         if (checkstring(cmdline, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
