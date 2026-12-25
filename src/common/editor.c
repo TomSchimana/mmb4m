@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "console.h"
 #include "cstring.h"
@@ -557,6 +558,18 @@ MmResult editor_print_func_keys_impl(Editor *self) {
 }
 
 /**
+ * Asks the terminal to mark text that is pasted, ESC [200~ before and ESC [201~
+ * after it, or no longer to. A terminal that does not know it ignores this.
+ * Meanwhile Enter comes as CR, so that a pasted CRLF is known from two lines.
+ */
+static void editor_bracketed_paste(bool on) {
+    if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) return;
+    printf(on ? "\033[?2004h" : "\033[?2004l");
+    fflush(stdout);
+    console_set_cr(on);
+}
+
+/**
  * Gets input from the user with a prompt displayed in the status area.
  *
  * Displays a prompt and reads user input character by character, handling
@@ -568,6 +581,7 @@ MmResult editor_print_func_keys_impl(Editor *self) {
  * @return         kOk on success, or an error code on failure.
  */
 static MmResult editor_get_input(Editor *self, const char *prompt) {
+    editor_bracketed_paste(false);  // here pasted text is typed text
     ON_FAILURE_RETURN(editor_set_cursor_pos(self, 0, self->height + 1));
     ON_FAILURE_RETURN(display_puts(prompt));
     ON_FAILURE_RETURN(display_clear_to_end_of_line());
@@ -620,7 +634,7 @@ static MmResult editor_get_input(Editor *self, const char *prompt) {
                 // Check 1: Is it a printable character?
                 // Check 2: Is there room in the physical buffer?
                 // Check 3: Is there room on the screen line?
-                if (!isprint(ch) || p >= max_p || self->cx >= self->width - 1) {
+                if (ch > 0xFF || !isprint(ch) || p >= max_p || self->cx >= self->width - 1) {
                     ON_FAILURE_RETURN(display_bell());
                     break;
                 }
@@ -634,6 +648,7 @@ static MmResult editor_get_input(Editor *self, const char *prompt) {
         }
     }
 
+    editor_bracketed_paste(true);
     return editor_print_func_keys(self);
 }
 
@@ -1809,7 +1824,8 @@ static MmResult editor_read_keys(Editor *self) {
     // Convert the raw keystroke to canonical form (e.g., Ctrl-E => UP)
     // and store it as a single-character string in the buffer.
     ON_FAILURE_RETURN(display_show_cursor(false));
-    self->key_buf[0] = editor_canonical_key(self, (char) ch);
+    self->pasting = (ch == KEY_PASTE);
+    self->key_buf[0] = self->pasting ? '\0' : editor_canonical_key(self, (char) ch);
     self->key_buf[1] = '\0';
 
     return kOk;
@@ -2679,6 +2695,61 @@ MmResult editor_cmd_paste(Editor *self) {
 }
 
 /**
+ * Takes text pasted in the terminal in one piece, as F9 takes a file: without
+ * the auto-indent and without drawing after each line.
+ */
+static MmResult editor_cmd_terminal_paste(Editor *self) {
+    static const char END_MARK[] = "\033[201~";
+    const size_t mark_len = sizeof(END_MARK) - 1;
+    const size_t room = self->buf_sz - 1 - strlen(self->buf);
+    char *tmp = GetTempMemory(room + mark_len + 1);
+    if (!tmp) return kOutOfMemory;
+
+    // Read to the end mark even if there is no room, or the rest would be typed.
+    size_t count = 0;
+    size_t matched = 0;
+    bool too_large = false;
+    int last = 0;
+    int idle_ms = 0;
+    while (matched < mark_len && idle_ms < 2000) {
+        const int ch = keybuf_getc_binary();
+        if (ch == -1) {
+            mmtime_sleep_ns(MILLISECONDS_TO_NANOSECONDS(1));
+            idle_ms++;
+            continue;
+        }
+        idle_ms = 0;
+        if (ch == END_MARK[matched]) {
+            matched++;
+            continue;
+        }
+        // Of a sequence that is not the end mark only the ESC goes.
+        for (size_t i = 1; i < matched && count < room; ++i) tmp[count++] = END_MARK[i];
+        matched = (ch == END_MARK[0]) ? 1 : 0;
+        const bool second_half = (ch == '\n' && last == '\r');  // of a CRLF
+        last = ch;
+        if (second_half || ch == 0x7F || (ch < ' ' && ch != '\r' && ch != '\n' && ch != TAB)) continue;
+        if (count >= room) {
+            too_large = true;
+            continue;
+        }
+        tmp[count++] = (ch == '\r') ? '\n' : (char) ch;
+    }
+
+    MmResult result = kOk;
+    if (self->mode != kEditMode) {
+        result = display_bell();
+    } else if (too_large) {
+        result = mmresult_ex(kEditorError, EMSG_EDIT_BUFFER_FULL);
+    } else {
+        result = editor_splice(self, 0, tmp, count);
+        if (SUCCEEDED(result)) result = editor_sync_cursor_to_buffer(self, self->txtp += count);
+    }
+    ClearSpecificTempMemory(tmp);
+    return result;
+}
+
+/**
  * Handles regular printable character input.
  *
  * Inserts or overwrites the character depending on the current editing mode and
@@ -3083,7 +3154,10 @@ MmResult editor_edit_loop(Editor *self) {
         // Replacing is for what the search has just found.
         const unsigned char key = (unsigned char) self->key_buf[0];
         if (key != F7 && key != F8) self->found = false;
-        MmResult result = editor_cmd_dispatch(self, self->key_buf[0]);
+        MmResult result = self->pasting
+                ? editor_cmd_terminal_paste(self)
+                : editor_cmd_dispatch(self, self->key_buf[0]);
+        self->pasting = false;
         switch (result) {
             case kOk:
                 self->message[0] = '\0';
@@ -3169,9 +3243,14 @@ MmResult editor_show_internal(Editor *self, int line) {
     // will be considered synonymous with ESC.
     SDL_AtomicSet(&mmb_options.break_key, 0);
 
+    keybuf_set_lossless(true);
+    editor_bracketed_paste(true);
+
     MmResult result = editor_edit_loop(self);
 
     // Tidy up.
+    editor_bracketed_paste(false);
+    keybuf_set_lossless(false);
     SDL_AtomicSet(&mmb_options.break_key, self->saved_break_key);
 
     return result;

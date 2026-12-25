@@ -112,6 +112,9 @@ void keybuf_put(char ch);
  */
 void keybuf_set_binary(bool binary);
 
+/** While set, typed text that does not fit in the buffer waits in the terminal instead of being lost. */
+void keybuf_set_lossless(bool lossless);
+
 /** @return the next byte as it came in, or -1 if there is none. */
 int keybuf_getc_binary(void);
 

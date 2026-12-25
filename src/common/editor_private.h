@@ -145,6 +145,7 @@ typedef struct {
 
     // Input
     char last_key;           ///< Last key pressed (for double-press detection)
+    bool pasting;            ///< The terminal is about to send pasted text
     bool found;              ///< The cursor is at what the search found
     char *key_buf;           ///< Keystroke buffer (MAXCLIP+2 bytes)
     char saved_break_key;    ///< Original break key (restored on exit)

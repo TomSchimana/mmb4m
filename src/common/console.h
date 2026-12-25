@@ -89,6 +89,9 @@ void console_bell();
 /** While binary, the terminal changes no byte on its way in or out. */
 void console_set_binary(bool binary);
 
+/** Whether a CR from the terminal arrives as it is, and not as LF. */
+void console_set_cr(bool as_it_is);
+
 /**
  * Clears from the current cursor position to the end of the line.
  *

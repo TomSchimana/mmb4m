@@ -132,6 +132,17 @@ void console_set_binary(bool binary) {
     active = binary;
 }
 
+void console_set_cr(bool as_it_is) {
+    struct termios now;
+    if (tcgetattr(STDIN_FILENO, &now) != 0) return;  // not a terminal
+    if (as_it_is) {
+        now.c_iflag &= ~ICRNL;
+    } else {
+        now.c_iflag = (now.c_iflag & ~ICRNL) | (orig_termios.c_iflag & ICRNL);
+    }
+    (void) tcsetattr(STDIN_FILENO, TCSADRAIN, &now);
+}
+
 void console_putc_raw(char c) {
     (void) putc(c, stdout);
 }

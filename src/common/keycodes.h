@@ -95,4 +95,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define CTRLKEY(key)   ((key) & 0x1f)
 #define SHIFT_FN(key)  ((key) + 0x20)
 
+// The terminal's mark before pasted text, no char: a letter's UTF-8 bytes are all below it.
+#define KEY_PASTE 0x200
+
 #endif // #if !defined(KEYCODES_H)

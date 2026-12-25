@@ -64,6 +64,7 @@ static SDL_mutex *keybuf_mutex = NULL;
 static SDL_Thread *keybuf_thread = NULL;
 SDL_atomic_t keybuf_state;
 static SDL_atomic_t keybuf_binary;
+static SDL_atomic_t keybuf_lossless;
 
 static int keybuf_thread_fn(void *data) {
     (void) data;
@@ -90,13 +91,14 @@ static int keybuf_thread_fn(void *data) {
             break;
         }
 
-        if (!is_tty || SDL_AtomicGet(&keybuf_binary)) {
-            // For piped input and file transfers, wait until there is space in the buffer
+        if (!is_tty || SDL_AtomicGet(&keybuf_binary) || SDL_AtomicGet(&keybuf_lossless)) {
+            // For piped input, file transfers and the editor, wait until there is space in the buffer
             // rather than discarding characters on overflow.
             bool stop = false;
             for (;;) {
                 SDL_LockMutex(keybuf_mutex);
-                bool full = (rx_buf_size(&keybuf_buf) >= KEYBUF_SIZE - 1);
+                // Room is left for what keybuf_match_chars() puts back.
+                bool full = (rx_buf_size(&keybuf_buf) >= KEYBUF_SIZE - 16);
                 SDL_UnlockMutex(keybuf_mutex);
                 if (!full) break;
                 // A program that ends without reading its input must not
@@ -173,7 +175,7 @@ void keybuf_unget(char ch) {
     SDL_UnlockMutex(keybuf_mutex);
 }
 
-static int keybuf_match_chars(char *pattern) {
+static int keybuf_match_chars(const char *pattern) {
     if (*pattern == '\0') return 1;
 
     SDL_LockMutex(keybuf_mutex);
@@ -248,6 +250,11 @@ int keybuf_get(void) {
             // in case it is being delivered character by character.
             SDL_Delay(20);  // 20ms is enough for a local terminal sequence
 
+            if (SDL_AtomicGet(&keybuf_lossless) && keybuf_match_chars("[200~")) {
+                ch = KEY_PASTE;
+                break;
+            }
+
             char *p = ESCAPE_MAP;
             while (*p != 0xFF) {
                 if (keybuf_match_chars(p)) {
@@ -320,6 +327,10 @@ void keybuf_put(char ch) {
 
 void keybuf_set_binary(bool binary) {
     SDL_AtomicSet(&keybuf_binary, binary);
+}
+
+void keybuf_set_lossless(bool lossless) {
+    SDL_AtomicSet(&keybuf_lossless, lossless);
 }
 
 int keybuf_getc_binary(void) {
