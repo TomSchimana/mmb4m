@@ -604,6 +604,28 @@ static bool fm_copy_file(const char *from, const char *to, mode_t mode) {
     return ok;
 }
 
+static bool fm_replace_all;  // "All" was pressed. Both are cleared as a command starts.
+static int fm_skipped;       // the files left as they are
+
+/** A file that is there is only replaced after a yes: 1 replace it, 0 leave it, -1 stop. */
+// fixed in PicoMite 75fd2f5
+static int fm_may_replace(const char *path) {
+    if (fm_replace_all) return 1;
+    char question[FM_STATUS_SZ];
+    const char *slash = strrchr(path, '/');
+    snprintf(question, sizeof(question), "Overwrite %.200s? (Y/N/All/Esc)", slash ? slash + 1 : path);
+    fm_draw_status(question);
+    (void) display_flush();
+    for (;;) {
+        switch (fm_key()) {
+            case 'a': case 'A': fm_replace_all = true; return 1;
+            case 'y': case 'Y': return 1;
+            case 'n': case 'N': fm_skipped++; return 0;
+            case ESC: return -1;
+        }
+    }
+}
+
 /**
  * Copies a file, a link or a folder with all it holds, over what is there. A
  * link stays a link; a device or a pipe is refused, as reading it may not end.
@@ -630,6 +652,13 @@ static bool fm_copy_tree(const char *from, const char *to) {
             return false;
         }
         if (!there) return symlink(target, to) == 0;
+        if (!S_ISDIR(dst.st_mode)) {
+            const int may = fm_may_replace(to);
+            if (may <= 0) {
+                errno = ECANCELED;
+                return may == 0;
+            }
+        }
         // Made beside it first: a file system without links keeps what is there.
         char beside[PATH_MAX];
         if (snprintf(beside, sizeof(beside), "%s.fm~", to) >= (int) sizeof(beside)) {
@@ -648,6 +677,13 @@ static bool fm_copy_tree(const char *from, const char *to) {
         if (there && !S_ISREG(dst.st_mode) && !S_ISLNK(dst.st_mode)) {
             errno = S_ISDIR(dst.st_mode) ? EISDIR : EINVAL;
             return false;
+        }
+        if (there) {
+            const int may = fm_may_replace(to);
+            if (may <= 0) {
+                errno = ECANCELED;
+                return may == 0;
+            }
         }
         // A link at the destination is replaced, not written through.
         if (there && S_ISLNK(dst.st_mode) && unlink(to) != 0) return false;
@@ -724,6 +760,8 @@ static void fm_operate(FmOp op) {
     }
 
     int done = 0;
+    fm_replace_all = false;
+    fm_skipped = 0;
     for (int i = 0; i < panel->count; ++i) {
         FmEntry *entry = panel->items + i;
         if (marked ? !entry->marked : entry != current) continue;
@@ -771,14 +809,19 @@ static void fm_operate(FmOp op) {
         }
 
         if (!ok) {
-            fm_status("%s: %s", entry->name, strerror(errno));
+            if (errno == ECANCELED) fm_status("Stopped at %s", entry->name);
+            else fm_status("%s: %s", entry->name, strerror(errno));
             break;
         }
         done++;
         entry->marked = false;
         if (i == panel->count - 1 || done == (marked ? marked : 1)) {
-            fm_status("%s %s", op == kOpCopy ? "Copied" : op == kOpMove ? "Moved" : "Deleted",
-                      what);
+            char skipped[40] = "";
+            if (fm_skipped) {
+                snprintf(skipped, sizeof(skipped), ", %d file%s skipped", fm_skipped, fm_skipped == 1 ? "" : "s");
+            }
+            fm_status("%s %s%s", op == kOpCopy ? "Copied" : op == kOpMove ? "Moved" : "Deleted",
+                      what, skipped);
         }
     }
     fm_read(&fm.panels[0]);
