@@ -32,8 +32,21 @@ allows. The original message stays. What this port changes is the macOS build
 target, PATH_MAX from the macOS header, the baud rates macOS termios does not
 define, the default editor, and that banner line.
 
-SDL2, https://libsdl.org, is compiled into the released binaries and is covered by
-the zlib licence.
+Compiled into the released binaries, each under its own licence:
+
+  SDL2, https://libsdl.org                            zlib
+  Georges Menie, parts of XMODEM                      as said in src/common/xmodem.c
+  cJSON by Dave Gamble                                MIT
+  spBMP by Thomas Hugo Williams                       MIT
+  uPNG by Sean Middleditch and Lode Vandevenne        zlib
+  TooJpeg by Stephan Brumme                           zlib
+  tiny-AES-c by kokke                                 public domain
+  dr_flac, dr_mp3, dr_wav by David Reid               public domain or MIT-0
+  picojpeg by Rich Geldreich                          public domain
+  HxCMOD player by Jean-François Del Nero             free to use
+
+Their texts are in the files under src/, and all together in LICENSES.txt beside
+the binary in each released archive.
 
 
 Two clauses that matter to a port
