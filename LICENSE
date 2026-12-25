@@ -35,6 +35,10 @@ define, the default editor, and that banner line.
 Compiled into the released binaries, each under its own licence:
 
   SDL2, https://libsdl.org                            zlib
+  ymfm by Aaron Giles, the OPL3 of PLAY MIDI          BSD, 3 clauses
+  Freedoom, the instruments of PLAY MIDI              BSD, 3 clauses
+  TinyMaix by Sipeed Technology, the networks of NN   Apache 2.0
+  Peter Mather's GIT                                  MIT
   Tera Term, parts of ZMODEM                          BSD, 3 clauses
   Georges Menie, parts of XMODEM                      as said in src/common/xmodem.c
   cJSON by Dave Gamble                                MIT
