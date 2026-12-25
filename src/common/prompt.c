@@ -94,6 +94,10 @@ MmResult prompt_getc(int *ch) {
         }
     }
     prevchar = *ch;
+    // fixed in CMM2 617858b
+    // The LF of a CR LF goes with its CR, or INKEY$ gives it after an INPUT.
+    // It may still be on its way; a later one is dropped above.
+    if (*ch == '\r' && keybuf_take('\n', 3)) prevchar = 0;
     if (*ch == '\n') *ch = '\r';
 
 cleanup:

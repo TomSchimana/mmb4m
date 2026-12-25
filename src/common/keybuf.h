@@ -82,6 +82,15 @@ int keybuf_count(void);
 int keybuf_get(void);
 
 /**
+ * Takes the next character if it is 'ch'.
+ *
+ * @param  ch       The character to take.
+ * @param  wait_ms  How long to wait for a character when there is none.
+ * @return          true if it was there, false if not; another one stays.
+ */
+bool keybuf_take(char ch, int wait_ms);
+
+/**
  * Is the keyboard buffer connected to a terminal (tty) ?
  *
  * @return  true if stdin is a terminal, false if it is a pipe or redirected file.

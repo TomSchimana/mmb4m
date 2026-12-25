@@ -271,6 +271,18 @@ int keybuf_get(void) {
     RETURN_INT(ch);
 }
 
+bool keybuf_take(char ch, int wait_ms) {
+    for (;;) {
+        SDL_LockMutex(keybuf_mutex);
+        const int next = rx_buf_get(&keybuf_buf);
+        if (next != -1 && next != ch) rx_buf_unget(&keybuf_buf, (char) next);
+        SDL_UnlockMutex(keybuf_mutex);
+        if (next != -1) return next == ch;
+        if (wait_ms-- <= 0 || SDL_AtomicGet(&keybuf_state) == KEYBUF_STOPPED) return false;
+        SDL_Delay(1);
+    }
+}
+
 void keybuf_put(char ch) {
     // LOG_FN_ENTRY("ch='%c'", ch);
 
