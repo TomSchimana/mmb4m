@@ -28,6 +28,6 @@ A few things of the Colour Maximite 2 work in every mode, without `-s`. `CFUNCTI
 
 ## What does not
 
-`FRAMEBUFFER` stays unavailable in this mode, although a Colour Maximite 2 has it. Box-drawing characters need `OPTION CODEPAGE CMM2`, see [Options](options.md). `DIM x(0)` for a single-element array is rejected with `Dimensions`.
+`FRAMEBUFFER` stays unavailable in this mode, although a Colour Maximite 2 has it. Box-drawing characters need `OPTION CODEPAGE CMM2`, see [Options](options.md).
 
 Everything a Mac does differently in general, from `PRINT` to `CSUB` and timing, is on [Differences](differences.md).

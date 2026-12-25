@@ -73,7 +73,7 @@ Untested on a Mac.
 
 `MM.INFO$(CURRENT)` gives the full path of the running program, and `NONE` after `NEW`.
 
-`MM.INFO$(LINE)` gives the line being executed as `number,path`, not a number on its own, and `UNKNOWN` where there is no line.
+`MM.INFO$(LINE)` gives the number of the line being executed, `LIBRARY` for a line of the library, and `UNKNOWN` where there is no line.
 
 `MM.INFO(CALLDEPTH)` counts how deep the call nesting is, 0 outside any `SUB` or `FUNCTION`.
 

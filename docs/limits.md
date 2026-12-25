@@ -13,6 +13,9 @@ The environment variable `MMB4L_HEAP_SIZE` sets the memory for variables, arrays
 | upper bound of one array dimension | 2147483647 |
 | variables | 2048 |
 | nested `FOR` and `DO` loops | 128 each |
+| calls of a `SUB` or `FUNCTION` inside each other | 1000 |
+| threads beside the main program | 16 |
+| flash slots, RAM slots | 3, 5 |
 | open files | 128 |
 | entries `FILES` lists | 2048 |
 | `#DEFINE` entries | 256 |
