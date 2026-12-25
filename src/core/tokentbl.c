@@ -140,7 +140,7 @@ const struct s_tokentbl tokentbl[] = {
     { "Sgn(",        T_FUN | T_INT,      0, fun_sgn      },
     { "Sin(",        T_FUN | T_NBR,      0, fun_sin      },
     { "Space$(",     T_FUN | T_STR,      0, fun_space    },
-    { "Spc(",        T_FUN | T_STR,      0, fun_space    },
+    { ">>>",         T_OPER | T_INT,     4, op_shiftright_signed },  // Read by tokenise(), see MMBasic.c  // in the place of SPC(: no token after it moves
     { "Sprite(",     T_FUN | T_INT | T_NBR | T_STR, 0, fun_sprite },
     { "Sqr(",        T_FUN | T_NBR,      0, fun_sqr      },
     { "Str$(",       T_FUN | T_STR,      0, fun_str      },
@@ -241,7 +241,6 @@ const struct s_tokentbl tokentbl[] = {
     { "Struct(",      T_FUN | T_INT, 0, fun_struct },
     { "Tilemap(",     T_FUN | T_INT, 0, fun_tilemap },
     { "Touch(",       T_FUN | T_INT, 0, fun_touch },
-    { ">>>",         T_OPER | T_INT,     4, op_shiftright_signed },  // Read by tokenise(), see MMBasic.c
 
     { "",            0,                              0, cmd_null,    }  // This dummy entry is always at the end.
 };
