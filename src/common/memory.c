@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // This module manages all memory allocation for MMBasic.
 
 #include <assert.h>
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -422,21 +423,28 @@ void heapstats(char *m1) {
 }
 #endif
 
-// TODO: should validate the returned address is POKEable.
-uintptr_t get_poke_addr(const char *p) {
-    return (uintptr_t) getinteger(p);
+/**
+ * An address given to PEEK, POKE, MEMORY COPY and the like. One of 32 bits is a register or the memory of a
+ * device's chip: here nothing is there, and using it would end MMBasic.
+ */
+static uintptr_t get_address(const char *p) {
+    const uintptr_t address = (uintptr_t) getinteger(p);
+#if defined(__LP64__) && (defined(__APPLE__) || defined(__PIE__))
+    if (address <= UINT32_MAX) {
+        char text[24];
+        snprintf(text, sizeof(text), "&H%" PRIXPTR, address);
+        error_throw_ex(kError, "No memory at address $ on this platform", text);
+    }
+#endif
+    return address;
+}
 
-    // if ((i > (unsigned int)DOS_vartbl &&
-    //      i < (unsigned int)DOS_vartbl + sizeof(struct s_vartbl) * MAXVARS) ||
-    //     (i > (unsigned int)MMHeap && i < (unsigned int)MMHeap + HEAP_SIZE))
-    //     return i;
-    // else
-    //     ERROR_INVALID_ADDRESS;
-    // return 0;
+uintptr_t get_poke_addr(const char *p) {
+    return get_address(p);
 }
 
 uintptr_t get_peek_addr(const char *p) {
-    return (uintptr_t) getinteger(p);
+    return get_address(p);
 }
 
 static int MemSize(void* addr) { //returns the amount of heap memory allocated to an address
