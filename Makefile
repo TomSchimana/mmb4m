@@ -71,7 +71,9 @@ SDL_URL     := https://github.com/libsdl-org/SDL/releases/download/release-$(SDL
 ifeq ($(ARCH),linux)
     CC_C      := gcc -std=gnu11
     CC_CXX    := g++ -std=c++20
-    LTO       := -flto=auto
+    # The interpreter's speed depends on where GCC happens to put its functions, by
+    # up to 10 percent from one build to the next; aligned, it is steady.
+    LTO       := -flto=auto -falign-functions=64
     PLATFORM  := -D_FILE_OFFSET_BITS=64 -D_REENTRANT
     SDL_FLAGS := $(shell sdl2-config --cflags)
     LIBS      := $(shell sdl2-config --libs) -lm
