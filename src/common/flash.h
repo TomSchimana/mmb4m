@@ -48,20 +48,39 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mmresult.h"
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #define FLASH_NUM_SLOTS  3
-#define FLASH_SLOT_SIZE  132 * 1024 // PicoMite 132K, PicoMiteVGA 100K, PicoMiteUSB 96K, WebMite 88K
+#define FLASH_NUM_RAM_SLOTS  5
+#define FLASH_NUM_IMAGE_SLOTS  (FLASH_NUM_SLOTS + FLASH_NUM_RAM_SLOTS)  // For an image or data.
+#define FLASH_SLOT_SIZE  (256 * 1024)  // From 88K to 256K, by the board.
 
 MmResult flash_init();
 MmResult flash_term();
 MmResult flash_get_addr(unsigned index, char **addr);
-/** Forgets the data FLASH DISK LOAD put into a slot. */
+
+/**
+ * The image FLASH LOAD IMAGE put into a slot: the PicoMite's 16 colours, two pixels in a byte, the
+ * left one its low half, each row from a new byte on.
+ *
+ * @param  pixels  May be NULL.
+ */
+MmResult flash_get_image(unsigned index, int *width, int *height, const uint8_t **pixels);
+
+/** Forgets the data in a slot. */
 MmResult flash_erase(unsigned index);
 
-/** The bytes FLASH DISK LOAD put into a slot, 0 for none. */
+/** The size of the data in a slot, 0 for none. */
 int flash_data_size(unsigned index);
 
-/** The data is kept in the file flash1.bin and so on in MMBasic's directory, where a board uses its flash. */
+/**
+ * Puts data into a slot. That of a flash slot is kept in the file flash1.bin and so on in
+ * MMBasic's directory, where a board uses its flash; that of a RAM slot until MMBasic ends.
+ */
+MmResult flash_store(unsigned index, const void *data, size_t size);
+
+/** Puts the bytes of a file into a slot. */
 MmResult flash_disk_load(unsigned index, const char *filename, bool overwrite);
 
 #endif // #if !defined(MMB4L_FLASH)

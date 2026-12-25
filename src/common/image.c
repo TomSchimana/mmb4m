@@ -872,6 +872,45 @@ MmResult image_load_part(MmSurfaceId id, bool sprite, char *filename, bool png,
     return result;
 }
 
+MmResult image_load_rgb121(char *filename, size_t max_size, uint8_t **data, size_t *size) {
+    char _filename[STRINGSIZE];
+    ON_FAILURE_RETURN(path_try_extension(filename, ".bmp", _filename, STRINGSIZE));
+    int64_t width = 0, height = 0;
+    const MmResult found = image_get_size(_filename, false, &width, &height);
+    if (found == kImageInvalidFormat || width > 3840 || height > 2160) {
+        return mmresult_ex(kError, "Invalid BMP file");
+    }
+    ON_FAILURE_RETURN(found);
+    const uint32_t header[2] = { (uint32_t) width, (uint32_t) height };
+    const size_t stride = (header[0] + 1) / 2;
+    if (stride * header[1] + sizeof(header) > max_size) {
+        return mmresult_ex(kError, "Image too large for slot");
+    }
+
+    MmSurface image = { .type = kGraphicsBuffer, .width = (int) width, .height = (int) height };
+    image.pixels = calloc((size_t) width * height, sizeof(uint32_t));
+    uint8_t *out = calloc(stride * header[1] + sizeof(header), 1);
+    MmResult result = image.pixels && out ? image_load_bmp(&image, _filename, 0, 0) : kOutOfMemory;
+    if (SUCCEEDED(result)) {
+        memcpy(out, header, sizeof(header));
+        for (int y = 0; y < image.height; ++y) {
+            uint8_t *row = out + sizeof(header) + y * stride;
+            for (int x = 0; x < image.width; ++x) {
+                // The upper bits, not the nearest colour, as the PicoMite does it.
+                const uint32_t c = image.pixels[(size_t) y * image.width + x];
+                const uint32_t rgb121 = ((c >> 20) & 8) | ((c >> 13) & 6) | ((c >> 7) & 1);
+                row[x / 2] |= rgb121 << (x & 1 ? 4 : 0);
+            }
+        }
+        *data = out;
+        *size = stride * header[1] + sizeof(header);
+    } else {
+        free(out);
+    }
+    free(image.pixels);
+    return result;
+}
+
 MmResult image_save_bmp(MmSurface *surface, char *filename, BmpFormat format, int x, int y,
                         int width, int height) {
     if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidReadSurface;

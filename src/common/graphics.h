@@ -339,6 +339,20 @@ MmResult graphics_blit_memory_uncompressed(MmSurface *surface, char *data, int x
                                            int h, int transparent);
 
 /**
+ * Draws a rectangle of an image in the PicoMite's 16 colours, see flash_get_image().
+ *
+ * @param  surface       The surface to write to.
+ * @param  image         The image.
+ * @param  stride        The bytes in a row of the image.
+ * @param  src_x, src_y  Top left coordinates on the image, the rectangle has to be on it.
+ * @param  x, y          Top left coordinates on the surface.
+ * @param  w, h          Width and height.
+ * @param  transparent   The one of the 16 colours that is left out, -1 for none.
+ */
+MmResult graphics_draw_rgb121(MmSurface *surface, const uint8_t *image, int stride, int src_x,
+                              int src_y, int x, int y, int w, int h, int transparent);
+
+/**
  * Blits (copies) a rectangular region from a source surface to a destination
  * surface, scaling the image to fit the target dimensions (using fast nearest
  * neighbour sampling) and optionally applying transparency.

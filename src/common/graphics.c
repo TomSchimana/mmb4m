@@ -2141,6 +2141,24 @@ MmResult graphics_blit_memory_uncompressed(MmSurface *surface, char *data, int x
     return kOk;
 }
 
+MmResult graphics_draw_rgb121(MmSurface *surface, const uint8_t *image, int stride, int src_x,
+                              int src_y, int x, int y, int w, int h, int transparent) {
+    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    const int first_x = max(0, -(int64_t) x), last_x = (int) min((int64_t) surface->width - x, w);
+    const int first_y = max(0, -(int64_t) y), last_y = (int) min((int64_t) surface->height - y, h);
+    for (int yy = first_y; yy < last_y; ++yy) {
+        const uint8_t *src = image + (size_t) (src_y + yy) * stride;
+        uint32_t *dst = surface->pixels + (size_t) graphics_row(surface, y + yy) * surface->width;
+        for (int xx = first_x; xx < last_x; ++xx) {
+            const int i = src_x + xx;
+            const int colour = i & 1 ? src[i / 2] >> 4 : src[i / 2] & 0xF;
+            if (colour != transparent) dst[x + xx] = GRAPHICS_RGB121_COLOURS[colour];
+        }
+    }
+    surface->dirty = true;
+    return kOk;
+}
+
 MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
                               int src_w, int src_h, MmSurface *dst,
                               int dst_x, int dst_y, int dst_w, int dst_h,

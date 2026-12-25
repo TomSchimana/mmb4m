@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/error.h"
+#include "../common/flash.h"
 #include "../common/graphics.h"
 #include "../common/sprite.h"
 #include "../common/mmb4l.h"
@@ -109,6 +110,30 @@ MmResult cmd_blit_compressed(const char *p) {
     data += 4;
 
     return graphics_blit_memory_compressed(graphics_current, data, x, y, w, h, transparent);
+}
+
+/** BLIT FLASH slot, to, x1, y1, x2, y2, w, h [, transparent]: a part of an image from FLASH LOAD IMAGE. */
+static MmResult cmd_blit_flash(const char *p) {
+    getargs(&p, 17, DELIM_COMMA);
+    if (argc != 15 && argc != 17) return kArgumentCount;
+
+    const int slot = getint(argv[0], 1, FLASH_NUM_IMAGE_SLOTS);
+    int width = 0, height = 0;
+    const uint8_t *pixels = NULL;
+    ON_FAILURE_RETURN(flash_get_image(slot - 1, &width, &height, &pixels));
+    MmSurfaceId dst_id = -1;
+    ON_FAILURE_RETURN(parse_write_page(argv[2], &dst_id));
+    const MMINTEGER x1 = getinteger(argv[4]), y1 = getinteger(argv[6]);
+    const int x2 = getint(argv[8], INT32_MIN, INT32_MAX);
+    const int y2 = getint(argv[10], INT32_MIN, INT32_MAX);
+    const MMINTEGER w = getinteger(argv[12]), h = getinteger(argv[14]);
+    const int transparent = argc == 17 ? getint(argv[16], -1, 15) : -1;
+    if (x1 < 0 || y1 < 0 || x1 > width || y1 > height || w > width - x1 || h > height - y1) {
+        return mmresult_ex(kError, "Number out of bounds");
+    }
+    if (w < 1 || h < 1) return kOk;
+    return graphics_draw_rgb121(&graphics_surfaces[dst_id], pixels, (width + 1) / 2, (int) x1,
+                                (int) y1, x2, y2, (int) w, (int) h, transparent);
 }
 
 /** BLIT FRAMEBUFFER from, to, x1, y1, x2, y2, w, h [, transparent] */
@@ -380,7 +405,7 @@ static MmResult cmd_blit_default(const char *p) {
 MmResult cmd_sprite_load_image(const char *p, bool sprite, bool png);
 
 // Version 8's BLIT forms not built yet.
-static const char *const blit_unimplemented[] = { "FLASH", "MEMORY332", NULL };
+static const char *const blit_unimplemented[] = { "MEMORY332", NULL };
 
 // On the CMM2 BLIT is another name of SPRITE; these are SPRITE's own.
 static const char *const blit_sprite_forms[] = {
@@ -411,6 +436,8 @@ void cmd_blit(void) {
         result = cmd_blit_close(p);
     } else if ((p = checkstring(cmdline, "COMPRESSED"))) {
         result = cmd_blit_compressed(p);
+    } else if ((p = checkstring(cmdline, "FLASH"))) {
+        result = cmd_blit_flash(p);
     } else if ((p = checkstring(cmdline, "FRAMEBUFFER"))) {
         result = cmd_blit_framebuffer(p);
     } else if ((p = checkstring(cmdline, "MEMORY"))) {

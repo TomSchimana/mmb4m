@@ -145,6 +145,14 @@ MmResult image_load_part(MmSurfaceId id, bool sprite, char *filename, bool png,
                          const ImagePart *part);
 
 /**
+ * Reads a BMP file in the PicoMite's 16 colours, laid out as flash_get_image() describes it with
+ * the width and height, 32 bits each, before it.
+ *
+ * @param  data  Set to the image, for the caller to free().
+ */
+MmResult image_load_rgb121(char *filename, size_t max_size, uint8_t **data, size_t *size);
+
+/**
  * Saves a .bmp image to a file.
  *
  * @param  surface   Surface to read the image from.

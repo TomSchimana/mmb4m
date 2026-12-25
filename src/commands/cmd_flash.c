@@ -56,6 +56,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/file.h"
 #include "../common/flash.h"
+#include "../common/image.h"
 #include "../common/parse.h"
 #include "../common/path.h"
 #include "../common/mmb4l.h"
@@ -67,9 +68,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // misc/FileIO.c. A slot is a file with the program's text, the lines of its
 // #INCLUDE files in place: flash1.bas to flash3.bas in MMBasic's directory,
 // where a board uses its flash; a RAM slot's is a temporary one, gone when
-// MMBasic ends.
-
-#define RAM_NUM_SLOTS  5
+// MMBasic ends. Instead of a program it can hold an image or a file's bytes, see
+// flash.h; for these the RAM slots are numbered on from the flash slots.
 
 char *program_read_text(const char *path);  // cmd_library.c
 char *program_add_text(char *text);         // cmd_library.c
@@ -81,13 +81,25 @@ typedef struct {
 } SlotKind;
 
 static const SlotKind kFlash = { "Flash", FLASH_NUM_SLOTS };
-static const SlotKind kRam = { "RAM", RAM_NUM_SLOTS };
+static const SlotKind kRam = { "RAM", FLASH_NUM_RAM_SLOTS };
 
 /** The program FLASH RUN 0 goes back to: the one that ran before one from a slot did. */
 static char slot_home[STRINGSIZE] = { 0 };
 
 /** The directory of the RAM slots, made with the first of them; empty until then. */
 static char ram_dir[STRINGSIZE] = { 0 };
+
+/** The index of a slot's image or data, see flash.h. */
+static inline unsigned slot_data_index(const SlotKind *kind, int n) {
+    return (unsigned) (kind == &kFlash ? n - 1 : FLASH_NUM_SLOTS + n - 1);
+}
+
+/** The slot an image or data goes to: 1 to 3 are the flash slots, 4 to 8 the RAM slots. */
+static const SlotKind *slot_of_image(int *n) {
+    if (*n <= FLASH_NUM_SLOTS) return &kFlash;
+    *n -= FLASH_NUM_SLOTS;
+    return &kRam;
+}
 
 /** The file of a slot; empty for a RAM slot while there is none. */
 static void slot_path(const SlotKind *kind, int n, char *path) {
@@ -112,18 +124,18 @@ static void slot_erase(const SlotKind *kind, int n) {
     char path[STRINGSIZE];
     slot_path(kind, n, path);
     if (*path && remove(path) != 0 && errno != ENOENT) ON_FAILURE_ERROR(errno);
-    if (kind == &kFlash) ON_FAILURE_ERROR(flash_erase(n - 1));
+    ON_FAILURE_ERROR(flash_erase(slot_data_index(kind, n)));
 }
 
 static bool slot_in_use(const SlotKind *kind, int n) {
     char path[STRINGSIZE];
     slot_path(kind, n, path);
-    return path_exists(path) || (kind == &kFlash && flash_data_size(n - 1) > 0);
+    return path_exists(path) || flash_data_size(slot_data_index(kind, n)) > 0;
 }
 
 /** Leaves nothing of the RAM slots behind. */
 static void slot_remove_ram(void) {
-    for (int n = 1; n <= RAM_NUM_SLOTS; n++) {
+    for (int n = 1; n <= FLASH_NUM_RAM_SLOTS; n++) {
         char path[STRINGSIZE + 16];
         snprintf(path, sizeof(path), "%s/ram%d.bas", ram_dir, n);
         (void) remove(path);
@@ -163,7 +175,7 @@ static void slot_write(const SlotKind *kind, int n, char *text) {
     if (!ok) (void) remove(new_path);
     free(text);
     ON_FAILURE_ERROR(result);
-    if (kind == &kFlash) ON_FAILURE_ERROR(flash_erase(n - 1));
+    ON_FAILURE_ERROR(flash_erase(slot_data_index(kind, n)));
 }
 
 /** SAVE n and OVERWRITE n: the program in memory. */
@@ -247,8 +259,15 @@ static void slot_list(const SlotKind *kind, const char *p) {
                 text[strcspn(text, "\r\n")] = '\0';
                 snprintf(line, sizeof(line), " %sSlot %d in use: \"%s\"\r\n", prefix, n, text);
             } else if (slot_in_use(kind, n)) {
-                snprintf(line, sizeof(line), " %sSlot %d in use: %d bytes of data\r\n", prefix, n,
-                         flash_data_size(n - 1));
+                const unsigned index = slot_data_index(kind, n);
+                int width = 0, height = 0;
+                if (FAILED(flash_get_image(index, &width, &height, NULL))) {
+                    snprintf(line, sizeof(line), " %sSlot %d in use: %d bytes of data\r\n", prefix, n,
+                             flash_data_size(index));
+                } else {
+                    snprintf(line, sizeof(line), " %sSlot %d in use: image %d x %d\r\n", prefix, n,
+                             width, height);
+                }
             } else {
                 snprintf(line, sizeof(line), " %sSlot %d available\r\n", prefix, n);
             }
@@ -360,42 +379,65 @@ void cmd_ram(void) {
     else if (!slot_command(&kRam)) ERROR_SYNTAX;
 }
 
-/** FLASH DISK LOAD n, file$ [, O[VERWRITE]] */
-MmResult cmd_flash_disk_load(const char *p) {
+/**
+ * FLASH DISK LOAD n, file$ [, O[VERWRITE]]: the bytes of a file.
+ * FLASH LOAD IMAGE n, file$ [, O[VERWRITE]]: a BMP file in the PicoMite's 16 colours, which
+ * BLIT FLASH draws.
+ */
+static MmResult cmd_flash_load(const char *p, bool image) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc != 3 && argc != 5) return kArgumentCount;
 
-    unsigned flash_index = getint(argv[0], 1, FLASH_NUM_SLOTS) - 1;
+    const unsigned index = getint(argv[0], 1, FLASH_NUM_IMAGE_SLOTS) - 1;
+    int n = index + 1;
+    const SlotKind *kind = slot_of_image(&n);
 
     char *filename = GetTempStrMemory();
     ON_FAILURE_RETURN(parse_filename(argv[2], filename, STRINGSIZE));
 
-    bool overwrite = false;
-    if (argc == 5) {
-        if (checkstring(argv[4], "O") || checkstring(argv[4], "OVERWRITE")) {
-            overwrite = true;
-        } else {
-            return kSyntax;
-        }
+    const bool overwrite = argc == 5;
+    if (overwrite && !checkstring(argv[4], "O") && !checkstring(argv[4], "OVERWRITE")) return kSyntax;
+    if (!overwrite && slot_in_use(kind, n)) return mmresult_ex(kError, "Already programmed");
+    if (slot_running_of(kind) == n) {
+        error_throw_ex(kError, "$ slot % holds the running program", kind->name, n);
     }
 
-    if (!overwrite && slot_in_use(&kFlash, (int) flash_index + 1)) return mmresult_ex(kError, "Already programmed");
+    if (image) {
+        uint8_t *data = NULL;
+        size_t size = 0;
+        ON_FAILURE_RETURN(image_load_rgb121(filename, FLASH_SLOT_SIZE, &data, &size));
+        const MmResult result = flash_store(index, data, size);
+        free(data);
+        ON_FAILURE_RETURN(result);
+    } else {
+        ON_FAILURE_RETURN(flash_disk_load(index, filename, overwrite));
+    }
     char path[STRINGSIZE];
-    slot_path(&kFlash, (int) flash_index + 1, path);
-    ON_FAILURE_RETURN(flash_disk_load(flash_index, filename, overwrite));
-    (void) remove(path);  // the program that was in the slot
+    slot_path(kind, n, path);
+    if (*path) (void) remove(path);  // the program that was in the slot
+
+    if (image && !CurrentLinePtr) {
+        int width = 0, height = 0;
+        ON_FAILURE_RETURN(flash_get_image(index, &width, &height, NULL));
+        char s[STRINGSIZE * 2];
+        snprintf(s, sizeof(s), "Saving %s to %s slot %d\r\nImage is %d by %d RGB121 pixels\r\n",
+                 filename, kind == &kFlash ? "flash" : "RAM", n, width, height);
+        display_puts(s);
+    }
     return kOk;
 }
 
 void cmd_flash(void) {
     // FLASH UF2 writes firmware to a Pico on the PicoMite's USB drive.
     if (checkstring(cmdline, "UF2")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
-    static const char *const unimplemented[] = { "LOAD IMAGE", "MODBUFF LOAD", NULL };
+    static const char *const unimplemented[] = { "MODBUFF LOAD", NULL };
     error_if_unimplemented(cmdline, "FLASH", unimplemented);
 
     const char *p;
     if ((p = checkstring(cmdline, "DISK LOAD"))) {
-        ON_FAILURE_ERROR(cmd_flash_disk_load(p));
+        ON_FAILURE_ERROR(cmd_flash_load(p, false));
+    } else if ((p = checkstring(cmdline, "LOAD IMAGE"))) {
+        ON_FAILURE_ERROR(cmd_flash_load(p, true));
     } else if (!slot_command(&kFlash)) {
         ERROR_UNKNOWN_SUBCOMMAND("FLASH");
     }

@@ -310,7 +310,7 @@ static void mminfo_flash_address(const char *p) {
 
     getargs(&p, 1, DELIM_COMMA);
     if (argc != 1) ERROR_ARGUMENT_COUNT;
-    const int flash_index = getint(argv[0], 1, FLASH_NUM_SLOTS) - 1;
+    const int flash_index = getint(argv[0], 1, FLASH_NUM_IMAGE_SLOTS) - 1;
     g_rtn_type = T_INT;
     ON_FAILURE_ERROR(flash_get_addr(flash_index, (char **) &g_integer_rtn));
 }
