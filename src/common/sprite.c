@@ -135,6 +135,10 @@ MmResult sprite_destroy(MmSurface *sprite) {
     return graphics_surface_destroy(sprite);
 }
 
+void sprite_forget_collisions() {
+    sprite_scene_count = 0;
+}
+
 MmResult sprite_destroy_all() {
     MmResult result = kOk;
     // Hidden ones have nothing to restore; on version 8's devices the pictures stay on the screen.
@@ -142,10 +146,12 @@ MmResult sprite_destroy_all() {
         while (stack_size(&sprite_z_stack) > 0) {
             MmSurfaceId id = -1;
             ON_FAILURE_RETURN(stack_pop(&sprite_z_stack, &id));
-            graphics_surfaces[id].type = kGraphicsInactiveSprite;
+            // One closed while hidden is still on the stack, and its id may be another surface's by now.
+            if (graphics_surfaces[id].type == kGraphicsSprite) graphics_surfaces[id].type = kGraphicsInactiveSprite;
         }
     }
     sprite_all_hidden = false;
+    sprite_forget_collisions();
     for (MmSurfaceId id = 0; SUCCEEDED(result) && id <= GRAPHICS_MAX_ID; ++id) {
         MmSurface *sprite = &graphics_surfaces[id];
         switch (sprite->type) {

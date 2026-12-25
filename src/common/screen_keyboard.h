@@ -74,6 +74,9 @@ void screen_keyboard_cleared(const MmSurface *surface);
 /** MODE has made a new screen without it. */
 void screen_keyboard_forget(void);
 
+/** The surface is destroyed; another may get its id. */
+void screen_keyboard_destroyed(const MmSurface *surface);
+
 /** The height left for text: the whole of the surface, or the rows above the keyboard. */
 int screen_keyboard_text_height(const MmSurface *surface);
 

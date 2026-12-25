@@ -84,6 +84,7 @@ static void memory_copy_internal(const char *p, size_t element_size) {
     size_t num = (size_t) getint64(argv[4], 0, UINT32_MAX);
     if (screen_memory_has(src) && screen_memory_has(dst)) {
         // Aside, as the two may overlap.
+        if (num * element_size > INT32_MAX) ON_FAILURE_ERROR(kOutOfMemory);
         void *bytes = GetTempMemory(max(num * element_size, (size_t) 1));
         memory_read(bytes, src, num * element_size);
         memory_write(dst, bytes, num * element_size);
@@ -345,6 +346,7 @@ static void memory_file(const char *p, bool print) {
     if (size >= 0 && size < n) error_throw_ex(kError, "Source array too small");
     // The screen's memory goes through a buffer.
     const bool screen = screen_memory_has((uintptr_t) mem);
+    if (screen && n > INT32_MAX) ON_FAILURE_ERROR(kOutOfMemory);
     char *bytes = screen ? GetTempMemory(max(n, 1)) : mem;
     if (print) {
         if (screen) memory_read(bytes, (uintptr_t) mem, n);
@@ -391,6 +393,8 @@ static void memory_pack(const char *p, bool pack) {
     const uintptr_t wide_address = (uintptr_t) wide;
     const uintptr_t narrow_address = (uintptr_t) narrow;
     const size_t narrow_size = (n * size + 7) / 8;
+    const bool screen = screen_memory_has(wide_address) || screen_memory_has(narrow_address);
+    if (screen && n > INT32_MAX / 8) ON_FAILURE_ERROR(kOutOfMemory);
     if (screen_memory_has(wide_address)) {
         wide = GetTempMemory(n * 8);
         memory_read(wide, wide_address, n * 8);

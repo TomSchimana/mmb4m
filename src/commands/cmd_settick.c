@@ -60,7 +60,7 @@ static void cmd_settick_fast(const char *p) {
     if (frequency == 0.0) {
         interrupt_disable_tick(NBRSETTICKS);
     } else {
-        const int64_t period_ns = (int64_t) (1e9 / frequency);
+        const int64_t period_ns = (int64_t) min(1e9 / frequency, 1e18);
         interrupt_enable_tick(NBRSETTICKS, period_ns > 0 ? period_ns : 1, GetIntAddress(argv[2]));
     }
 }

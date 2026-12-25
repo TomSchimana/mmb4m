@@ -232,6 +232,9 @@ void graphics_get_legacy_point(const char **p, int *x, int *y);
 /** A colour in an argument, from 'lowest', RGB_BLACK or -1 for none. */
 MmGraphicsColour graphics_get_colour(const char *p, MMINTEGER lowest);
 
+/** The colour that follows a scroll: from 'lowest', whose negative numbers have a meaning of their own. */
+MmGraphicsColour graphics_get_scroll_colour(const char *p, MMINTEGER lowest);
+
 /** Element n of an array of colours, of integers or else of floats. */
 MmGraphicsColour graphics_colour_at(const MMINTEGER *integers, const MMFLOAT *floats, int n);
 
@@ -727,6 +730,9 @@ MmResult graphics_load_sprite(const char *filename, MmSurfaceId start_sprite_id,
 
 /** Whether the Colour Maximite 2's colour depth is 8 bits, the one MAP works in. */
 bool graphics_cmm2_is_8_bit(void);
+
+/** What the CMM2 has in its MODE n,4 and n,1, set again after features_init(). */
+void graphics_cmm2_set_features(void);
 
 /** The colour depth the CMM2's MODE was given: 1, 4, 8, 12, 16 or 32. */
 unsigned graphics_cmm2_get_bits(void);

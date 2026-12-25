@@ -147,5 +147,5 @@ void cmd_text(void) {
                                           jv, jo, fcolour, bcolour, s));
     // As in version 8, PRINT and MM.INFO(HPOS) go on from the end of the text.
     graphics_current->cursor_x = graphics_text_end.x;
-    graphics_current->cursor_y = graphics_text_end.y;
+    graphics_current->cursor_y = min(graphics_text_end.y, 2 * graphics_current->height);
 }

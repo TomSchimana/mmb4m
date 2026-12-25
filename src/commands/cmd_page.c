@@ -135,7 +135,7 @@ static MmResult cmd_page_scroll(const char *p) {
         int x = getint(argv[2], -maxW / 2 - 1, maxW);
         int y = getint(argv[4], -maxH / 2 - 1, maxH);
         // The default -2 is wrap around.
-        MmGraphicsColour colour = (argc == 7) ? getint(argv[6], -2, RGB_WHITE) : -2;
+        MmGraphicsColour colour = (argc == 7) ? graphics_get_scroll_colour(argv[6], -2) : -2;
         result = graphics_scroll(page, x, y, colour);
     }
     return result;

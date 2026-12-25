@@ -136,6 +136,7 @@ static struct {
     enum { kOff, kPrompt, kProgram } state;
     enum { kByOption, kByCommand, kNever } at_prompt;  // KEYBOARD ON and OFF typed at the prompt
     MmSurfaceId surface;
+    int width, height;  // of the surface, which may be resized
     int top;      // the first row of pixels that is its own
     bool shift;
     bool ctrl;
@@ -147,7 +148,9 @@ static struct {
 } self = { .surface = GRAPHICS_NONE, .pressed = -1, .second = -1 };
 
 static MmSurface *keyboard_surface(void) {
-    return self.state != kOff && graphics_surface_exists(self.surface) ? &graphics_surfaces[self.surface] : NULL;
+    if (self.state == kOff || !graphics_surface_exists(self.surface)) return NULL;
+    MmSurface *s = &graphics_surfaces[self.surface];
+    return s->width == self.width && s->height == self.height ? s : NULL;
 }
 
 static const Key *keyboard_keys(void) {
@@ -225,10 +228,12 @@ static void show(int state) {
     MmSurface *s = graphics_current;
     self.state = state;
     self.surface = s->id;
+    self.width = s->width;
+    self.height = s->height;
     self.top = s->height - s->height * mmb_options.screen_keyboard / 100;
     release_modifiers();
     const int row = font_height(graphics_font);
-    const int up = (s->height - self.top + row - 1) / row * row;
+    const int up = min(s->height, (s->height - self.top + row - 1) / row * row);
     (void) graphics_scroll(s, 0, up, graphics_bcolour);
     s->cursor_y = max(0, s->cursor_y - up);
     draw_all(s);
@@ -297,6 +302,10 @@ void screen_keyboard_forget(void) {
     self.state = kOff;
     self.surface = GRAPHICS_NONE;
     release_modifiers();
+}
+
+void screen_keyboard_destroyed(const MmSurface *surface) {
+    if (surface->id == self.surface) screen_keyboard_forget();
 }
 
 int screen_keyboard_text_height(const MmSurface *surface) {

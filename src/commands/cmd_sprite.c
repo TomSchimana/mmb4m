@@ -313,7 +313,7 @@ static MmGraphicsColour get_scroll_colour(const char *p, int lowest) {
             return colour >= 0 ? GRAPHICS_RGB121_COLOURS[colour] : colour;
         }
         default:
-            return getint(p, lowest, RGB_WHITE);
+            return graphics_get_scroll_colour(p, lowest);
     }
 }
 

@@ -47,12 +47,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string.h>
 
 #include "error.h"
+#include "features.h"
 #include "fonttbl.h"
 #include "graphics.h"
 #include "logger.h"
 #include "mmtime.h"
 #include "screen_keyboard.h"
 #include "termgfx.h"
+
+extern Features mmb_features;
 
 #define ASSERT_GFX() \
     assert(graphics_current != NULL); \
@@ -216,8 +219,11 @@ MmResult termgfx_putc(char c) {
         }
 
         // If char is going to be printed off the bottom of the terminal then
-        // scroll up.
-        while (s->cursor_y + fh > screen_keyboard_text_height(s)) {
+        // scroll up. Below the last row there is only a text drawn there by TEXT, and
+        // the PicoMite leaves the picture alone until the next line.
+        const bool stays = mmb_features.graphics_type != kGraphicsTypeMmb4l
+                && mmb_features.graphics_type != kGraphicsTypeCmm2;
+        while (!stays && s->cursor_y + fh > screen_keyboard_text_height(s)) {
             ON_FAILURE_RETURN(termgfx_scroll_up());
             s->cursor_y -= fh;
         }

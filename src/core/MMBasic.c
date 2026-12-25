@@ -3073,6 +3073,7 @@ MmResult ClearRuntime(void) {
 #endif
     ON_FAILURE_RETURN(features_init(&mmb_features, mmb_options.simulate));
     // LOG_DEBUG("mmb_options.console=%d", mmb_options.console);
+    graphics_cmm2_set_features();
 #if defined(__ANDROID__)
     (void) graphics_set_mode(1, 32, RGB_BLACK);
 #endif

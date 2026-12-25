@@ -141,6 +141,9 @@ MmResult sprite_count_on_layer(unsigned layer, size_t *total);
  */
 MmResult sprite_destroy(MmSurface *sprite);
 
+/** Forgets the collisions of the last scene, those of SPRITE(C, 0). */
+void sprite_forget_collisions();
+
 /**
  * Closes/destroys all sprites.
  */

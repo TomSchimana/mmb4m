@@ -216,6 +216,11 @@ MmGraphicsColour graphics_get_colour(const char *p, MMINTEGER lowest) {
     return colour < 0 ? -1 : LEGACY_COLOURS[colour];
 }
 
+MmGraphicsColour graphics_get_scroll_colour(const char *p, MMINTEGER lowest) {
+    const MmGraphicsColour colour = getint(p, lowest, graphics_legacy ? 7 : RGB_WHITE);
+    return graphics_legacy && colour >= 0 ? LEGACY_COLOURS[colour] : colour;
+}
+
 MmGraphicsColour graphics_colour_at(const MMINTEGER *integers, const MMFLOAT *floats, int n) {
     const MmGraphicsColour colour = floats ? (MmGraphicsColour) floats[n] : integers[n];
     if (!graphics_legacy || colour == -1) return colour;
@@ -341,6 +346,7 @@ MmResult graphics_reset() {
     }
 
     sprite_static_clear();
+    sprite_forget_collisions();
 
     // The end of the program puts PAGE DISPLAY back and the pages PAGE RESIZE has cut.
     if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
@@ -983,6 +989,8 @@ MmResult graphics_surface_destroy(MmSurface *surface) {
     assert(surface);
 
     if (surface->type == kGraphicsNone) return kOk;
+
+    screen_keyboard_destroyed(surface);
 
     // FRAMEBUFFER MERGE ,R needs both; RUN, MODE and FRAMEBUFFER CLOSE come through here.
     if (surface->id == GRAPHICS_SURFACE_F || surface->id == GRAPHICS_SURFACE_L) {
@@ -3087,17 +3095,18 @@ static MmResult graphics_set_mode_mmb4l(unsigned mode) {
     return kOk;
 }
 
-/** MODE n,4 and MODE n,1 of the CMM2: the PicoMite's display with 16 colours, or with two in each tile. */
-static MmResult graphics_set_mode_cmm2_as_picomite(unsigned mode, unsigned bits) {
-    if (mode < MIN_CMM2_MODE || mode > MAX_CMM2_MODE) return kInvalidMode;
-    if (!(bits == 4 ? CMM2_LAST_PAGE_4_BIT : CMM2_LAST_PAGE_1_BIT)[mode]) {
-        return mmresult_ex(kGraphicsInvalidColourDepth, "Mode %d is not available in %d-bit colour", mode, bits);
-    }
-    ON_FAILURE_RETURN(graphics_set_mode_picomite_vga_size(bits == 4 ? 2 : 1, &CMM2_MODES[mode]));
+void graphics_cmm2_set_features(void) {
+    if (!graphics_cmm2_mode || mmb_features.graphics_type != kGraphicsTypeCmm2) return;
     mmb_features.graphics_type = kGraphicsTypePicomiteVga;
     mmb_features.has_cmd_framebuffer = true;
     mmb_features.uses_4bit_colour = true;
+}
+
+/** MODE n,4 and MODE n,1 of the CMM2: the PicoMite's display with 16 colours, or with two in each tile. */
+static MmResult graphics_set_mode_cmm2_as_picomite(unsigned mode, unsigned bits) {
+    ON_FAILURE_RETURN(graphics_set_mode_picomite_vga_size(bits == 4 ? 2 : 1, &CMM2_MODES[mode]));
     graphics_cmm2_mode = mode;
+    graphics_cmm2_set_features();
     return kOk;
 }
 
@@ -3113,6 +3122,15 @@ MmResult graphics_set_mode_cmm2_bits(unsigned mode, unsigned bits, MmGraphicsCol
     if (bits != graphics_cmm2_bits && graphics_surface_exists(GRAPHICS_SURFACE_WORLD)) {
         return mmresult_ex(kError, "Colour mismatch with framebuffer");
     }
+    // All of it before the mode there is goes.
+    if (mode < MIN_CMM2_MODE || mode > MAX_CMM2_MODE) return kInvalidMode;
+    if (bits != 1 && bits != 4 && bits != 8 && bits != 12 && bits != 16 && bits != 32) {
+        return kGraphicsInvalidColourDepth;
+    }
+    if (bits < 8 && !(bits == 4 ? CMM2_LAST_PAGE_4_BIT : CMM2_LAST_PAGE_1_BIT)[mode]) {
+        return mmresult_ex(kGraphicsInvalidColourDepth, "Mode %d is not available in %d-bit colour", mode, bits);
+    }
+    if (bits != 12 && bits >= 8 && background != RGB_BLACK) return kInvalidValue;
     const unsigned old_bits = graphics_cmm2_bits;
     graphics_cmm2_bits = bits;
     const MmResult result = graphics_set_mode(mode, bits == 8 || bits == 16 ? 32 : bits, background);

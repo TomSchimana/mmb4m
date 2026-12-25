@@ -1159,7 +1159,7 @@ upng_error upng_decode(upng_t* upng)
     error = uz_inflate(upng, inflated, inflated_size, compressed, compressed_size);
     if (error != UPNG_EOK) {
         FreeMemory(compressed);
-        FreeMemory(&inflated);
+        FreeMemory(inflated);
         return upng->error;
     }
 

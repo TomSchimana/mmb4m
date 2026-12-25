@@ -80,14 +80,19 @@ static bool cmd_run_is_legacy_args(const char *filename, const char *run_args) {
         if (tokentbl_read_text(&p) == tokenSUBTRACT) return true;
     }
 
-    // The CMM2 passes on the text as it is written: RUN "game", second
-    if (mmb_features.graphics_type == kGraphicsTypeCmm2 && isnamestart(*run_args)
-            && !strpbrk(run_args, "\"$(") && !findvar(run_args, V_FIND | V_NOFIND_NULL)) return true;
-
     if (filename
             && strstr(filename, "menu/menu.bas")
             && strstr(run_args, "MENU_") == run_args) return true;
     return false;
+}
+
+/** The CMM2 passes on a text that is no string and no variable as it is, in lower case here: RUN "game", level one */
+static bool cmd_run_is_plain_text(const char *run_args) {
+    if (mmb_features.graphics_type != kGraphicsTypeCmm2 || !isnamestart(*run_args)
+            || strpbrk(run_args, "\"$(")) return false;
+    int length = 1;
+    while (isnamechar(run_args[length])) length++;
+    return length > MAXVARLEN || !findvar(run_args, V_FIND | V_NOFIND_NULL);
 }
 
 /**
@@ -96,11 +101,11 @@ static bool cmd_run_is_legacy_args(const char *filename, const char *run_args) {
  *
  *  - tokens are converted back to literals,
  *  - unquoted strings are converted to lower-case,
- *  - whitespace may not be restored exactly the same.
+ *  - whitespace may not be restored exactly the same, unless it is 'plain' text.
  *
  * Probably it is "overkill".
  */
-static void cmd_run_transform_legacy_args(const char *src, char *run_args) {
+static void cmd_run_transform_legacy_args(const char *src, char *run_args, bool plain) {
     char *tmp = (char *) GetTempMemory(STRINGSIZE + 32); // Extra space to avoid string overrun.
     char *ptmp = tmp;
     for (const char *p = src; *p; ) {
@@ -108,7 +113,7 @@ static void cmd_run_transform_legacy_args(const char *src, char *run_args) {
         if (funtok >= C_BASETOKEN) {
             // Convert tokens back to literals and try to do sensible things
             // regarding spaces.
-            if (ptmp != tmp && *(ptmp - 1) != ' ') {
+            if (!plain && ptmp != tmp && *(ptmp - 1) != ' ') {
                 if (funtok == tokenSUBTRACT) {
                     if (*(ptmp - 1) != '-' && !isalnum(*(ptmp - 1))) *ptmp++ = ' ';
                 } else if (funtok == tokenEQUAL) {
@@ -118,8 +123,10 @@ static void cmd_run_transform_legacy_args(const char *src, char *run_args) {
                 }
             }
             const char *fnname = tokenname(funtok);
+            char *start = ptmp;
             memcpy(ptmp, fnname, strlen(fnname));
             ptmp += strlen(fnname);
+            for (char *q = start; plain && q < ptmp; q++) *q = tolower(*q);
         } else if (funtok == '"') {
             // Do not mangle quoted sections.
             *ptmp++ = (char) funtok;
@@ -128,7 +135,7 @@ static void cmd_run_transform_legacy_args(const char *src, char *run_args) {
                 if (*p == '"') break;
             }
             p++;
-        } else if (funtok == ' ' && ptmp != tmp) {
+        } else if (funtok == ' ' && ptmp != tmp && !plain) {
             // Compress consecutive spaces.
             if (*(ptmp - 1) != ' ') *ptmp++ = ' ';
         } else {
@@ -215,7 +222,9 @@ MmResult cmd_run_parse_args(const char *p, OptionsSimulate *simulate, char *file
 
     if (run_args_idx >= 0) {
         if (cmd_run_is_legacy_args(filename, argv[run_args_idx])) {
-            cmd_run_transform_legacy_args(argv[run_args_idx], run_args);
+            cmd_run_transform_legacy_args(argv[run_args_idx], run_args, false);
+        } else if (cmd_run_is_plain_text(argv[run_args_idx])) {
+            cmd_run_transform_legacy_args(argv[run_args_idx], run_args, true);
         } else {
             if (FAILED(cstring_cpy(run_args, getCstring(argv[run_args_idx]), STRINGSIZE))) {
                 return kStringTooLong;

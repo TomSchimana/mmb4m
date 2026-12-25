@@ -206,7 +206,10 @@ static bool write_bmp(FILE *file, const Picture *picture, int width, int height,
 MmResult bmp_save(const MmSurface *surface, const char *filename, int x, int y, int width, int height) {
     if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
     if (width < 1 || height < 1) return kGraphicsSaveBitmapFailed;
-    if (width > WINDOW_MAX_WIDTH || height > WINDOW_MAX_HEIGHT) return kImageTooLarge;
+    // The CMM2's framebuffer may be larger than a window.
+    if (width > max(WINDOW_MAX_WIDTH, surface->width) || height > max(WINDOW_MAX_HEIGHT, surface->height)) {
+        return kImageTooLarge;
+    }
 
     char name[STRINGSIZE];
     if (FAILED(cstring_cpy(name, filename, sizeof(name)))) return kFilenameTooLong;

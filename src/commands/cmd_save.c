@@ -141,6 +141,7 @@ static MmResult cmd_save_data(const char *p) {
     if (n < 0) return mmresult_ex(kError, "Number out of bounds");
     const char *from = (const char *) address;
     if (screen_memory_has(address)) {
+        if (n > INT32_MAX) return kOutOfMemory;
         char *bytes = GetTempMemory(max(n, 1));
         memory_read(bytes, address, n);
         from = bytes;

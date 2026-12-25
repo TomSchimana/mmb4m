@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/flash.h"
 #include "../common/graphics.h"
+#include "../common/screen_memory.h"
 #include "../common/sprite.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
@@ -95,11 +96,18 @@ static MmResult cmd_blit_close_all(const char *p) {
     return result;
 }
 
+/** The address of an image in memory; the screen's own is none here, see screen_memory.h. */
+static uintptr_t get_image_addr(const char *p) {
+    const uintptr_t address = get_peek_addr(p);
+    if (screen_memory_has(address)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    return address;
+}
+
 /** BLIT COMPRESSED address, x, y [, transparent] */
 MmResult cmd_blit_compressed(const char *p) {
     getargs(&p, 7, DELIM_COMMA);
     if (argc != 5 && argc != 7) return kArgumentCount;
-    char *data = (char *) get_peek_addr(argv[0]);
+    char *data = (char *) get_image_addr(argv[0]);
     const int x = getint(argv[2], INT32_MIN, INT32_MAX);
     const int y = getint(argv[4], INT32_MIN, INT32_MAX);
     const int transparent = (argc == 7) ? getint(argv[6], -1, 15) : -1;
@@ -121,7 +129,7 @@ static MmResult cmd_blit_memory332(const char *p) {
     if (!graphics_current) return kGraphicsInvalidWriteSurface;
     getargs(&p, 7, DELIM_COMMA);
     if (argc != 5 && argc != 7) return kArgumentCount;
-    const uint8_t *data = (const uint8_t *) get_peek_addr(argv[0]);
+    const uint8_t *data = (const uint8_t *) get_image_addr(argv[0]);
     const int x = getint(argv[2], INT32_MIN, INT32_MAX);
     const int y = getint(argv[4], INT32_MIN, INT32_MAX);
     const int transparent = argc == 7 ? getint(argv[6], 0, 255) : -1;
@@ -213,7 +221,7 @@ static MmResult cmd_blit_merge(const char *p) {
 MmResult cmd_blit_memory(const char *p) {
     getargs(&p, 7, DELIM_COMMA);
     if (argc != 5 && argc != 7) return kArgumentCount;
-    char *data = (char *) get_peek_addr(argv[0]);
+    char *data = (char *) get_image_addr(argv[0]);
     const int x = getint(argv[2], INT32_MIN, INT32_MAX);
     const int y = getint(argv[4], INT32_MIN, INT32_MAX);
     const int transparent = (argc == 7) ? getint(argv[6], -1, 15) : -1;
