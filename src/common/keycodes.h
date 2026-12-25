@@ -51,6 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define ENTER 0xa
 #define ESC 0x1b
 #define BREAK 0x9e
+#define KEY_CTRL_BACKSLASH 0x1C
 #define PSCRN 0x9d
 
 // the values returned by the function keys

@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <math.h>
 #include <stdbool.h>
 
+#include "../common/interrupt.h"
 #include "../common/mmb4l.h"
 #include "../common/audio.h"
 #include "../common/cstring.h"
@@ -486,6 +487,30 @@ static void cmd_option_timezone(const char *p) {
     }
 }
 
+/** OPTION PRINTSCREEN ON | OFF for the program running, OPTION PRINTSCREEN FORMAT PNG | BMP saved. */
+static void cmd_option_printscreen(const char *p) {
+    const char *q;
+    if ((q = checkstring(p, "FORMAT"))) {
+        const char *png = checkstring(q, "PNG");
+        const char *end = png ? png : checkstring(q, "BMP");
+        if (!end || !parse_is_end(end)) ERROR_SYNTAX;
+        ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionPrintScreenFormat,
+                                                  png ? "Png" : "Bmp"));
+        MmResult result = options_save(&mmb_options, options_filename);
+        if (FAILED(result)) {
+            display_puts("Warning: failed to save options: ");
+            display_puts(mmresult_to_string(result));
+            display_puts("\r\n");
+        }
+    } else if ((q = checkstring(p, "ON")) && parse_is_end(q)) {
+        interrupt_set_printscreen(true);
+    } else if ((q = checkstring(p, "OFF")) && parse_is_end(q)) {
+        interrupt_set_printscreen(false);
+    } else {
+        ERROR_SYNTAX;
+    }
+}
+
 void cmd_option(void) {
     const char *p;
     // OPTION RESOLUTION PIXEL, which programs run for an older MMBasic for
@@ -511,7 +536,9 @@ void cmd_option(void) {
         getargs(&p, 3, DELIM_COMMA);
         if (argc > 1) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
-    if ((p = checkstring(cmdline, "KEYBOARD"))) {
+    if ((p = checkstring(cmdline, "PRINTSCREEN"))) {
+        cmd_option_printscreen(p);
+    } else if ((p = checkstring(cmdline, "KEYBOARD"))) {
         cmd_option_keyboard(p);
     } else if ((p = checkstring(cmdline, "PLATFORM"))) {
         cmd_option_platform(p);

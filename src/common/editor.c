@@ -57,7 +57,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "error.h"
 #include "file.h"
 #include "fonttbl.h"
+#include "interrupt.h"
 #include "keybuf.h"
+#include "keycodes.h"
 #include "keycodes.h"
 #include "memory.h"
 #include "mmb4l.h"
@@ -1784,7 +1786,11 @@ static MmResult editor_read_keys(Editor *self) {
     // keybuf_get() returns -1 if no key is available.
     // display_update_cursor() ensures cursor blinks/updates while waiting.
     do {
+        interrupt_set_line_input(true);
         perform_background_tasks();
+        if (keybuf_take(KEY_CTRL_BACKSLASH, 0)) (void) interrupt_printscreen_key();
+        interrupt_set_line_input(false);
+        interrupt_printscreen_run();
         ON_FAILURE_RETURN(display_update_cursor());
         ch = keybuf_get();
     } while (ch == -1);

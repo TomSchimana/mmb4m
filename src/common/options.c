@@ -121,6 +121,13 @@ static const NameOrdinalPair options_editor_map[] = {
     { NULL,      -1 }
 };
 
+static const NameOrdinalPair options_printscreen_map[] = {
+    { "Default", kPrintScreenDefault },
+    { "Bmp",     kPrintScreenBmp },
+    { "Png",     kPrintScreenPng },
+    { NULL,      -1 }
+};
+
 static const NameOrdinalPair options_compile_map[] = {
     { "Off",    kCompileOff },
     { "On",     kCompileOn },
@@ -212,7 +219,7 @@ const char *const options_hardware[] = {
 // CMM2 V8 8ef0bc3 Src/MM_Misc.c and MiscSTM32.c): OPTION and MM.INFO(OPTION)
 // stop with "Unimplemented: OPTION NAME" until each is built.
 const char *const options_unimplemented[] = {
-    "EDIT FONT", "GUI CONTROLS", "LEGACY", "MAXCTRLS", "PICOMITE", "PRINTSCREEN",
+    "EDIT FONT", "GUI CONTROLS", "LEGACY", "MAXCTRLS", "PICOMITE",
     "SCREEN KEYBOARD",
     NULL
 };
@@ -263,6 +270,7 @@ OptionsDefinition options_definitions[] = {
     { "Keyboard",    kOptionKeyboard,     kOptionTypeString,  true,  "",                        NULL },
     { "Log",         kOptionLog,          kOptionTypeString,  false, LOG_DEFAULT_VALUE,         options_log_map },
     { "Platform",    kOptionPlatform,     kOptionTypeString,  true,  "",                        NULL },
+    { "PrintScreen Format", kOptionPrintScreenFormat, kOptionTypeString, true, "Default",     options_printscreen_map },
     { "Search Path", kOptionSearchPath,   kOptionTypeString,  true,  "",                        NULL },
     { "Simulate",    kOptionSimulate,     kOptionTypeString,  false, "MMB4L",                   options_simulate_map },
     { "Syntax Highlight", kOptionSyntaxHighlight, kOptionTypeBoolean, true, "On",               NULL },
@@ -819,6 +827,13 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
             }
             break;
 
+        case kOptionPrintScreenFormat:
+            options_ordinal_to_name(
+                    options_definitions[kOptionPrintScreenFormat].enum_map,
+                    options->printscreen_format,
+                    svalue);
+            break;
+
         case kOptionCompile:
             assert(options->compile >= kCompileOff && options->compile <= kCompileShadow);
             options_ordinal_to_name(
@@ -960,6 +975,16 @@ static MmResult options_set_angle(Options *options, const char *svalue) {
     for (const NameOrdinalPair *entry = options_angle_map; entry->name; ++entry) {
         if (cstring_casecmp(svalue, entry->name) == 0) {
             options->angle = entry->ordinal;
+            return kOk;
+        }
+    }
+    return kInvalidValue;
+}
+
+static MmResult options_set_printscreen_format(Options *options, const char *svalue) {
+    for (const NameOrdinalPair *entry = options_printscreen_map; entry->name; ++entry) {
+        if (cstring_casecmp(svalue, entry->name) == 0) {
+            options->printscreen_format = entry->ordinal;
             return kOk;
         }
     }
@@ -1417,6 +1442,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
     switch (id) {
         case kOptionAngle:        return options_set_angle(options, svalue);
         case kOptionCodePage:     return options_set_codepage(options, svalue);
+        case kOptionPrintScreenFormat: return options_set_printscreen_format(options, svalue);
         case kOptionCompile:      return options_set_compile(options, svalue);
         case kOptionConsole:      return options_set_console(options, svalue);
         case kOptionDefaultColours: return options_set_default_colours(options, svalue);

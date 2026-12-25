@@ -230,6 +230,8 @@ static char keyboard_convert(const SDL_Keysym* keysym) {
             }
             if (i < 0 || i > 255) {
                 RETURN_CHAR(0x0);
+            } else if (i == '\\' && keysym->mod & KMOD_CTRL) {
+                RETURN_CHAR(KEY_CTRL_BACKSLASH);
             } else if (i >= 'a' && i <= 'z' && keysym->mod & KMOD_CTRL) {
                 RETURN_CHAR(i + 1 - 'a');
             } else if (uppercase_umlaut) {
@@ -311,6 +313,9 @@ MmResult keyboard_key_down(const SDL_Keysym* keysym) {
     // LOG_FN_ENTRY("keysym->sym=0x%x", keysym->sym);
     assert(keyboard_initialised);
     char ch = keyboard_convert(keysym);
+    if (keysym->scancode == SDL_SCANCODE_PRINTSCREEN && !interrupt_printscreen_key()) {
+        ch = (char) PSCRN;
+    }
     if (ch) {
         keyboard_keys_add(ch);
         if (ch == DEL) {

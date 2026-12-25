@@ -363,6 +363,64 @@ static MmResult graphics_refresh_display_pages() {
     return kOk;
 }
 
+MmResult graphics_snapshot(MmSurface *out) {
+    MmSurface *window = NULL;
+    if (graphics_current && graphics_current->type == kGraphicsWindow) {
+        window = graphics_current;
+    } else {
+        for (MmSurfaceId id = 0; id <= GRAPHICS_MAX_ID && !window; ++id) {
+            if (graphics_surfaces[id].type == kGraphicsWindow) window = &graphics_surfaces[id];
+        }
+    }
+    if (!window) return kGraphicsInvalidReadSurface;
+
+    const int width = window->width;
+    const int height = window->height;
+    uint32_t *pixels = malloc((size_t) width * height * sizeof(uint32_t));
+    if (!pixels) return kOutOfMemory;
+
+    // Surface 0 is what MAP, TILE, PAGE DISPLAY and the CMM2's two layers change on the screen.
+    const bool cmm2 = window->id == 0 && mmb_features.graphics_type == kGraphicsTypeCmm2;
+    const bool layered = cmm2 && graphics_colour_depth == 12;
+    if (cmm2 && (layered || !graphics_display_is_default())) {
+        const uint32_t background = layered ? graphics_cmm2_background : RGB_BLACK;
+        for (int i = 0; i < width * height; ++i) pixels[i] = background;
+        for (int layer = 0; layer < (layered ? 2 : 1); ++layer) {
+            const MmSurfaceId id = graphics_display_page[layer];
+            if (!graphics_surface_exists(id)) continue;
+            const MmSurface *page = &graphics_surfaces[id];
+            const uint32_t *source =
+                    screen_colours_apply(page->pixels, page->width, page->height);
+            for (int y = 0; y < min(height, page->height); ++y) {
+                for (int x = 0; x < min(width, page->width); ++x) {
+                    const uint32_t over = source[y * page->width + x];
+                    const uint32_t alpha = layered ? over >> 24 : 255;
+                    uint32_t *under = &pixels[y * width + x];
+                    uint32_t mixed = 0xFF000000;
+                    for (int shift = 0; shift < 24; shift += 8) {
+                        const uint32_t a = (over >> shift) & 0xFF;
+                        const uint32_t b = (*under >> shift) & 0xFF;
+                        mixed |= ((a * alpha + b * (255 - alpha)) / 255) << shift;
+                    }
+                    *under = mixed;
+                }
+            }
+        }
+    } else {
+        const uint32_t *source = window->id == 0
+                ? screen_colours_apply(window->pixels, width, height) : window->pixels;
+        memcpy(pixels, source, (size_t) width * height * sizeof(uint32_t));
+    }
+
+    memset(out, 0, sizeof(*out));
+    out->id = window->id;
+    out->type = kGraphicsBuffer;
+    out->width = width;
+    out->height = height;
+    out->pixels = pixels;
+    return kOk;
+}
+
 static MmResult graphics_refresh_cmm2_window() {
     if (!graphics_display_is_default()) return graphics_refresh_display_pages();
     if (graphics_colour_depth != 12) return kOk; // Use default window refresh.

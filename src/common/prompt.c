@@ -57,6 +57,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "prompt.h"
 #include "prompt_private.h"
 #include "streamio.h"
+#include "interrupt.h"
+#include "keycodes.h"
 #include "utility.h"
 #include "../core/thread.h"
 
@@ -75,7 +77,10 @@ MmResult prompt_getc(int *ch) {
 
     MmResult result = kOk;
     for (;;) {
+        interrupt_set_line_input(true);
         perform_background_tasks();
+        interrupt_set_line_input(false);
+        interrupt_printscreen_run();
         result = display_update_cursor();
         ON_FAILURE_GOTO(result, cleanup);
         *ch = keybuf_get();
@@ -89,6 +94,12 @@ MmResult prompt_getc(int *ch) {
                 mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(1));
                 continue;
             }
+        } else if (*ch == KEY_CTRL_BACKSLASH) {
+            // Ctrl-\ saves the screen at the prompt and in INPUT, with or without the option.
+            interrupt_set_line_input(true);
+            (void) interrupt_printscreen_key();
+            interrupt_set_line_input(false);
+            continue;
         } else if (*ch == '\n' && prevchar == '\r') {
             prevchar = 0;
         } else {

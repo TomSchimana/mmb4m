@@ -225,6 +225,12 @@ static inline int graphics_top_row(const MmSurface *surface, int y, int height) 
 /** Initialises 'graphics' module. */
 MmResult graphics_init();
 
+/**
+ * What the screen shows, as a buffer of its own in 'out', whose pixels the caller frees.
+ * kGraphicsInvalidReadSurface when there is no window.
+ */
+MmResult graphics_snapshot(MmSurface *out);
+
 /** Resets graphics state to the default for the currently simulated platform. */
 MmResult graphics_reset();
 

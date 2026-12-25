@@ -97,6 +97,7 @@ typedef enum {
     kOptionKeyboard,
     kOptionLog,
     kOptionPlatform,
+    kOptionPrintScreenFormat,
     kOptionSearchPath,
     kOptionSimulate,
     kOptionSyntaxHighlight,
@@ -167,6 +168,13 @@ typedef enum { kTitle, kLower, kUpper } OptionsListCase;
 /** OPTION TIMEZONE OFF; otherwise -48 to 56 quarter hours. */
 #define OPTIONS_TIMEZONE_OFF  127
 
+/** OPTION PRINTSCREEN FORMAT: the file Print Screen saves. */
+typedef enum {
+    kPrintScreenDefault,
+    kPrintScreenBmp,
+    kPrintScreenPng,
+} OptionsPrintScreen;
+
 /** OPTION COMPILE, as on the PicoMite and the CMM2: kept, but there is no compiler here. */
 typedef enum { kCompileOff, kCompileOn, kCompileShadow } OptionsCompile;
 
@@ -197,6 +205,7 @@ typedef struct {
     int base;
     SDL_atomic_t break_key;  // Accessed by main + keybuf threads
     const char *codepage;    // Pointer to one of the arrays/maps declared in 'codepage.h'
+    OptionsPrintScreen printscreen_format;  // OPTION PRINTSCREEN FORMAT, saved
     OptionsCompile compile;  // OPTION COMPILE, saved; programs run as text all the same
     OptionsConsole console;
     char default_type;

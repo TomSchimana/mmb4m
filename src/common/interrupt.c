@@ -47,6 +47,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <SDL.h>
 
+#include "keycodes.h"
+#include "screenshot.h"
 #include "error.h"
 #include "exit_codes.h"
 #include "interrupt.h"
@@ -103,6 +105,32 @@ typedef struct {
 } PidTick;
 static PidTick interrupt_pid[MAX_PID_CHANNELS + 1];
 
+// OPTION PRINTSCREEN ON, a screen to be saved, and whether the prompt, INPUT or the
+// editor is waiting for a key, where Print Screen saves the screen without the option.
+static SDL_atomic_t interrupt_printscreen_on;       // Accessed by main + keybuf threads
+static SDL_atomic_t interrupt_printscreen_pending;  // Accessed by main + keybuf threads
+static bool interrupt_line_input = false;
+
+void interrupt_set_printscreen(bool on) {
+    if (on == (SDL_AtomicGet(&interrupt_printscreen_on) != 0)) return;
+    interrupt_count += on ? 1 : -1;  // interrupt_check() looks after each statement
+    SDL_AtomicSet(&interrupt_printscreen_on, on);
+}
+
+bool interrupt_printscreen_key(void) {
+    if (!interrupt_line_input && !SDL_AtomicGet(&interrupt_printscreen_on)) return false;
+    SDL_AtomicSet(&interrupt_printscreen_pending, 1);
+    return true;
+}
+
+void interrupt_printscreen_run(void) {
+    if (SDL_AtomicCAS(&interrupt_printscreen_pending, 1, 0)) screenshot_take();
+}
+
+void interrupt_set_line_input(bool waiting) {
+    interrupt_line_input = waiting;
+}
+
 MmResult interrupt_init() {
     // Only expected to be called once on application startup.
     static bool called = false;
@@ -125,6 +153,8 @@ MmResult interrupt_init() {
 
 void interrupt_clear(void) {
     interrupt_count = 0;
+    SDL_AtomicSet(&interrupt_printscreen_on, 0);
+    SDL_AtomicSet(&interrupt_printscreen_pending, 0);
     interrupt_return_stmt = NULL;
     interrupt_any_key_addr = NULL;
     interrupt_pause_flag = false;
@@ -287,6 +317,8 @@ bool interrupt_check(void) {
 
     // Quick exit if no interrupts have been set.
     if (interrupt_count < 1) return false;
+
+    interrupt_printscreen_run();
 
     // An interrupt that another thread found for this one.
     const char *handed_over = thread_active ? thread_interrupt_take() : NULL;
@@ -467,6 +499,12 @@ MmResult interrupt_resume_tick(int irq) {
 
 bool interrupt_check_key_press(char ch) {
     // LOG_FN_ENTRY();
+
+    // OPTION PRINTSCREEN ON: the program does not get Ctrl-\.
+    if (ch == KEY_CTRL_BACKSLASH && SDL_AtomicGet(&interrupt_printscreen_on)) {
+        SDL_AtomicSet(&interrupt_printscreen_pending, 1);
+        RETURN_BOOL(true);
+    }
 
     if (ch == SDL_AtomicGet(&interrupt_specific_key) && interrupt_specific_key_addr) {
         SDL_AtomicSet(&interrupt_specific_key_pressed, true);

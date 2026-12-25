@@ -176,4 +176,16 @@ void interrupt_disable(InterruptType type);
 /** Fires an interrupt. */
 void interrupt_fire(InterruptType type);
 
+/** OPTION PRINTSCREEN ON | OFF, for the program running; interrupt_clear() turns it off. */
+void interrupt_set_printscreen(bool on);
+
+/** Print Screen pressed: true when it saves the screen and is not a key. */
+bool interrupt_printscreen_key(void);
+
+/** Saves the screen if a key has asked for it. */
+void interrupt_printscreen_run(void);
+
+/** Whether the prompt, INPUT or the editor is waiting for a key. */
+void interrupt_set_line_input(bool waiting);
+
 #endif
