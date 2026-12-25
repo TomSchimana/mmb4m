@@ -226,7 +226,9 @@ static int fm_find(const FmPanel *panel, const char *name) {
 static void fm_read(FmPanel *panel) {
     // A folder that has gone: the nearest one above it that is still there.
     DIR *dir;
+    bool gone = false;
     while (!(dir = opendir(panel->path))) {
+        gone = true;
         char *slash = strrchr(panel->path, '/');
         if (!slash || slash == panel->path) {
             strcpy(panel->path, "/");
@@ -236,6 +238,11 @@ static void fm_read(FmPanel *panel) {
         *slash = '\0';
     }
 
+    // Marks and the selection belong to the names of the folder that was listed.
+    if (gone) {
+        fm_free_items(panel);
+        panel->selected = panel->top = 0;
+    }
     FmPanel old = *panel;
     panel->items = NULL;
     panel->count = 0;
@@ -610,10 +617,33 @@ static bool fm_copy_tree(const char *from, const char *to) {
         const ssize_t n = readlink(from, target, sizeof(target) - 1);
         if (n < 0) return false;
         target[n] = '\0';
-        if (there && unlink(to) != 0) return false;
-        return symlink(target, to) == 0;
+        // Onto the file it points to: the link would replace it and point to itself.
+        struct stat pointed;
+        if (there && stat(from, &pointed) == 0
+                && pointed.st_dev == dst.st_dev && pointed.st_ino == dst.st_ino) {
+            errno = EEXIST;
+            return false;
+        }
+        if (!there) return symlink(target, to) == 0;
+        // Made beside it first: a file system without links keeps what is there.
+        char beside[PATH_MAX];
+        if (snprintf(beside, sizeof(beside), "%s.fm~", to) >= (int) sizeof(beside)) {
+            errno = ENAMETOOLONG;
+            return false;
+        }
+        if (symlink(target, beside) != 0) return false;
+        if (rename(beside, to) == 0) return true;
+        const int error = errno;
+        (void) unlink(beside);
+        errno = error;
+        return false;
     }
     if (S_ISREG(st.st_mode)) {
+        // Opening a pipe for writing waits for a reader.
+        if (there && !S_ISREG(dst.st_mode) && !S_ISLNK(dst.st_mode)) {
+            errno = S_ISDIR(dst.st_mode) ? EISDIR : EINVAL;
+            return false;
+        }
         // A link at the destination is replaced, not written through.
         if (there && S_ISLNK(dst.st_mode) && unlink(to) != 0) return false;
         return fm_copy_file(from, to, st.st_mode);
@@ -622,10 +652,12 @@ static bool fm_copy_tree(const char *from, const char *to) {
         errno = EINVAL;
         return false;
     }
-    if (mkdir(to, (st.st_mode & 0777) | 0700) != 0
-            && !(errno == EEXIST && stat(to, &dst) == 0 && S_ISDIR(dst.st_mode))) {
+    // A link to a folder is not merged into: it may lead back into the source.
+    if (there && !S_ISDIR(dst.st_mode)) {
+        errno = ENOTDIR;
         return false;
     }
+    if (mkdir(to, (st.st_mode & 0777) | 0700) != 0 && errno != EEXIST) return false;
     DIR *dir = opendir(from);
     if (!dir) return false;
     bool ok = true;
@@ -943,6 +975,7 @@ static void fm_launch(const char *path) {
     snprintf(file, sizeof(file), "%s", path);
     fm_clear();
     fm_return = true;  // before loading: a program that does not load comes back too
+    if (strlen(file) >= STRINGSIZE) ON_FAILURE_ERROR(kFilenameTooLong);
     ON_FAILURE_ERROR(program_load_file(file));
     *cmd_run_args = '\0';
     ON_FAILURE_ERROR(PrepareProgram(true));

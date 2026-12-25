@@ -489,7 +489,8 @@ static void ZCheckData(zrx_t *z)
             z->ZState = Z_RecvInit2;
         break;
     case ZFILE:
-        ok = ZParseFile(z);
+        // Sent again because our ZRPOS was lost: asked for from the start once more.
+        ok = (z->ZState == Z_RecvData && z->Pos == 0 && z->stagelen == 0) || ZParseFile(z);
         if (!ok && z->ZState != Z_End)
         {
             ZStoHdr(z, 0);

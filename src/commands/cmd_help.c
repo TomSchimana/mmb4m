@@ -159,7 +159,10 @@ void cmd_help(void) {
     ON_FAILURE_ERROR(display_get_size(false, &width, &height));
     width = width > 2 ? width - 1 : 79;
 
-    FILE *f = help_open();
+    // Ctrl-C at the pager leaves by a jump: the file is closed by the next HELP.
+    static FILE *f = NULL;
+    if (f) fclose(f);
+    f = help_open();
     if (!f) error_throw_ex(kError, "help.txt not found");
 
     char line[STRINGSIZE * 2];
@@ -175,4 +178,5 @@ void cmd_help(void) {
         }
     }
     fclose(f);
+    f = NULL;
 }
