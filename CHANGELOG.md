@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.5.0
+
+Your programs can use structures, keep data in an SQL database and run subroutines side by side. They also run about a fifth faster.
+
+A structure groups values under one name, and `SQL` saves it as a row in a database:
+
+```basic
+TYPE Member
+  id AS INTEGER
+  name AS STRING LENGTH 40
+  born AS INTEGER
+END TYPE
+DIM m AS Member
+SQL OPEN "club.db"
+SQL CREATE Member
+m.name = "Ann" : m.born = 1961
+SQL INSERT m
+SQL QUERY "SELECT * FROM member WHERE born < ?", 1970
+DO WHILE SQL(FETCH m)
+  PRINT m.id; " "; m.name
+LOOP
+SQL CLOSE
+```
+
+### New
+
+**Structures.** `TYPE` defines one, and `DIM p(3) AS Player` makes an array of them. `STRUCT SORT p().score` sorts it.
+
+**Databases.** `SQL` keeps tables in an SQLite file that other programs can open too.
+
+**Threads.** `THREAD START 1, clock` runs the subroutine `clock` while your program goes on. `THREAD WAIT` waits for a thread, and `THREAD LOCK` lets several share the same data safely.
+
+**Libraries.** With `LIBRARY LOAD "mylib.bas", RAM` as its first statement, a program uses the subroutines and functions of another file. `LIBRARY SAVE` keeps a library for all your programs.
+
+**Several programs.** `CHAIN` starts another program and keeps the variables. `FLASH SAVE 1` puts the current program in a slot, and `FLASH RUN 1` starts it from there. `RAM` does the same until you quit. `VAR SAVE` and `VAR RESTORE` keep variables for the next time.
+
+**Functions and arrays.** A function can return a whole array, and `READ a()` fills one from `DATA`.
+
+**Searching text.** `INSTR` and `LINSTR` find regular expressions. This finds the 2026:
+
+```basic
+at% = INSTR("the year 2026", "[0-9]+", size%)
+```
+
+**Files.** At the prompt, `KILL "*.txt"` deletes several files and `COPY "*.bas" TO "backup"` copies several to a folder.
+
+Also new are `ON ERROR RESTART`, `SAVE CONTEXT` and `LOAD CONTEXT`, `DATETIME$(UTC)`, daylight saving in `OPTION TIMEZONE`, and `MATH SIGMOID`, `TANH`, `SOFTMAX`, `V_OUTER`, `CONV2D` and `POOL`. A variable can have the name of a command, such as `fill = 1`.
+
+### Changes that can affect your programs
+
+- `EPOCH(NOW)` is the local time. Use `EPOCH(UTC)` for Unix time.
+- `MM.INFO$(LINE)` is the line number alone, or `LIBRARY`.
+- `FIELD$` with a space as delimiter takes several spaces for one.
+- `DIM a(0)` makes an array of one element. It was an error.
+- `FLASH DISK LOAD` keeps the data after you quit MMBasic. Loading the same slot again needs `, O` at the end.
+
+### Fixed
+
+- `SAVE IMAGE` writes the picture. The file was black.
+- `SPRITE SCROLL` moves the sprites on layer 0 in the same direction as the background.
+- `PAUSE` in `IF ... THEN ... ELSE` goes on after an interrupt such as `SETTICK`.
+- A function can call itself more than 127 deep.
+- `DATE$ =` no longer loses part of a second.
+- `MM.ERRMSG$` holds the right message after a skipped error in `EXECUTE`.
+- Several rare crashes are gone.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.3.1
 
 Commands, functions and options of version 8 that MMB4M does not have yet now say so. A program stops with `Unimplemented: THREAD` instead of `Unknown command`, and can catch it.
