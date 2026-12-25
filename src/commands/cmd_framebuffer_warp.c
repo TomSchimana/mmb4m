@@ -63,6 +63,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define WARP_LEAVE  (-1)             // edge: leave the destination's pixel
 #define WARP_NONE   (-1)             // fill and transparent: none given
 #define WARP_ALPHA  (-2)             // transparent: the pixels of alpha 0, the CMM2's 12-bit modes
+#define WARP_RGB332 ((int64_t) 1 << 32)  // transparent: the low byte is a colour of the CMM2's 8-bit modes
 #define WARP_FAR    (1 << 24)        // first, left and width go no further than this either way
 #define AFF_POS     ((int64_t) 1 << 60)
 #define AFF_STEP    ((int64_t) 1 << 35)
@@ -143,12 +144,17 @@ static int64_t get_edge(const char *p) {
 
 static int64_t get_trans(const char *p) {
     if (mmb_features.has_cmd_framebuffer) return framebuffer_transparent(p) & 0xFFFFFF;
+    if (graphics_cmm2_is_8_bit()) return WARP_RGB332 | getint(p, 0, 255);
     const int64_t colour = getint(p, RGB_BLACK, RGB_WHITE);
     return graphics_colour_depth == 12 ? WARP_ALPHA : colour & 0xFFFFFF;
 }
 
 static inline bool is_transparent(uint32_t pixel, int64_t trans) {
-    return trans == WARP_ALPHA ? (pixel >> 24) == 0 : (pixel & 0xFFFFFF) == trans;
+    if (trans == WARP_ALPHA) return (pixel >> 24) == 0;
+    if (trans & WARP_RGB332) {
+        return (((pixel >> 16) & 0xE0) | ((pixel >> 11) & 0x1C) | ((pixel >> 6) & 0x03)) == (trans & 0xFF);
+    }
+    return (pixel & 0xFFFFFF) == trans;
 }
 
 /** Copies w pixels, those of the transparent colour (WARP_NONE: none) excepted. */
@@ -238,7 +244,7 @@ static void warp_v(const Warp *a) {
 
 MmResult framebuffer_warp(const char *p, bool vertical, bool pages) {
     WARP_GETARGS(p, 17, pages);
-    if (argc < 5 || (argc % 2) == 0 || (vertical && argc > 15)) return kArgumentCount;
+    if (argc < 5 || (vertical && argc > 15)) return kArgumentCount;  // empty ones at the end are none
 
     Warp a = { 0 };
     ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], false, pages, &a.b));
@@ -319,7 +325,7 @@ MmResult framebuffer_warp(const char *p, bool vertical, bool pages) {
 
 MmResult framebuffer_span(const char *p, bool pages) {
     WARP_GETARGS(p, 17, pages);
-    if (argc < 7 || (argc % 2) == 0) return kArgumentCount;
+    if (argc < 7) return kArgumentCount;
 
     Buffers b = { 0 };
     ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], true, pages, &b));
@@ -408,7 +414,7 @@ static void cut_to_inside(int64_t f, int64_t d, int64_t m, int64_t *i0, int64_t 
  */
 MmResult framebuffer_affine(const char *p, bool pages) {
     WARP_GETARGS(p, 23, pages);
-    if (argc < 11 || (argc % 2) == 0) return kArgumentCount;
+    if (argc < 11) return kArgumentCount;
 
     Buffers b = { 0 };
     ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], false, pages, &b));

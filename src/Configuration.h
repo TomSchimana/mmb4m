@@ -67,8 +67,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define MAX_MULTILINE_IF    20                      // each entry uses 8 bytes
 #define MAXTEMPSTRINGS      256                     // each entry takes up 4 bytes
 #define NBRSETTICKS         4                       // the number of SETTICK interrupts available
-#define MAXSUBFUN           512                     // each entry takes up 4 bytes
-#define FUN_HASHMAP_SIZE    683                     // Size of the functions hash table
+#define MAXSUBFUN           2048                    // each entry takes up 4 bytes
+#define FUN_HASHMAP_SIZE    2731                    // Size of the functions hash table
                                                     //  - first prime number at least 1/3 greater than MAXSUBFUN.
 
 // operating characteristics

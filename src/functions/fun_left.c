@@ -74,11 +74,14 @@ void fun_trim(void) {
     const char *mask = (argc >= 3 && *argv[2]) ? getCstring(argv[2]) : " ";
     char where = 'L';
     if (argc == 5) {
-        if (checkstring(argv[4], "L")) {
+        // fixed in CMM2 263fa2c
+        // The bare letter only as the whole argument: L(0) is a variable.
+        const char *q;
+        if ((q = checkstring(argv[4], "L")) && parse_is_end(q)) {
             where = 'L';
-        } else if (checkstring(argv[4], "R")) {
+        } else if ((q = checkstring(argv[4], "R")) && parse_is_end(q)) {
             where = 'R';
-        } else if (checkstring(argv[4], "B")) {
+        } else if ((q = checkstring(argv[4], "B")) && parse_is_end(q)) {
             where = 'B';
         } else {
             // fixed in PicoMite 1ee2feb

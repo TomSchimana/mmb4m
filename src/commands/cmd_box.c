@@ -72,8 +72,8 @@ static void box_pixels(const char *p, GraphicsPixelOp op) {
 
 /**
  * BOX x, y, w, h [, width] [, colour] [, fill]
- * BOX x(), y(), w(), h() [, width] [, colour] [, fill]
- *   - width, colour and fill may optionally be arrays.
+ * BOX x(), y(), w, h [, width] [, colour] [, fill]
+ *   - w, h, width, colour and fill may each be one value or an array.
  */
 void cmd_box(void) {
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
@@ -90,7 +90,7 @@ void cmd_box(void) {
         return;
     }
 
-    int x1, y1, wi, h, w = 0, n = 0, i, nc = 0, nw = 0, nf = 0, hmod, wmod;
+    int x1, y1, wi = 0, h = 0, w = 0, n = 0, i, nc = 0, nw = 0, nf = 0, nwi = 0, nh = 0, hmod, wmod;
     MMINTEGER *x1ptr = NULL, *y1ptr = NULL, *wiptr = NULL, *hptr = NULL, *wptr = NULL, *cptr = NULL, *fptr = NULL;
     MMFLOAT *x1fptr = NULL, *y1fptr = NULL, *wifptr = NULL, *hfptr = NULL, *wfptr = NULL, *cfptr = NULL, *ffptr = NULL;
     getargs(&cmdline, 13, DELIM_COMMA);
@@ -98,8 +98,6 @@ void cmd_box(void) {
     getargaddress(argv[0], &x1ptr, &x1fptr, &n);
     if (n != 1) {
         getargaddress(argv[2], &y1ptr, &y1fptr, &n);
-        getargaddress(argv[4], &wiptr, &wifptr, &n);
-        getargaddress(argv[6], &hptr, &hfptr, &n);
     }
     if (n == 1) {
         MmGraphicsColour c = graphics_fcolour;
@@ -122,6 +120,12 @@ void cmd_box(void) {
         MmGraphicsColour c = graphics_fcolour;
         MmGraphicsColour f = -1;
         w = 1;
+        getargaddress(argv[4], &wiptr, &wifptr, &nwi);
+        if (nwi == 1) wi = getinteger(argv[4]);
+        if (nwi > 1 && nwi < n) n = nwi;
+        getargaddress(argv[6], &hptr, &hfptr, &nh);
+        if (nh == 1) h = getinteger(argv[6]);
+        if (nh > 1 && nh < n) n = nh;
         if (argc > 7 && *argv[8]) {
             getargaddress(argv[8], &wptr, &wfptr, &nw);
             if (nw == 1)
@@ -163,8 +167,8 @@ void cmd_box(void) {
         for (i = 0; i < n; i++) {
             x1 = (x1fptr == NULL ? x1ptr[i] : (int)x1fptr[i]);
             y1 = (y1fptr == NULL ? y1ptr[i] : (int)y1fptr[i]);
-            wi = (wifptr == NULL ? wiptr[i] : (int)wifptr[i]);
-            h = (hfptr == NULL ? hptr[i] : (int)hfptr[i]);
+            if (nwi > 1) wi = (wifptr == NULL ? wiptr[i] : (int)wifptr[i]);
+            if (nh > 1) h = (hfptr == NULL ? hptr[i] : (int)hfptr[i]);
             wmod = (wi > 0 ? -1 : 1);
             hmod = (h > 0 ? -1 : 1);
             if (nw > 1) w = (wfptr == NULL ? wptr[i] : (int)wfptr[i]);

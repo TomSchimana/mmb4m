@@ -1152,13 +1152,33 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 // NAME = x, or NAME$, NAME% or NAME! = x, is an assignment, so a program that
 // used the name before the command came still runs. Not where the name is a
 // keyword, an operator or a function as well (FOR, TIMER, DATE$: the variable
-// could not be read back), nor where NAME = is the command's own.
+// could not be read back), nor where NAME = is the command's own. An array's
+// element, NAME(i) = x, only for the few names that cannot start a comparison,
+// as IF (a) = b THEN does.
 static bool command_name_is_variable(int command, const char *after) {
     static const char *const own[] = { "Flags", "Case", "Rem", "Run", "Data" };
+    static const char *const arrays[] = { "Tile", "Type" };
+    const char *name = commandtbl[command].name;
     if (*after == '$' || *after == '%' || *after == '!') after++;
     skipspace(after);
+    if (*after == '(') {
+        bool is_array = false;
+        for (size_t i = 0; i < sizeof(arrays) / sizeof(arrays[0]); i++) {
+            is_array |= strcasecmp(name, arrays[i]) == 0;
+        }
+        if (!is_array) return false;
+        int depth = 0;
+        bool in_quotes = false;
+        for (; *after; after++) {
+            if (*after == '"') in_quotes = !in_quotes;
+            if (in_quotes) continue;
+            if (*after == '(') depth++;
+            if (*after == ')' && --depth == 0) break;
+        }
+        if (*after) after++;
+        skipspace(after);
+    }
     if (*after != '=') return false;
-    const char *name = commandtbl[command].name;
     for (size_t i = 0; i < sizeof(own) / sizeof(own[0]); i++) {
         if (strcasecmp(name, own[i]) == 0) return false;
     }
