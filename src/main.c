@@ -240,6 +240,33 @@ static void reset_console_title() {
     console_set_title(title, false);
 }
 
+/**
+ * OPTION AUTORUN ON, as on the CMM2 V8: started without a program, MMBasic
+ * runs AUTORUN.BAS from its own directory, as a board does at power-up,
+ * without echoing the command; the prompt follows its end.
+ *
+ * @return  true if there is one, then mmb_args.run_cmd runs it.
+ */
+static bool prepare_autorun(void) {
+    if (!mmb_options.autorun) return false;
+    char path[PATH_MAX] = { '\0' };
+    FileInfo info;
+    if (SUCCEEDED(file_get_config_dir(path, sizeof(path)))
+            && SUCCEEDED(file_append_path(path, "AUTORUN.BAS", sizeof(path)))
+            && SUCCEEDED(file_info(path, &info)) && info.exists
+            && info.type == kFileTypeRegularFile
+            && !strchr(path, '"')  // a RUN "..." cannot name it
+            && snprintf(mmb_args.run_cmd, sizeof(mmb_args.run_cmd), "RUN \"%s\"", path)
+                    < (int) sizeof(mmb_args.run_cmd)) {
+        return true;
+    }
+    mmb_args.run_cmd[0] = '\0';
+    return false;
+}
+
+/** ON ERROR RESTART: set by an error, until the main loop has started again. */
+static bool restart_flag = false;
+
 /** Handle return via longjmp(). */
 void longjmp_handler(int jmp_state) {
     struct_write_back_count = 0;  // an END or a break in a command that had some
@@ -275,6 +302,15 @@ void longjmp_handler(int jmp_state) {
             display_puts("\r\n");
             mmb_state.exit_code = error_to_exit_code(mmb_error_state_ptr->code);
             mmb_state.exiting = !mmb_args.show_prompt;
+            if (mmb_normal_error_state.restart) {
+                // As a board that is reset: MMBasic starts afresh, and what
+                // happens then is OPTION AUTORUN's to say.
+                restart_flag = prepare_autorun();
+                if (restart_flag) mmb_state.exiting = false;
+                ON_FAILURE_LOG(ClearRuntime());
+                memset(ProgMemory, 0, 4);
+                nextstmt = NULL;
+            }
             break;
 
         case JMP_NEW:
@@ -527,25 +563,9 @@ int main(int argc, char *argv[]) {
 
     run_flag = mmb_args.run_cmd[0] != '\0';
 
-    // OPTION AUTORUN ON, as on the CMM2 V8: started without a program,
-    // MMBasic runs AUTORUN.BAS from its own directory, as a board does at
-    // power-up, without echoing the command; the prompt follows its end.
-    bool autorun = false;
-    if (!run_flag && mmb_options.autorun) {
-        char path[PATH_MAX] = { '\0' };
-        FileInfo info;
-        if (SUCCEEDED(file_get_config_dir(path, sizeof(path)))
-                && SUCCEEDED(file_append_path(path, "AUTORUN.BAS", sizeof(path)))
-                && SUCCEEDED(file_info(path, &info)) && info.exists
-                && info.type == kFileTypeRegularFile
-                && !strchr(path, '"')  // a RUN "..." cannot name it
-                && snprintf(mmb_args.run_cmd, sizeof(mmb_args.run_cmd), "RUN \"%s\"", path)
-                        < (int) sizeof(mmb_args.run_cmd)) {
-            run_flag = autorun = true;
-        } else {
-            mmb_args.run_cmd[0] = '\0';
-        }
-    }
+    static bool autorun;  // kept over a longjmp()
+    autorun = !run_flag && prepare_autorun();
+    if (autorun) run_flag = true;
 
     if (mmb_args.show_prompt) {
         ON_FAILURE_EXIT(init_prompt());
@@ -569,6 +589,8 @@ int main(int argc, char *argv[]) {
 // #endif
 
     while (!mmb_state.exiting) {
+        if (restart_flag) run_flag = autorun = true;
+        restart_flag = false;
         SDL_AtomicSet(&MMAbort, false);
         LocalIndex = 0;     // this should not be needed but it ensures that all
                             // space will be cleared

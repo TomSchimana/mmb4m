@@ -89,7 +89,8 @@ static MmResult on_error(const char *p) {
     } else if ((p2 = checkstring(p, "SKIP"))) {
         result = on_error_skip(p2);
     } else if (checkstring(p, "RESTART")) {
-        ERROR_UNIMPLEMENTED("ON ERROR RESTART");  // Version 8's, not built yet.
+        result = error_init(mmb_error_state_ptr);
+        mmb_error_state_ptr->restart = true;
     } else {
         ERROR_UNKNOWN_SUBCOMMAND("ON ERROR");
     }
