@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "../core/maths.h"
 #include "../core/vartbl.h"
 #include "../core/thread.h"
 
@@ -69,6 +70,7 @@ void cmd_erase(void) {
         switch (result) {
             case kOk:
                 vartbl_delete(var_idx);
+                math_pid_check();
                 break;
             case kVariableNotFound:
                 error_throw_ex(result, "Cannot find global variable $", name);

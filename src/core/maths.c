@@ -1063,6 +1063,25 @@ static MMFLOAT pid_update(PidController *pid, MMFLOAT setpoint, MMFLOAT measurem
     return pid->out;
 }
 
+/** Is it still in the memory of a global array or structure? */
+static bool pid_in_a_global(const void *pid) {
+    for (int i = 0; i < varcnt; i++) {
+        const struct s_vartbl *var = &vartbl[i];
+        if (!var->type || var->level != 0 || (var->type & T_PTR)) continue;
+        if (!var->dims[0] && !(var->type & T_STRUCT)) continue;
+        if ((const char *) pid >= var->val.s && (const char *) pid < var->val.s + redim_bytes(var)) return true;
+    }
+    return false;
+}
+
+void math_pid_check(void) {
+    for (int channel = 1; channel <= MAX_PID_CHANNELS; ++channel) {
+        if (!pid_channels[channel] || pid_in_a_global(pid_channels[channel])) continue;
+        interrupt_set_pid(channel, NULL, 0);
+        pid_channels[channel] = NULL;
+    }
+}
+
 /** MATH PID INIT channel, params!(), callback | START channel | STOP channel */
 static void cmd_math_pid(const char *tp) {
     const char *pi;

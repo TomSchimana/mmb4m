@@ -90,6 +90,7 @@ MmResult get_name_and_version(char *buf, size_t buf_sz);
 extern char *CFunctionFlash;
 extern bool DimUsed;
 extern const char *errorstack[MAXGOSUB];
+extern int levelstack[MAXGOSUB];
 extern int gosubindex;
 extern const char *gosubstack[MAXGOSUB];
 extern const char *substack[MAXGOSUB];

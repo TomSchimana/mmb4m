@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/mmb4l.h"
+#include "../core/maths.h"
 #include "../core/Commands.h"
 #include "../core/context.h"
 #include "../core/thread.h"
@@ -241,6 +242,7 @@ void cmd_save(void) {
             // ClearVars(0) would also end the SUB this is in and free the
             // temporary memory of the statements that called it.
             vartbl_delete_all(0);
+            math_pid_check();
             forindex = doindex = 0;
             mmb_options.base = 0;
             DimUsed = false;

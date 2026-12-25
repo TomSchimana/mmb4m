@@ -253,6 +253,14 @@ MmResult InitBasic(void) {
 // up at.
 int ExecDepth = 0;
 int ContinueErrorSkip = 0, ContinueErrorSkipDepth = 0;  // the program's ON ERROR, kept for CONTINUE
+// Out of ExecuteProgram(), which is slower with it inside.
+/** After an error: the calls the statement at this level had begun, and their locals. */
+__attribute__((noinline)) static void drop_calls(int level) {
+    if (LocalIndex > level) ClearVars(level + 1);
+    LocalIndex = level;
+    while (gosubindex > 0 && levelstack[gosubindex - 1] > level) gosubindex--;
+}
+
 DIAGNOSTIC_IGNORE_CLOBBERED
 void ExecuteProgram(const char *p) {
     // LOG_FN_ENTRY("p=%p", p);
@@ -381,7 +389,7 @@ void ExecuteProgram(const char *p) {
                             error_unknown_command(p);
                     }
                 } else {
-                    LocalIndex = SaveLocalIndex;                    // restore so that we can clean up any memory leaks
+                    drop_calls(SaveLocalIndex);                     // restore so that we can clean up any memory leaks
                     ExecDepth = MyDepth;                            // the error may have come from a deeper call
                     struct_write_back_discard(MyDepth);
                     ClearTempMemory();
@@ -794,6 +802,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 
     if(gosubindex >= MAXGOSUB) error("Too many nested SUB/FUN");
     errorstack[gosubindex] = caller_state.line_ptr;
+    levelstack[gosubindex] = LocalIndex + 1;
     // fixed in PicoMite b0f448e
     substack[gosubindex] = SubLinePtr;
     gosubstack[gosubindex++] = isfun ? NULL : nextstmt;             // NULL signifies that this is returned to by ending ExecuteProgram()
@@ -2424,8 +2433,8 @@ void *findvar(const char *p, int action) {
                 char *s = NULL;
                 int targ = T_NOTYPE;
                 evaluate(index[i], &f, &in, &s, &targ, false);      // get the value and type of the argument
-                if (targ == T_STR) dnbr = MAXDIM;                   // force an error to be thrown later (with the correct message)
-                if (targ == T_NBR) in = FloatToInt32(f);
+                if (targ & T_STR) dnbr = MAXDIM;                    // force an error to be thrown later (with the correct message)
+                if (targ & T_NBR) in = FloatToInt32(f);             // a FUNCTION's type has T_IMPLIED set too
                 if (in > DIMTYPE_MAX) {
                     error("Array bound exceeds maximum: %", DIMTYPE_MAX);
                     return NULL;
@@ -3515,13 +3524,21 @@ const char *GetAssignedValue(const char *p) {
 }
 
 
+// Out of checkend(), which every other statement calls.
+__attribute__((noinline)) static void error_unexpected_text(const char *p) {
+    char text[STRINGSIZE];
+    (void) cstring_cpy(text, p, sizeof(text));
+    char *note = strstr(text, "'|");                                // the loader's note of file and line
+    if (note) *note = '\0';
+    error("Unexpected text: $", text);
+}
+
 // check that there is no excess text following an element
 // will skip spaces and abort if a zero char is not found
 void checkend(const char *p) {
     skipspace(p);
     if(*p == '\'') return;
-    if(*p)
-        error("Unexpected text: $", p);
+    if(*p) error_unexpected_text(p);
 }
 
 
@@ -3826,10 +3843,6 @@ static void background_tasks(bool pump) {
             serial_pump_input(fnbr);
         }
     }
-        if (events_quit) {
-            mmb_state.exit_code = EX_BREAK;
-            longjmp(mark, JMP_QUIT);
-        }
 
     if (pump) {
         events_pump();
@@ -3870,8 +3883,23 @@ MmResult get_current_function_name(char *buf, size_t buf_sz) {
         // We are in an interrupt.
         result = cstring_cpy(buf, CurrentInterruptName, buf_sz);
     } else {
-        // We are in a normal sub/fun.
-        result = cstring_cpy(buf, CurrentSubFunName, buf_sz);
+        // We are in a normal sub/fun: that of the innermost call that has one, as
+        // CurrentSubFunName still names one that has returned.
+        const char *def = NULL;
+        for (int k = gosubindex - 1; k >= 0 && !def; k--) def = substack[k];
+        if (def) {
+            def += sizeof(CommandToken);
+            skipspace(def);
+            size_t n = 0;
+            for (; n < buf_sz - 1 && isnamechar(def[n]); n++) buf[n] = toupper(def[n]);
+            if (n < buf_sz - 1 && (def[n] == '$' || def[n] == '%' || def[n] == '!')) {
+                buf[n] = def[n];
+                n++;
+            }
+            buf[n] = '\0';
+        } else {
+            result = cstring_cpy(buf, CurrentSubFunName, buf_sz);
+        }
     }
     return result == 0 ? kOk : kStringTooLong;
 }

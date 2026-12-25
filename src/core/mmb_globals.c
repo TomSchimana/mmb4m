@@ -58,6 +58,9 @@ int gosubindex;
 
 const char *errorstack[MAXGOSUB];
 
+/** The LocalIndex each frame runs at: an error drops the frames above the statement's own. */
+int levelstack[MAXGOSUB];
+
 /** The SUB/FUNCTION each frame runs, NULL for a GOSUB; STATIC is named after it */
 const char *substack[MAXGOSUB];
 

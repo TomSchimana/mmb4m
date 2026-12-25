@@ -61,6 +61,10 @@ unsigned b64_encode(const unsigned char *in, unsigned in_len, unsigned char *out
 unsigned b64_decode(const unsigned char *in, unsigned in_len, unsigned char *out);
 
 bool array_is_global(const void *q1);
+/** Ends the PID controllers whose array is gone, after ERASE, REDIM or CLEAR. */
+void math_pid_check(void);
+/** The memory an array or a structure takes; in "commands/cmd_redim.c". */
+size_t redim_bytes(const struct s_vartbl *var);
 extern int parseintegerarray(const char *tp, int64_t **a1int, int argno, int dimensions, DIMTYPE *dims, bool ConstantNotAllowed);
 // AES128, for MATH AES128 and LONGSTRING AES128.
 void aes_random_iv(uint8_t *iv);

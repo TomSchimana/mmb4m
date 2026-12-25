@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "../core/maths.h"
 #include "../core/structs.h"
 #include "../core/vartbl.h"
 #include "../core/thread.h"
@@ -89,7 +90,7 @@ static void redim_parse(char *old, DIMTYPE *dims, char *bounds) {
 }
 
 // The bytes an array of these bounds holds.
-static size_t redim_bytes(const struct s_vartbl *var) {
+size_t redim_bytes(const struct s_vartbl *var) {
     size_t n = 1;
     for (int k = 0; k < MAXDIM && var->dims[k]; k++) n *= (size_t) (DimUpper(var->dims[k]) + 1 - mmb_options.base);
     if (var->type & T_STR) return n * (var->size + 1);
@@ -153,6 +154,7 @@ void cmd_redim(void) {
             var->val.s = NULL;  // kept for the copy, not freed with the record
         }
         vartbl_delete(VarIndex);
+        math_pid_check();
 
         if (type & T_STR) sprintf(bounds + strlen(bounds), " LENGTH %d", length);
         findvar(bounds, type | T_IMPLIED | V_FIND | V_DIM_VAR);

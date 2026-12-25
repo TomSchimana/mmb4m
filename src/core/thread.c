@@ -142,6 +142,7 @@ typedef struct {
     struct s_forstack for_stack[MAXFORLOOPS + 1];
     struct s_dostack do_stack[MAXDOLOOPS];
     const char *gosub_stack[MAXGOSUB], *error_stack[MAXGOSUB], *sub_stack[MAXGOSUB];
+    int level_stack[MAXGOSUB];
     char *temp[MAXTEMPSTRINGS];
     int16_t temp_level[MAXTEMPSTRINGS];
     ErrorState error;
@@ -359,6 +360,7 @@ static void context_out(Thread *t) {
     t->gosub_count = gosubindex;
     COPY(t->gosub_stack, gosubstack, gosubindex);
     COPY(t->error_stack, errorstack, gosubindex);
+    COPY(t->level_stack, levelstack, gosubindex);
     COPY(t->sub_stack, substack, gosubindex);
     t->temp_count = StrTmpIndex;
     COPY(t->temp, StrTmp, StrTmpIndex);
@@ -399,6 +401,7 @@ static void context_in(Thread *t) {
     gosubindex = t->gosub_count;
     COPY(gosubstack, t->gosub_stack, gosubindex);
     COPY(errorstack, t->error_stack, gosubindex);
+    COPY(levelstack, t->level_stack, gosubindex);
     COPY(substack, t->sub_stack, gosubindex);
     StrTmpIndex = t->temp_count;
     COPY(StrTmp, t->temp, StrTmpIndex);

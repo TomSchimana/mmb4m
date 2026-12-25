@@ -734,17 +734,11 @@ MmResult options_get_integer_value(const Options *options, OptionsId id, MMINTEG
  *        by lookup in a NameOrdinalPair array/map.
  */
 static void options_ordinal_to_name(const NameOrdinalPair *map, int ordinal, char *name) {
-    if (map[ordinal].ordinal == ordinal) {
-        // The simple case, the ordinals are equal to the array indexes.
-        strcpy(name, map[ordinal].name);
-        return;
-    } else {
-        // The complex case, the ordinals are different to the array indexes.
-        for (const NameOrdinalPair *entry = map; entry->name; entry++) {
-            if (entry->ordinal == ordinal) {
-                strcpy(name, entry->name);
-                return;
-            }
+    // Not map[ordinal] first: the log levels' numbers go past the end of their table.
+    for (const NameOrdinalPair *entry = map; entry->name; entry++) {
+        if (entry->ordinal == ordinal) {
+            strcpy(name, entry->name);
+            return;
         }
     }
     strcpy(name, INVALID_VALUE);

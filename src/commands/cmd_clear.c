@@ -43,10 +43,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/mmb4l.h"
+#include "../core/maths.h"
 #include "../core/thread.h"
 
 void cmd_clear(void) {
     thread_none();
     checkend(cmdline);
     ClearVars(0);
+    math_pid_check();
 }

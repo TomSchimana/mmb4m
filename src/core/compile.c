@@ -1101,6 +1101,7 @@ static bool run_call(const Call *c, bool is_function, Value *v, int *type) {
     DefinedSubFunSaveState(&state);
     error_set_callback(DefinedSubFunRestoreStateCb, &state);
     errorstack[gosubindex] = state.line_ptr;
+    levelstack[gosubindex] = LocalIndex + 1;
     substack[gosubindex] = funtbl[c->index].addr;
     gosubstack[gosubindex++] = is_function ? NULL : nextstmt;
 
