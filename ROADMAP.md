@@ -66,9 +66,9 @@ Language features both machines have and a program may use anywhere.
 
 ## 0.6: images and drawing
 
-- [ ] Loading images straight into sprites, rotating and resizing images, the remaining sprite and blit commands.
-- [ ] Flood fill, curves, and drawing that combines with what is on the screen.
-- [ ] Loading fonts and GIF images.
+- [x] Loading images straight into sprites, rotating and resizing images, the remaining sprite and blit commands. ([0.6.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.6.0))
+- [x] Flood fill, curves, and drawing that combines with what is on the screen. ([0.6.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.6.0))
+- [x] Loading fonts and GIF images. ([0.6.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.6.0))
 
 ## 0.7: sound and music
 
