@@ -253,14 +253,14 @@ const struct s_tokentbl commandtbl[] = {
     // release (cmd_unimplemented.c). What one board alone has is a keyword
     // only under its -s.
     { "Astro",          T_CMD,              0, cmd_unimplemented },
-    { "Bezier",         T_CMD,              0, cmd_unimplemented },
+    { "Bezier",         T_CMD,              0, cmd_bezier },
     { "Calc",           T_CMD,              0, cmd_unimplemented },
     { "Chain",          T_CMD,              0, cmd_chain },
-    { "Colour Map",     T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
+    { "Colour Map",     T_CMD,              0, cmd_colour_map, T_DEV_PICOMITE },
     { "CtrlVal(",       T_CMD | T_FUN,      0, cmd_unimplemented },
     { "Draw3D",         T_CMD,              0, cmd_unimplemented },
     { "End Type",       T_CMD,              0, cmd_end_type },
-    { "Fill",           T_CMD,              0, cmd_unimplemented },
+    { "Fill",           T_CMD,              0, cmd_fill },
     { "FM",             T_CMD,              0, cmd_unimplemented },
     { "Frame",          T_CMD,              0, cmd_unimplemented },
     { "Help",           T_CMD,              0, cmd_unimplemented },

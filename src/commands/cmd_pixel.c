@@ -115,13 +115,24 @@ static MmResult cmd_pixel_default(const char *p) {
     return result;
 }
 
+/** PIXEL FILL x, y, colour: the CMM2's FILL without a border. */
+static MmResult cmd_pixel_fill(const char *p) {
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc != 5) return kArgumentCount;
+    const int x = getint(argv[0], 0, graphics_current->width - 1);
+    const int y = getint(argv[2], 0, graphics_current->height - 1);
+    const MmGraphicsColour colour = getint(argv[4], RGB_BLACK, RGB_WHITE);
+    return graphics_fill(graphics_current, x, y, colour, -1);
+}
+
 void cmd_pixel(void) {
-    // The CMM2 V8's flood fill: not built yet.
-    if (checkstring(cmdline, "FILL")) ERROR_UNIMPLEMENTED("PIXEL FILL");
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
 
     MmResult result = kOk;
-    if (false /* CMM1 */) {
+    const char *p;
+    if ((p = checkstring(cmdline, "FILL"))) {
+        result = cmd_pixel_fill(p);
+    } else if (false /* CMM1 */) {
         result = cmd_pixel_cmm1(cmdline);
     } else {
         result = cmd_pixel_default(cmdline);

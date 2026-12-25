@@ -138,6 +138,12 @@ typedef enum {
     kBmpFormat32bpp,
 } BmpFormat;
 
+typedef enum {
+    kPixelAnd,
+    kPixelOr,
+    kPixelXor,
+} GraphicsPixelOp;
+
 typedef int32_t MmSurfaceId;
 typedef void* MmWindowPtr;
 typedef void* MmRendererPtr;
@@ -163,7 +169,8 @@ typedef struct MmSurfaceStruct {
      */
     MmGraphicsColour transparent;
 
-    // The following fields are only used for type == kGraphicsSprite | kGraphicsInactiveSprite.
+    // The following fields are only used for type == kGraphicsSprite | kGraphicsInactiveSprite,
+    // the first three also by TRIANGLE SAVE's buffer: which pixels are the triangle's, and where.
     uint32_t *background;
     int x;
     int y;
@@ -332,6 +339,19 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y, int src_w, i
                               MmGraphicsColour transparent);
 
 /**
+ * Combines the pixels of a rectangle with a colour, bit by bit in red, green and blue.
+ *
+ * @param  src     The surface to read from.
+ * @param  dst     The surface to write to, at the same coordinates.
+ * @param  x, y    Top left coordinates.
+ * @param  w, h    Width and height.
+ * @param  colour  The colour.
+ * @param  op      And, or, exclusive or.
+ */
+MmResult graphics_combine_pixels(MmSurface *src, MmSurface *dst, int x, int y, int w, int h,
+                                 MmGraphicsColour colour, GraphicsPixelOp op);
+
+/**
  * Clears a graphics surface.
  *
  * @param  surface  The surface to clear.
@@ -392,6 +412,16 @@ MmResult graphics_draw_arc(MmSurface *surface, int x, int y, int r1, int r2, int
 MmResult graphics_draw_bitmap(MmSurface *surface, int x, int y, int width, int height, int scale,
                               MmGraphicsColour fcolour, MmGraphicsColour bcolour,
                               const unsigned char* bitmap);
+
+/**
+ * Draws a Bezier curve.
+ *
+ * @param  n       Number of control points, 2 to 16.
+ * @param  x, y    Coordinates of the control points.
+ * @param  colour  Colour of the curve.
+ */
+MmResult graphics_draw_bezier(MmSurface *surface, int n, const int64_t *x, const int64_t *y,
+                              MmGraphicsColour colour);
 
 /**
  * Draws a box.
@@ -526,6 +556,27 @@ MmResult graphics_draw_string(MmSurface *surface, int x, int y, uint32_t font, T
  */
 MmResult graphics_draw_triangle(MmSurface *surface, int x0, int y0, int x1, int y1, int x2, int y2,
                                 MmGraphicsColour colour, MmGraphicsColour fill);
+
+/**
+ * Fills an area from a point outwards, to its four neighbours.
+ *
+ * @param  x, y    Where to start, has to be on the surface.
+ * @param  colour  Colour to fill with.
+ * @param  border  Colour to stop at, or -1 to replace the colour found at the start.
+ */
+MmResult graphics_fill(MmSurface *surface, int x, int y, MmGraphicsColour colour,
+                       MmGraphicsColour border);
+
+/**
+ * Keeps the pixels a triangle would cover in a new buffer.
+ *
+ * @param  id  The buffer to create, an error if there is one already.
+ */
+MmResult graphics_triangle_save(MmSurface *surface, MmSurfaceId id, int x0, int y0, int x1, int y1,
+                                int x2, int y2);
+
+/** Puts back what graphics_triangle_save() kept and destroys the buffer. */
+MmResult graphics_triangle_restore(MmSurface *surface, MmSurfaceId id);
 
 /**
  * Gets the default title to use for a new window.

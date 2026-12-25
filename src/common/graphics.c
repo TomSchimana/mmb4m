@@ -1386,6 +1386,223 @@ MmResult graphics_draw_rbox(MmSurface *surface, int x1, int y1, int x2, int y2, 
     return kOk;
 }
 
+MmResult graphics_draw_bezier(MmSurface *surface, int n, const int64_t *x, const int64_t *y,
+                              MmGraphicsColour colour) {
+    // The PicoMite's PlotBezier() (graphics/Draw.c): the Bernstein form in 8.24 fixed point, so
+    // that the same pixels are set, stepped three times the diagonal of the control points' box.
+    enum { SHIFT = 24, ONE = 1 << SHIFT, HALF = 1 << (SHIFT - 1), MAX_POINTS = 16 };
+    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (n < 2 || n > MAX_POINTS) return kInternalFault;
+
+    int64_t min_x = x[0], max_x = x[0], min_y = y[0], max_y = y[0];
+    int64_t binomial[MAX_POINTS] = { 1 };
+    for (int i = 1; i < n; ++i) {
+        min_x = min(min_x, x[i]);
+        max_x = max(max_x, x[i]);
+        min_y = min(min_y, y[i]);
+        max_y = max(max_y, y[i]);
+        binomial[i] = binomial[i - 1] * (n - i) / i;
+    }
+    const int64_t diagonal = (int64_t) hypot((double) (max_x - min_x), (double) (max_y - min_y));
+    const int steps = (int) min(max(diagonal * 3, 10), 2000);
+
+    // Steps in one direction are drawn as one line.
+    int prev_x = (int) x[0], prev_y = (int) y[0];
+    int start_x = prev_x, start_y = prev_y, line_dx = 0, line_dy = 0;
+    graphics_set_pixel_safe(surface, prev_x, prev_y, colour);
+    for (int step = 1; step <= steps; ++step) {
+        const int64_t t = ((int64_t) step << SHIFT) / steps;
+        int64_t t_power[MAX_POINTS] = { ONE }, u_power[MAX_POINTS] = { ONE };
+        for (int i = 1; i < n; ++i) {
+            t_power[i] = (t_power[i - 1] * t) >> SHIFT;
+            u_power[i] = (u_power[i - 1] * (ONE - t)) >> SHIFT;
+        }
+        int64_t sum_x = 0, sum_y = 0;
+        for (int i = 0; i < n; ++i) {
+            const int64_t basis = ((u_power[n - 1 - i] * t_power[i]) >> SHIFT) * binomial[i];
+            sum_x += basis * x[i];
+            sum_y += basis * y[i];
+        }
+        const int next_x = (int) ((sum_x + HALF) >> SHIFT);
+        const int next_y = (int) ((sum_y + HALF) >> SHIFT);
+        const int dx = next_x - prev_x, dy = next_y - prev_y;
+        if (dx == 0 && dy == 0) continue;
+        if (dx != line_dx || dy != line_dy || abs(dx) > 1 || abs(dy) > 1) {
+            graphics_draw_line(surface, start_x, start_y, prev_x, prev_y, 1, colour);
+            start_x = prev_x;
+            start_y = prev_y;
+            line_dx = dx;
+            line_dy = dy;
+        }
+        prev_x = next_x;
+        prev_y = next_y;
+    }
+    graphics_draw_line(surface, start_x, start_y, prev_x, prev_y, 1, colour);
+    surface->dirty = true;
+    return kOk;
+}
+
+MmResult graphics_combine_pixels(MmSurface *src, MmSurface *dst, int x, int y, int w, int h,
+                                 MmGraphicsColour colour, GraphicsPixelOp op) {
+    if (src->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
+    if (dst->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+
+    const int64_t right = min((int64_t) x + w, min(src->width, dst->width));
+    const int64_t bottom = min((int64_t) y + h, min(src->height, dst->height));
+    const uint32_t with = (uint32_t) colour & 0xFFFFFF;
+    for (int64_t yy = max(y, 0); yy < bottom; ++yy) {
+        for (int64_t xx = max(x, 0); xx < right; ++xx) {
+            uint32_t pixel = src->pixels[yy * src->width + xx] & 0xFFFFFF;
+            switch (op) {
+                case kPixelAnd: pixel &= with; break;
+                case kPixelOr:  pixel |= with; break;
+                case kPixelXor: pixel ^= with; break;
+            }
+            // As RGB() makes it: black is 0, every other colour opaque.
+            dst->pixels[yy * dst->width + xx] = pixel ? (pixel | 0xFF000000) : RGB_BLACK;
+        }
+    }
+    dst->dirty = true;
+    return kOk;
+}
+
+typedef struct {
+    MmSurface *surface;
+    uint8_t *seen;     // One bit a pixel, only with a border.
+    uint32_t match;    // The border, or without one the colour to replace.
+} FillState;
+
+static inline bool graphics_fill_here(const FillState *f, int x, int y) {
+    const size_t i = (size_t) y * f->surface->width + x;
+    const bool same = (f->surface->pixels[i] & 0xFFFFFF) == f->match;
+    return f->seen ? !same && !(f->seen[i >> 3] & (1 << (i & 7))) : same;
+}
+
+MmResult graphics_fill(MmSurface *surface, int x, int y, MmGraphicsColour colour,
+                       MmGraphicsColour border) {
+    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    const int w = surface->width, h = surface->height;
+    if (x < 0 || y < 0 || x >= w || y >= h) return kOk;
+
+    // The alpha is left out, as there are two blacks: RGB(BLACK) and RGB(NOTBLACK).
+    const uint32_t found = surface->pixels[(size_t) y * w + x] & 0xFFFFFF;
+    FillState f = { .surface = surface, .match = found };
+    if (border != -1) {
+        f.match = (uint32_t) border & 0xFFFFFF;
+        if (found == f.match) return kOk;
+        f.seen = calloc(((size_t) w * h + 7) / 8, 1);
+        if (!f.seen) return kOutOfMemory;
+    } else if (found == ((uint32_t) colour & 0xFFFFFF)) {
+        return kOk;
+    }
+
+    // Each entry is the start of a run still to be painted.
+    size_t count = 0, capacity = 1024;
+    int (*stack)[2] = malloc(capacity * sizeof(*stack));
+    if (!stack) {
+        free(f.seen);
+        return kOutOfMemory;
+    }
+    stack[count][0] = x;
+    stack[count++][1] = y;
+
+    MmResult result = kOk;
+    while (count > 0 && SUCCEEDED(result)) {
+        const int sx = stack[--count][0], sy = stack[count][1];
+        if (!graphics_fill_here(&f, sx, sy)) continue;
+        int x1 = sx, x2 = sx;
+        while (x1 > 0 && graphics_fill_here(&f, x1 - 1, sy)) --x1;
+        while (x2 < w - 1 && graphics_fill_here(&f, x2 + 1, sy)) ++x2;
+        for (int i = x1; i <= x2; ++i) {
+            graphics_set_pixel(surface, i, sy, colour);
+            if (f.seen) {
+                const size_t k = (size_t) sy * w + i;
+                f.seen[k >> 3] |= 1 << (k & 7);
+            }
+        }
+        for (int yy = sy - 1; yy <= sy + 1; yy += 2) {
+            if (yy < 0 || yy >= h) continue;
+            bool in_run = false;
+            for (int i = x1; i <= x2; ++i) {
+                const bool here = graphics_fill_here(&f, i, yy);
+                if (here && !in_run) {
+                    if (count == capacity) {
+                        int (*bigger)[2] = realloc(stack, 2 * capacity * sizeof(*stack));
+                        if (!bigger) {
+                            result = kOutOfMemory;
+                            break;
+                        }
+                        stack = bigger;
+                        capacity *= 2;
+                    }
+                    stack[count][0] = i;
+                    stack[count++][1] = yy;
+                }
+                in_run = here;
+            }
+        }
+    }
+
+    free(stack);
+    free(f.seen);
+    surface->dirty = true;
+    return result;
+}
+
+MmResult graphics_triangle_save(MmSurface *surface, MmSurfaceId id, int x0, int y0, int x1, int y1,
+                                int x2, int y2) {
+    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+
+    // The part of the triangle's box that is on the surface, one pixel when there is none.
+    const int left = min(max(0, min(x0, min(x1, x2))), surface->width - 1);
+    const int top = min(max(0, min(y0, min(y1, y2))), surface->height - 1);
+    const int right = max(left, min(surface->width - 1, max(x0, max(x1, x2))));
+    const int bottom = max(top, min(surface->height - 1, max(y0, max(y1, y2))));
+    const int w = right - left + 1, h = bottom - top + 1;
+    ON_FAILURE_RETURN(graphics_buffer_create(id, w, h));
+
+    // Drawn here by the same function, so that it covers the pixels TRIANGLE does. In two
+    // colours: with one it leaves out the outline.
+    MmSurface shape = { .type = kGraphicsBuffer, .width = w, .height = h };
+    shape.pixels = calloc((size_t) w * h, sizeof(uint32_t));
+    MmSurface *buffer = &graphics_surfaces[id];
+    if (!shape.pixels) {
+        (void) graphics_surface_destroy(buffer);
+        return kOutOfMemory;
+    }
+    MmResult result = graphics_draw_triangle(&shape, x0 - left, y0 - top, x1 - left, y1 - top,
+                                             x2 - left, y2 - top, RGB_WHITE, RGB_RED);
+    if (SUCCEEDED(result)) {
+        result = graphics_blit(left, top, 0, 0, w, h, surface, buffer, 0x0, NO_TRANSPARENCY);
+    }
+    if (FAILED(result)) {
+        free(shape.pixels);
+        (void) graphics_surface_destroy(buffer);
+        return result;
+    }
+    buffer->background = shape.pixels;
+    buffer->x = left;
+    buffer->y = top;
+    return kOk;
+}
+
+MmResult graphics_triangle_restore(MmSurface *surface, MmSurfaceId id) {
+    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    MmSurface *buffer = &graphics_surfaces[id];
+    if (buffer->type != kGraphicsBuffer || !buffer->background) {
+        return mmresult_ex(kError, "Buffer was not made by TRIANGLE SAVE");
+    }
+    for (int y = 0; y < buffer->height; ++y) {
+        for (int x = 0; x < buffer->width; ++x) {
+            const int i = y * buffer->width + x;
+            if (!buffer->background[i]) continue;
+            graphics_set_pixel_safe(surface, buffer->x + x, buffer->y + y, buffer->pixels[i]);
+        }
+    }
+    surface->dirty = true;
+    return graphics_surface_destroy(buffer);
+}
+
 MmResult graphics_draw_rectangle(MmSurface *surface, int x1, int y1, int x2, int y2,
                                  MmGraphicsColour colour) {
     if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;

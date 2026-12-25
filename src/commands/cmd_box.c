@@ -45,7 +45,30 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
+#include "../common/parse.h"
 #include "../common/utility.h"
+
+/**
+ * BOX AND_PIXELS|OR_PIXELS|XOR_PIXELS x, y, w, h, colour [, src_id]
+ *   - combines the pixels of the box with a colour, bit by bit.
+ *   - with src_id they are read from that surface and the result is written to the current one.
+ */
+static void box_pixels(const char *p, GraphicsPixelOp op) {
+    getargs(&p, 11, DELIM_COMMA);
+    if (argc != 9 && argc != 11) ERROR_ARGUMENT_COUNT;
+    const int x = getint(argv[0], INT32_MIN, INT32_MAX);
+    const int y = getint(argv[2], INT32_MIN, INT32_MAX);
+    const int w = getint(argv[4], INT32_MIN, INT32_MAX);
+    const int h = getint(argv[6], INT32_MIN, INT32_MAX);
+    const MmGraphicsColour colour = getint(argv[8], RGB_BLACK, RGB_WHITE);
+    MmSurface *src = graphics_current;
+    if (argc == 11) {
+        MmSurfaceId src_id = -1;
+        ON_FAILURE_ERROR(parse_read_page(argv[10], &src_id));
+        src = &graphics_surfaces[src_id];
+    }
+    ON_FAILURE_ERROR(graphics_combine_pixels(src, graphics_current, x, y, w, h, colour, op));
+}
 
 /**
  * BOX x, y, w, h [, width] [, colour] [, fill]
@@ -53,10 +76,19 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *   - width, colour and fill may optionally be arrays.
  */
 void cmd_box(void) {
-    // The CMM2 V8's pixel operations on a box: not built yet.
-    static const char *const unimplemented[] = { "AND_PIXELS", "OR_PIXELS", "XOR_PIXELS", NULL };
-    error_if_unimplemented(cmdline, "BOX", unimplemented);
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
+
+    const char *p;
+    if ((p = checkstring(cmdline, "AND_PIXELS"))) {
+        box_pixels(p, kPixelAnd);
+        return;
+    } else if ((p = checkstring(cmdline, "OR_PIXELS"))) {
+        box_pixels(p, kPixelOr);
+        return;
+    } else if ((p = checkstring(cmdline, "XOR_PIXELS"))) {
+        box_pixels(p, kPixelXor);
+        return;
+    }
 
     int x1, y1, wi, h, w = 0, n = 0, i, nc = 0, nw = 0, nf = 0, hmod, wmod;
     MMINTEGER *x1ptr = NULL, *y1ptr = NULL, *wiptr = NULL, *hptr = NULL, *wptr = NULL, *cptr = NULL, *fptr = NULL;

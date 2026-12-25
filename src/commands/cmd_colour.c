@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "../core/maths.h"
 
 static MmGraphicsColour getColour(char *p, bool allow_minus) {
     // if (CMM1) {
@@ -57,8 +58,63 @@ static MmGraphicsColour getColour(char *p, bool allow_minus) {
     return getint(p, (allow_minus ? -1 : (MMINTEGER) RGB_BLACK), RGB_WHITE);
 }
 
+/**
+ * COLOUR MAP in(), out() [, map()]
+ *   - each element of in(), 0 to 15, becomes that colour of the PicoMite's 16, or of map().
+ */
+static void colour_map(const char *p) {
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc != 3 && argc != 5) ERROR_ARGUMENT_COUNT;
+
+    MMFLOAT *in_float = NULL, *out_float = NULL, *map_float = NULL;
+    int64_t *in_int = NULL, *out_int = NULL, *map_int = NULL;
+    MmGraphicsColour map[16];
+    memcpy(map, GRAPHICS_RGB121_COLOURS, sizeof(map));
+
+    const int count = parsenumberarray(argv[0], &in_float, &in_int, 1, 1, NULL, false);
+    if (parsenumberarray(argv[2], &out_float, &out_int, 2, 1, NULL, true) != count) {
+        ERROR_ARRAY_SIZE_MISMATCH;
+    }
+    if (argc == 5) {
+        if (parsenumberarray(argv[4], &map_float, &map_int, 3, 1, NULL, false) != 16) {
+            error_throw_ex(kError, "Array size not 16 elements");
+        }
+        for (int i = 0; i < 16; ++i) {
+            const MMINTEGER colour = map_int ? map_int[i] : (MMINTEGER) map_float[i];
+            if (colour < RGB_BLACK || colour > RGB_WHITE) {
+                ERROR_INVALID_INTEGER_RANGE(colour, RGB_BLACK, RGB_WHITE);
+            }
+            map[i] = colour;
+        }
+    }
+
+    // All of in() is checked first, it can be the same array as out().
+    for (int i = 0; i < count; ++i) {
+        const MMINTEGER c = in_int ? in_int[i] : (MMINTEGER) in_float[i];
+        if (c < 0 || c > 15) ERROR_INVALID_INTEGER_RANGE(c, 0, 15);
+    }
+    for (int i = 0; i < count; ++i) {
+        const MmGraphicsColour colour = map[in_int ? in_int[i] : (MMINTEGER) in_float[i]];
+        if (out_int) {
+            out_int[i] = colour;
+        } else {
+            out_float[i] = (MMFLOAT) colour;
+        }
+    }
+}
+
+/** COLOUR MAP under the PicoMite's -s, where it is a keyword of its own. */
+void cmd_colour_map(void) {
+    colour_map(cmdline);
+}
+
 /** COLOUR foreground [, background] */
 void cmd_colour(void) {
+    const char *p = checkstring(cmdline, "MAP");
+    if (p) {
+        colour_map(p);
+        return;
+    }
     getargs(&cmdline, 3, DELIM_COMMA);
     if (argc % 2 != 1 ) ON_FAILURE_ERROR(kArgumentCount);
     graphics_fcolour = getColour(argv[0], false);

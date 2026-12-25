@@ -45,14 +45,36 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
+#include "../common/parse.h"
 #include "../common/utility.h"
 
+/**
+ * TRIANGLE SAVE [#]id, x1, y1, x2, y2, x3, y3
+ *   - keeps what is on the screen where the triangle would be drawn, in a BLIT buffer.
+ */
 static void cmd_triangle_save(const char *p) {
-    ERROR_UNIMPLEMENTED("TRIANGLE SAVE");
+    getargs(&p, 13, DELIM_COMMA);
+    if (argc != 13) ERROR_ARGUMENT_COUNT;
+    MmSurfaceId id = -1;
+    ON_FAILURE_ERROR(parse_blit_id(argv[0], false, &id));
+    int v[6];
+    for (int i = 0; i < 6; ++i) {
+        v[i] = getint(argv[2 * i + 2], -GRAPHICS_OFF_SCREEN, GRAPHICS_OFF_SCREEN);
+    }
+    ON_FAILURE_ERROR(graphics_triangle_save(graphics_current, id, v[0], v[1], v[2], v[3], v[4],
+                                            v[5]));
 }
 
+/**
+ * TRIANGLE RESTORE [#]id
+ *   - puts it back and frees the buffer.
+ */
 static void cmd_triangle_restore(const char *p) {
-    ERROR_UNIMPLEMENTED("TRIANGLE RESTORE");
+    getargs(&p, 1, DELIM_COMMA);
+    if (argc != 1) ERROR_ARGUMENT_COUNT;
+    MmSurfaceId id = -1;
+    ON_FAILURE_ERROR(parse_blit_id(argv[0], true, &id));
+    ON_FAILURE_ERROR(graphics_triangle_restore(graphics_current, id));
 }
 
 /**
