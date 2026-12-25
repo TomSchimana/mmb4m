@@ -155,7 +155,15 @@ typedef struct {
 	mulong  samppos;
 	muint   period;
 	muchar  volume;
+	int     loop;       // MMB4M: back to loopstart at the end
+	mulong  loopstart;
+	int     pan;        // -100 (left) to 100 (right)
+	muchar  lvol;       // 'volume' as the pan leaves it on each side
+	muchar  rvol;
+	mulong  step;       // of samppos for each sample made
 } seffect;
+
+#define HXCMOD_PAN_KEEP 1000
 
 typedef struct {
 	module  song;
@@ -178,6 +186,9 @@ typedef struct {
 
 	channel channels[NUMMAXCHANNELS];
 	seffect seffects[NUMMAXSEFFECTS];
+
+	int     last_el_sample;  // MMB4M: the effects' own filter history
+	int     last_er_sample;
 
 	muint   number_of_channels;
 	muint   number_of_seffects;
@@ -271,7 +282,9 @@ typedef struct tracker_buffer_state_
 int  hxcmod_init( modcontext * modctx );
 int  hxcmod_setcfg( modcontext * modctx, int samplerate, int stereo_separation, int filter);
 int  hxcmod_load( modcontext * modctx, void * mod_data, int mod_data_size );
-void hxcmod_playsoundeffect( modcontext * modctx, unsigned short sampnum, unsigned short seffectnum, unsigned char volume, unsigned int period );
+void hxcmod_playsoundeffect( modcontext * modctx, unsigned short sampnum, unsigned short seffectnum, unsigned char volume, unsigned int period, int loop, int pan );
+void hxcmod_changesoundeffect( modcontext * modctx, unsigned short seffectnum, int volume, unsigned int period, int pan );
+void hxcmod_stopsoundeffect( modcontext * modctx, int seffectnum );
 extern int hxcmod_effectplaying( modcontext * modctx, unsigned short seffectnum);
 int hxcmod_fillbuffer( modcontext * modctx, msample * outbuffer, unsigned long nbsample, tracker_buffer_state * trkbuf, int noloop );
 void hxcmod_unload( modcontext * modctx );

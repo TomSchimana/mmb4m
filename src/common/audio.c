@@ -52,6 +52,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <SDL.h>
 
 #include "audio.h"
+#include "audio_array.h"
 #include "audio_tables.h"
 #include "cstring.h"
 #include "display.h"
@@ -76,6 +77,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define RIGHT_CHANNEL 1
 #define MAX_TRACKS 100
 #define TONE_VOLUME 100
+#define FADE_FRAMES 220  // 5 ms @ 44100Hz
 
 #if 0
 #define LOCK_AUDIO(s)    printf("%s: lock audio\n", s); SDL_LockAudio()
@@ -100,7 +102,11 @@ typedef enum {
     P_PAUSE_FLAC,
     P_TTS,
     P_DAC,
-    P_PAUSE_MP3
+    P_PAUSE_MP3,
+    P_ARRAY,
+    P_PAUSE_ARRAY,
+    P_SAMPLE,
+    P_PAUSE_SAMPLE
 } AudioState;
 
 typedef struct {
@@ -110,6 +116,13 @@ typedef struct {
 
 static bool audio_initialised = false;
 static AudioState audio_state = P_NOTHING;
+
+/** Set by the callback when PLAY ARRAY or PLAY SAMPLE has ended. */
+static bool audio_source_ended = false;
+
+/** The last 5 ms of a stopped sound, fading; mixed into whatever plays next. */
+static float audio_fade[FADE_FRAMES][2];
+static int audio_fade_pos = FADE_FRAMES;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Variables used by PLAY SOUND and PLAY TONE.
@@ -121,6 +134,10 @@ static float audio_phase_ac[2][MAXSOUNDS] = {0};
 static float audio_phase_m[2][MAXSOUNDS] = {0};
 static int audio_sound_volume[2][MAXSOUNDS] = {0};
 static uint64_t audio_tone_duration;
+
+/** The waveform of PLAY LOAD SOUND, for PLAY SOUND type U. */
+static const uint16_t *audio_user_table = NULL;
+
 static char audio_track_list[MAX_TRACKS][STRINGSIZE];
 static int audio_track_current = -1;
 
@@ -382,14 +399,52 @@ static MmResult audio_fill_track_list(const char *filename, const char *extensio
     RETURN_RESULT(result);
 }
 
+static void audio_render_frame(float frame[2]);
+
+/** Whether a sound is being heard, neither off nor paused. */
+static bool audio_is_sounding(void) {
+    switch (audio_state) {
+        case P_TONE:
+        case P_SOUND:
+        case P_WAV:
+        case P_FLAC:
+        case P_MP3:
+        case P_MOD:
+        case P_ARRAY:
+        case P_SAMPLE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * fixed in PicoMite 67727c8
+ * A sound stopped while it is heard clicks: its wave is cut where it is. Its
+ * next 5 ms are made here, fading, and the callback plays them out.
+ */
+static void audio_start_fade(void) {
+    if (!audio_is_sounding()) return;
+    for (int i = 0; i < FADE_FRAMES; ++i) {
+        float frame[2];
+        audio_render_frame(frame);
+        const float level = (float)(FADE_FRAMES - i) / (FADE_FRAMES + 1);
+        for (int c = LEFT_CHANNEL; c <= RIGHT_CHANNEL; ++c) audio_fade[i][c] = frame[c] * level;
+    }
+    audio_fade_pos = 0;
+}
+
 MmResult audio_stop() {
     if (!audio_initialised) return kOk;
 
     LOCK_AUDIO("audio_stop");
 
+    audio_start_fade();
     (void)audio_close_file();
     audio_state = P_NOTHING;
     audio_effect_state = P_NOTHING;
+    audio_source_ended = false;
+    audio_user_table = NULL;
     audio_free_buffers();
     audio_effect_free_buffers();
     audio_free_mod_buf();
@@ -414,7 +469,12 @@ MmResult audio_stop() {
 MmResult audio_term() {
     if (!audio_initialised) return kOk;
     MmResult result = audio_stop();
-    if (mmb_options.audio) SDL_CloseAudio();
+    if (mmb_options.audio) {
+        // Let the callback take the end of a sound that was just stopped.
+        for (int i = 0; i < 50 && audio_fade_pos < FADE_FRAMES; ++i) SDL_Delay(1);
+        SDL_CloseAudio();
+    }
+    audio_fade_pos = FADE_FRAMES;
     audio_initialised = false;
     return result;
 }
@@ -521,7 +581,7 @@ static float audio_callback_sound(int channel) {
         if (audio_sound[channel][i] == null_table) continue;
 
         if (audio_sound[channel][i] != white_noise_table) {
-            delta = audio_sound[channel][i][(int)audio_phase_ac[channel][i]];
+            delta = min(audio_sound[channel][i][(int)audio_phase_ac[channel][i]], 4095);
             audio_phase_ac[channel][i] += audio_phase_m[channel][i];
             if (audio_phase_ac[channel][i] >= 4096.0) audio_phase_ac[channel][i] -= 4096.0;
         } else {
@@ -537,6 +597,47 @@ static float audio_callback_sound(int channel) {
     }
 
     return (float)volume / 2000.0f;
+}
+
+/** Makes the next frame of what is playing. */
+static void audio_render_frame(float frame[2]) {
+    if (audio_state == P_ARRAY || audio_state == P_SAMPLE) {
+        const bool more = audio_state == P_ARRAY ? audio_array_frame(frame)
+                                                 : audio_sample_frame(frame);
+        if (!more) audio_source_ended = true;
+        for (int c = LEFT_CHANNEL; c <= RIGHT_CHANNEL; ++c) frame[c] *= audio_filter_volume[c];
+        return;
+    }
+
+    for (int channel = 0; channel < 2; ++channel) {
+        switch (audio_state) {
+            case P_TONE:
+                frame[channel] = audio_callback_tone(channel);
+                break;
+            case P_MOD:
+                frame[channel] = audio_callback_mod(channel);
+                break;
+            case P_MP3:
+            case P_WAV:
+            case P_FLAC:
+                frame[channel] = audio_callback_track(channel);
+                break;
+            case P_SOUND:
+                frame[channel] = audio_callback_sound(channel);
+                break;
+            default:
+                frame[channel] = 0.0f;
+                break;
+        }
+    }
+
+    // One frame of tone duration consumed per output frame, regardless
+    // of channel count - decremented here rather than inside
+    // audio_callback_tone() so the per-channel synthesis function stays
+    // free of shared mutable state.
+    if (audio_state == P_TONE && audio_tone_duration > 0) {
+        audio_tone_duration--;
+    }
 }
 
 // SDL may now call this with any multiple of a stereo frame (len is no
@@ -555,36 +656,12 @@ static void audio_callback(void *userdata, Uint8 *stream, int len) {
     const int num_frames = len / (2 * (int) sizeof(float));
 
     for (int frame = 0; frame < num_frames; ++frame) {
-        for (int channel = 0; channel < 2; ++channel) {
-            float value;
-            switch (audio_state) {
-                case P_TONE:
-                    value = audio_callback_tone(channel);
-                    break;
-                case P_MOD:
-                    value = audio_callback_mod(channel);
-                    break;
-                case P_MP3:
-                case P_WAV:
-                case P_FLAC:
-                    value = audio_callback_track(channel);
-                    break;
-                case P_SOUND:
-                    value = audio_callback_sound(channel);
-                    break;
-                default:
-                    value = 0.0f;
-                    break;
-            }
-            fstream[frame * 2 + channel] = value;
-        }
-
-        // One frame of tone duration consumed per output frame, regardless
-        // of channel count - decremented here rather than inside
-        // audio_callback_tone() so the per-channel synthesis function stays
-        // free of shared mutable state.
-        if (audio_state == P_TONE && audio_tone_duration > 0) {
-            audio_tone_duration--;
+        float *out = &fstream[frame * 2];
+        audio_render_frame(out);
+        if (audio_fade_pos < FADE_FRAMES) {
+            out[LEFT_CHANNEL] += audio_fade[audio_fade_pos][LEFT_CHANNEL];
+            out[RIGHT_CHANNEL] += audio_fade[audio_fade_pos][RIGHT_CHANNEL];
+            audio_fade_pos++;
         }
     }
 }
@@ -655,6 +732,12 @@ MmResult audio_pause() {
         case P_MP3:
             audio_state = P_PAUSE_MP3;
             break;
+        case P_ARRAY:
+            audio_state = P_PAUSE_ARRAY;
+            break;
+        case P_SAMPLE:
+            audio_state = P_PAUSE_SAMPLE;
+            break;
         default:
             result = kAudioNothingToPause;
             break;
@@ -720,6 +803,16 @@ static MmResult audio_open_file(const char *filename) {
     return result;
 }
 
+/**
+ * fixed in PicoMite 1da5d48
+ * A file the decoder cannot open is closed again, else its file number stays
+ * in use until the next PLAY.
+ */
+static MmResult audio_refuse(MmResult result) {
+    (void)audio_close_file();
+    return result;
+}
+
 static MmResult audio_stop_effect() {
     if (audio_effect_state == P_WAV) {
         (void)drwav_uninit(&audio_effect_struct);
@@ -747,7 +840,7 @@ static MmResult audio_play_effect_internal(const char *filename) {
 
         if (drwav_init(&audio_effect_struct, (drwav_read_proc)audio_on_read,
                        (drwav_seek_proc)audio_on_seek, NULL, &allocationCallbacks) == DRWAV_FALSE)
-            result = kAudioWavInitialisationFailed;
+            result = audio_refuse(kAudioWavInitialisationFailed);
     }
 
     // fixed in PicoMite 1da5d48
@@ -760,7 +853,8 @@ static MmResult audio_play_effect_internal(const char *filename) {
     }
 
     if (SUCCEEDED(result) && audio_effect_struct.sampleRate != audio_mod_sample_rate) {
-        result = kAudioSampleRateMismatch;
+        (void)drwav_uninit(&audio_effect_struct);
+        result = audio_refuse(kAudioSampleRateMismatch);
     }
 
     if (SUCCEEDED(result)) {
@@ -849,7 +943,7 @@ static MmResult audio_play_flac_internal(const char *filename) {
         audio_flac_struct =
             drflac_open((drflac_read_proc)audio_on_read, (drflac_seek_proc)audio_on_seek,
                         &audio_dummy_data, &allocationCallbacks);
-        if (!audio_flac_struct) result = kAudioFlacInitialisationFailed;
+        if (!audio_flac_struct) result = audio_refuse(kAudioFlacInitialisationFailed);
     }
 
     // fixed in PicoMite 1da5d48
@@ -892,7 +986,7 @@ static MmResult audio_play_mp3_internal(const char *filename) {
 
         if (drmp3_init(&audio_mp3_struct, (drmp3_read_proc)audio_on_read,
                        (drmp3_seek_proc)audio_on_seek, NULL, &allocationCallbacks) == DRMP3_FALSE) {
-            result = kAudioMp3InitialisationFailed;
+            result = audio_refuse(kAudioMp3InitialisationFailed);
         }
     }
 
@@ -926,7 +1020,7 @@ static MmResult audio_play_wav_internal(const char *filename) {
 
         if (drwav_init(&audio_wav_struct, (drwav_read_proc)audio_on_read,
                        (drwav_seek_proc)audio_on_seek, NULL, &allocationCallbacks) == DRWAV_FALSE)
-            result = kAudioWavInitialisationFailed;
+            result = audio_refuse(kAudioWavInitialisationFailed);
     }
 
     // fixed in PicoMite 1da5d48
@@ -1006,17 +1100,16 @@ MmResult audio_play_modfile(const char *filename, unsigned sample_rate, const ch
     return result;
 }
 
+/** The MOD player's 'period' for a sample rate. */
+#define MOD_PERIOD(sample_rate)  (3579545 / (sample_rate))
+
 MmResult audio_play_modsample(uint8_t sample_num, uint8_t channel_num, uint8_t volume,
-                              unsigned sample_rate) {
+                              unsigned sample_rate, int pan, bool loop) {
     MmResult result = kOk;
 
     if (!audio_initialised) {
         result = audio_init();
         if (FAILED(result)) return result;
-    }
-
-    if (!audio_is_valid_sample_rate(sample_rate)) {
-        result = kAudioInvalidSampleRate;
     }
 
     LOCK_AUDIO("audio_play_modsample");
@@ -1027,11 +1120,45 @@ MmResult audio_play_modsample(uint8_t sample_num, uint8_t channel_num, uint8_t v
 
     if (SUCCEEDED(result)) {
         hxcmod_playsoundeffect(&audio_mod_context, sample_num - 1, channel_num - 1,
-                               max(0, volume - 1), 3579545 / sample_rate);
+                               max(0, volume - 1), MOD_PERIOD(sample_rate), loop, pan);
     }
 
     UNLOCK_AUDIO("audio_play_modsample");
     return result;
+}
+
+MmResult audio_change_modsample(uint8_t channel_num, int volume, unsigned sample_rate, int pan) {
+    if (!audio_initialised) return kAudioNoModFile;
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_change_modsample");
+    if (audio_state != P_MOD && audio_state != P_PAUSE_MOD) result = kAudioNoModFile;
+    if (SUCCEEDED(result)) {
+        hxcmod_changesoundeffect(&audio_mod_context, channel_num - 1,
+                                 volume < 0 ? -1 : max(0, volume - 1),
+                                 sample_rate ? MOD_PERIOD(sample_rate) : 0,
+                                 pan == AUDIO_KEEP_PAN ? HXCMOD_PAN_KEEP : pan);
+    }
+    UNLOCK_AUDIO("audio_change_modsample");
+    return result;
+}
+
+MmResult audio_stop_modsample(uint8_t channel_num) {
+    if (!audio_initialised) return kOk;
+    LOCK_AUDIO("audio_stop_modsample");
+    if (audio_state == P_MOD || audio_state == P_PAUSE_MOD) {
+        hxcmod_stopsoundeffect(&audio_mod_context, (int)channel_num - 1);
+    }
+    UNLOCK_AUDIO("audio_stop_modsample");
+    return kOk;
+}
+
+bool audio_is_modsample_playing(uint8_t channel_num) {
+    if (!audio_initialised) return false;
+    LOCK_AUDIO("audio_is_modsample_playing");
+    const bool playing = (audio_state == P_MOD || audio_state == P_PAUSE_MOD) &&
+                         hxcmod_effectplaying(&audio_mod_context, channel_num - 1);
+    UNLOCK_AUDIO("audio_is_modsample_playing");
+    return playing;
 }
 
 static inline bool audio_is_valid_frequency(MMFLOAT f) {
@@ -1056,6 +1183,11 @@ MmResult audio_play_sound(uint8_t sound_no, Channel channel, SoundType type, flo
 
     if (SUCCEEDED(result) && !audio_is_valid_frequency(frequency)) {
         result = kAudioInvalidFrequency;
+    }
+
+    if (SUCCEEDED(result) && type == kSoundTypeUser && !audio_user_table) {
+        result = mmresult_ex(kError, "Not loaded");
+        type = kSoundTypeNull;
     }
 
     const uint16_t *previous[2] = {audio_sound[LEFT_CHANNEL][sound_no],
@@ -1089,6 +1221,9 @@ MmResult audio_play_sound(uint8_t sound_no, Channel channel, SoundType type, flo
             case kSoundTypeWhiteNoise:
                 audio_sound[c][sound_no] = white_noise_table;
                 break;
+            case kSoundTypeUser:
+                audio_sound[c][sound_no] = audio_user_table;
+                break;
             case kSoundTypeNull:
                 // Already set to null_table.
                 break;
@@ -1120,6 +1255,85 @@ MmResult audio_play_sound(uint8_t sound_no, Channel channel, SoundType type, flo
     }
 
     UNLOCK_AUDIO("audio_play_sound");
+    return result;
+}
+
+MmResult audio_load_sound(const uint16_t *table) {
+    ON_FAILURE_RETURN(audio_init());
+    if (audio_user_table) return mmresult_ex(kError, "Already loaded");
+    audio_user_table = table;
+    return kOk;
+}
+
+/** Stops what is playing for another PLAY ARRAY or SAMPLE; the waveform of PLAY LOAD SOUND stays. */
+static MmResult audio_stop_for_next(void) {
+    const uint16_t *table = audio_user_table;
+    MmResult result = audio_stop();
+    audio_user_table = table;
+    return result;
+}
+
+MmResult audio_play_array(const int16_t *left, const int16_t *right, int64_t start, int64_t end,
+                          float rate, const char *interrupt) {
+    ON_FAILURE_RETURN(audio_init());
+
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_play_array");
+
+    if (audio_state != P_NOTHING && audio_state != P_ARRAY && audio_state != P_PAUSE_ARRAY) {
+        result = kAudioInUse;
+    }
+    if (SUCCEEDED(result)) result = audio_stop_for_next();
+    if (SUCCEEDED(result)) result = audio_configure(AUDIO_SAMPLE_RATE, 2);
+    if (SUCCEEDED(result)) {
+        audio_array_start(left, right, start, end, (double)rate / AUDIO_SAMPLE_RATE);
+        audio_state = P_ARRAY;
+        interrupt_enable(kInterruptAudio1, interrupt);
+    }
+
+    UNLOCK_AUDIO("audio_play_array");
+    return result;
+}
+
+MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length,
+                           const float frequency[2], const AudioEnvelope envelope[2],
+                           const char *interrupt) {
+    ON_FAILURE_RETURN(audio_init());
+
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_play_sample");
+
+    if (audio_state != P_NOTHING && audio_state != P_SAMPLE && audio_state != P_PAUSE_SAMPLE) {
+        result = kAudioInUse;
+    }
+
+    // As on the devices, a cycle too fast for the usual rate gets a faster one.
+    const float highest = max(frequency[LEFT_CHANNEL], frequency[RIGHT_CHANNEL]);
+    const int rate = highest > AUDIO_SAMPLE_RATE / 2.0f ? (int)(highest * 2.5f)
+                                                        : (int)AUDIO_SAMPLE_RATE;
+
+    if (SUCCEEDED(result)) result = audio_stop_for_next();
+    if (SUCCEEDED(result)) result = audio_configure(rate, 2);
+    if (SUCCEEDED(result)) {
+        audio_sample_start(left, right, length, frequency, envelope, rate);
+        audio_state = P_SAMPLE;
+        interrupt_enable(kInterruptAudio1, interrupt);
+    }
+
+    UNLOCK_AUDIO("audio_play_sample");
+    return result;
+}
+
+MmResult audio_release_sample(void) {
+    MmResult result = kOk;
+    if (!audio_initialised) return mmresult_ex(kError, "Not playing a sample");
+    LOCK_AUDIO("audio_release_sample");
+    if (audio_state == P_SAMPLE || audio_state == P_PAUSE_SAMPLE) {
+        audio_sample_release();
+    } else {
+        result = mmresult_ex(kError, "Not playing a sample");
+    }
+    UNLOCK_AUDIO("audio_release_sample");
     return result;
 }
 
@@ -1203,6 +1417,12 @@ MmResult audio_resume() {
         case P_PAUSE_MP3:
             audio_state = P_MP3;
             break;
+        case P_PAUSE_ARRAY:
+            audio_state = P_ARRAY;
+            break;
+        case P_PAUSE_SAMPLE:
+            audio_state = P_SAMPLE;
+            break;
         default:
             result = kAudioNothingToResume;
             break;
@@ -1257,6 +1477,14 @@ MmResult audio_background_tasks() {
             break;
         case P_TONE:
             if (audio_tone_duration <= 0) {
+                interrupt_fire(kInterruptAudio1);
+                (void) audio_stop();
+            }
+            SDL_UnlockAudio();
+            return kOk;
+        case P_ARRAY:
+        case P_SAMPLE:
+            if (audio_source_ended) {
                 interrupt_fire(kInterruptAudio1);
                 (void) audio_stop();
             }
@@ -1387,6 +1615,10 @@ const char *audio_state_name(void) {
         case P_MOD:         return "MOD";
         case P_PAUSE_MOD:   return "PAUSED MOD";
         case P_TTS:         return "TTS";
+        case P_ARRAY:       return "ARRAY";
+        case P_PAUSE_ARRAY: return "PAUSED ARRAY";
+        case P_SAMPLE:      return "SAMPLE";
+        case P_PAUSE_SAMPLE: return "PAUSED SAMPLE";
         default:            return "OFF";
     }
 }

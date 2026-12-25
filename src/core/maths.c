@@ -1032,7 +1032,7 @@ static PidController *pid_channels[MAX_PID_CHANNELS + 1];
 // Whether the array whose data is at q1, found by the last parse, is a global
 // one, declared at level 0 or a parameter or STATIC pointing at a global's
 // data, as in PicoMite V7.0.00b4 (RequireGlobal).
-static bool pid_array_is_global(const MMFLOAT *q1) {
+bool array_is_global(const void *q1) {
     if (vartbl[VarIndex].level == 0) return true;
     if (!(vartbl[VarIndex].type & T_PTR)) return false;
     for (int i = 0; i < varcnt; i++) {
@@ -1085,7 +1085,7 @@ static void cmd_math_pid(const char *tp) {
         // fixed in PicoMite 57b74f8
         // The controller keeps using the array after this statement, so it must
         // outlive the SUB, and a LOCAL's memory is freed when the SUB returns.
-        if (!pid_array_is_global(q1)) error_throw_legacy("Must be a global variable");
+        if (!array_is_global(q1)) error_throw_legacy("Must be a global variable");
         PidController *pid = (PidController *) q1;
         if (pid->T < 0.001) error_throw_legacy("Invalid update rate");
         pid_channels[channel] = pid;

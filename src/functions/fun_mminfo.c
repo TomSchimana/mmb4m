@@ -969,6 +969,12 @@ static void mminfo_sound(const char *p) {
     g_rtn_type = T_STR;
 }
 
+/** MM.INFO(SAMPLE PLAYING n): whether PLAY MODSAMPLE is still heard on channel n. */
+static void mminfo_sample_playing(const char *p) {
+    g_integer_rtn = audio_is_modsample_playing((uint8_t) getint(p, 1, 4));
+    g_rtn_type = T_INT;
+}
+
 /** MM.INFO(TRACK): the file playing, "OFF" if none. */
 static void mminfo_track(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
@@ -1163,6 +1169,8 @@ void fun_mminfo(void) {
         mminfo_fast_time(p);
     } else if ((p = checkstring(ep, "FONTCOUNT"))) {
         mminfo_fontcount(p);
+    } else if ((p = checkstring(ep, "SAMPLE PLAYING"))) {
+        mminfo_sample_playing(p);
     } else if (thread_mminfo(ep)) {
         // THREAD ..., STACK FREE
     } else if (mminfo_is_hardware(ep)) {
@@ -1171,7 +1179,7 @@ void fun_mminfo(void) {
         // Version 8's selectors not built yet.
         static const char *const unimplemented[] = {
             "BBC BUFFER", "DISPLAY", "FRAMEBUFFER", "FRAMEH", "FRAMEV",
-            "PAGE ADDRESS", "SAMPLE PLAYING", "SEARCH PATH", "WRITE PAGE", NULL };
+            "PAGE ADDRESS", "SEARCH PATH", "WRITE PAGE", NULL };
         error_if_unimplemented(ep, "MM.INFO(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");
     }

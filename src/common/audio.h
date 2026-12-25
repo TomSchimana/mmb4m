@@ -45,12 +45,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(MMBASIC_AUDIO_H)
 #define MMBASIC_AUDIO_H
 
+#include "audio_array.h"
 #include "mmresult.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 
 #define MAXSOUNDS  4
+#define AUDIO_KEEP_PAN  1000  // for audio_change_modsample()
 
 typedef enum {
    kChannelLeft = 0x1,
@@ -65,6 +67,7 @@ typedef enum {
   kSoundTypeSawTooth,
   kSoundTypePeriodicNoise,
   kSoundTypeWhiteNoise,
+  kSoundTypeUser,
   kSoundTypeNull
 } SoundType;
 
@@ -133,13 +136,45 @@ MmResult audio_play_modfile(const char *filename, unsigned sample_rate, const ch
 /**
  * Plays a sample/effect concurrently with an already playing .mod file.
  *
- * @param  sample_num   Sample number 1 .. 32.
+ * @param  sample_num   Sample number 1 .. 31.
  * @param  channel_num  Channel number 1 .. 4.
  * @param  volume       Volume 0 .. 64.
  * @param  sample_rate  Sample rate to play the effect at.
+ * @param  pan          -100 (left) .. 100 (right).
+ * @param  loop         Repeat it until it is stopped.
  */
 MmResult audio_play_modsample(uint8_t sample_num, uint8_t channel_num, uint8_t volume,
-                              unsigned sample_rate);
+                              unsigned sample_rate, int pan, bool loop);
+
+/** Changes a playing effect; -1, 0 and AUDIO_KEEP_PAN leave the volume, the rate and the pan. */
+MmResult audio_change_modsample(uint8_t channel_num, int volume, unsigned sample_rate, int pan);
+
+/** Stops the effect on a channel, 0 for all of them. */
+MmResult audio_stop_modsample(uint8_t channel_num);
+
+/** Whether an effect is playing on a channel, for MM.INFO(SAMPLE PLAYING). */
+bool audio_is_modsample_playing(uint8_t channel_num);
+
+/** Sets the waveform of PLAY SOUND type U: 4096 values around 2000, read while they play. */
+MmResult audio_load_sound(const uint16_t *table);
+
+/**
+ * Plays 16-bit samples from memory, which are read while they play.
+ *
+ * @param  start, end  The first sample and the one after the last.
+ * @param  rate        Samples a second.
+ * @param  interrupt   Called when the array has ended, NULL for none.
+ */
+MmResult audio_play_array(const int16_t *left, const int16_t *right, int64_t start, int64_t end,
+                          float rate, const char *interrupt);
+
+/** Repeats one cycle of a waveform under an envelope, until audio_release_sample(). */
+MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length,
+                           const float frequency[2], const AudioEnvelope envelope[2],
+                           const char *interrupt);
+
+/** Sends the envelopes of audio_play_sample() to their release. */
+MmResult audio_release_sample(void);
 
 /**
  * Plays a simple sine-wave tone.

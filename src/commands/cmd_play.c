@@ -52,6 +52,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "../core/maths.h"
+
+/**
+ * fixed in PicoMite de2bde3
+ * A bare letter (PLAY SOUND 1, L, S, 440) is the whole argument:
+ * checkstring() alone takes l$ or s(1) for the letter, whatever they hold;
+ * those belong to the string form.
+ */
+static bool cmd_play_letter(const char *p, const char *letter) {
+    const char *tp = checkstring(p, letter);
+    return tp && parse_is_end(tp);
+}
 
 static MmResult cmd_play_continue(const char *p) {
     // The PicoMite plays this on its VS1053 codec.
@@ -91,9 +103,93 @@ static MmResult cmd_play_halt(const char *p) {
     return kNotSupportedOnPlatform;
 }
 
+/**
+ * An integer array that is read while it plays, so a global one.
+ *
+ * @return  the number of its elements.
+ */
+static int cmd_play_get_array(const char *p, int64_t **data, int argno) {
+    DIMTYPE dims[MAXDIM];
+    const int size = parseintegerarray(p, data, argno, 1, dims, false);
+    if (!array_is_global(*data)) error_throw_legacy("Must be a global variable");
+    return size;
+}
+
+/** The two arrays of PLAY ARRAY and PLAY SAMPLE. */
+static int cmd_play_get_arrays(const char *p_left, const char *p_right, int64_t **left,
+                               int64_t **right) {
+    const int size = cmd_play_get_array(p_left, left, 1);
+    if (cmd_play_get_array(p_right, right, 2) != size) ERROR_ARRAY_SIZE_MISMATCH;
+    return size;
+}
+
+static float cmd_play_get_frequency(const char *p) {
+    const MMFLOAT frequency = getnumber(p);
+    if (!(frequency >= AUDIO_ARRAY_MIN_FREQUENCY && frequency <= AUDIO_ARRAY_MAX_FREQUENCY)) {
+        error_throw_legacy("Invalid frequency 10.0 - 48000.0");
+    }
+    return (float)frequency;
+}
+
+/** PLAY ARRAY left%(), right%(), rate [, start] [, end] [, interrupt] */
+static MmResult cmd_play_array(const char *p) {
+    getargs(&p, 11, DELIM_COMMA);
+    if (argc != 5 && argc != 7 && argc != 9 && argc != 11) return kArgumentCount;
+
+    int64_t *left = NULL, *right = NULL;
+    // Four samples to an element.
+    int end = cmd_play_get_arrays(argv[0], argv[2], &left, &right) * 4;
+    const float rate = cmd_play_get_frequency(argv[4]);
+    const int start = has_arg(6) ? getint(argv[6], 0, end - 1) : 0;
+    if (has_arg(8)) end = getint(argv[8], start, end);
+    const char *interrupt = has_arg(10) ? GetIntAddress(argv[10]) : NULL;
+
+    return audio_play_array((const int16_t *)left, (const int16_t *)right, start, end, rate,
+                            interrupt);
+}
+
+/** Attack, decay, sustain and release of PLAY SAMPLE. */
+static AudioEnvelope cmd_play_get_envelope(char **argv) {
+    return (AudioEnvelope){
+        .attack_ms = getint(argv[0], 0, 30000),
+        .decay_ms = getint(argv[2], 0, 30000),
+        .sustain = getint(argv[4], 0, 100),
+        .release_ms = getint(argv[6], 0, 30000),
+    };
+}
+
+/** PLAY SAMPLE left%(), right%(), freq, a, d, s, r [, freqR, aR, dR, sR, rR] [, interrupt] */
+static MmResult cmd_play_sample(const char *p) {
+    getargs(&p, 25, DELIM_COMMA);
+    if (argc != 13 && argc != 15 && argc != 23 && argc != 25) return kArgumentCount;
+
+    int64_t *left = NULL, *right = NULL;
+    const int length = cmd_play_get_arrays(argv[0], argv[2], &left, &right);
+    float frequency[2];
+    AudioEnvelope envelope[2];
+    frequency[0] = frequency[1] = cmd_play_get_frequency(argv[4]);
+    envelope[0] = envelope[1] = cmd_play_get_envelope(argv + 6);
+    if (argc >= 23) {
+        frequency[1] = cmd_play_get_frequency(argv[14]);
+        envelope[1] = cmd_play_get_envelope(argv + 16);
+    }
+    const char *interrupt = (argc == 15 || argc == 25) ? GetIntAddress(argv[argc - 1]) : NULL;
+
+    return audio_play_sample(left, right, length, frequency, envelope, interrupt);
+}
+
+/** PLAY RELEASE */
+static MmResult cmd_play_release(const char *p) {
+    skipspace(p);
+    if (!parse_is_end(p)) return kUnexpectedText;
+    return audio_release_sample();
+}
+
+/** PLAY LOAD SOUND array%(): the waveform of PLAY SOUND type U, 4096 values, four to an element. */
 static MmResult cmd_play_load_sound(const char *p) {
-    ERROR_UNIMPLEMENTED("PLAY LOAD SOUND");
-    return kUnimplemented;
+    int64_t *data = NULL;
+    if (cmd_play_get_array(p, &data, 1) != 1024) error_throw_ex(kError, "Array size");
+    return audio_load_sound((const uint16_t *)data);
 }
 
 static MmResult cmd_play_midi(const char *p) {
@@ -153,24 +249,42 @@ static MmResult cmd_play_modfile(const char *p) {
     return audio_play_modfile(filename, sample_rate, interrupt);
 }
 
-/** PLAY MODSAMPLE sample_num, channel_num [, volume] [, sample_rate] */
+/** PLAY MODSAMPLE CHANGE channel_num [, volume] [, sample_rate] [, pan] */
+static MmResult cmd_play_modsample_change(const char *p) {
+    getargs(&p, 7, DELIM_COMMA);
+    if (argc != 1 && argc != 3 && argc != 5 && argc != 7) return kArgumentCount;
+    const uint8_t channel_num = (uint8_t) getint(argv[0], 1, 4);
+    const int volume = has_arg(2) ? getint(argv[2], 0, 64) : -1;
+    const unsigned sample_rate = has_arg(4) ? (unsigned) getint(argv[4], 150, 500000) : 0;
+    const int pan = has_arg(6) ? getint(argv[6], -100, 100) : AUDIO_KEEP_PAN;
+    return audio_change_modsample(channel_num, volume, sample_rate, pan);
+}
+
+/**
+ * PLAY MODSAMPLE sample_num, channel_num [, volume] [, sample_rate] [, pan] [, LOOP]
+ * PLAY MODSAMPLE CHANGE ...
+ * PLAY MODSAMPLE STOP [channel_num]
+ */
 static MmResult cmd_play_modsample(const char *p) {
-    // Version 8's STOP and CHANGE forms, its LOOP and its pan: not built yet.
-    if (checkstring(p, "STOP")) ERROR_UNIMPLEMENTED("PLAY MODSAMPLE STOP");
-    if (checkstring(p, "CHANGE")) ERROR_UNIMPLEMENTED("PLAY MODSAMPLE CHANGE");
-    getargs(&p, 11, DELIM_COMMA);
-    if (argc >= 5) {
-        const char *q = checkstring(argv[argc - 1], "LOOP");
-        if (q && *q == '\0') ERROR_UNIMPLEMENTED("PLAY MODSAMPLE LOOP");
+    const char *q;
+    if ((q = checkstring(p, "STOP"))) {
+        return audio_stop_modsample(parse_is_end(q) ? 0 : (uint8_t) getint(q, 1, 4));
     }
-    if (argc == 9) ERROR_UNIMPLEMENTED("PLAY MODSAMPLE pan");
-    if (argc != 3 && argc != 5 && argc != 7) return kArgumentCount;
-    const uint8_t sample_num = (uint8_t) getint(argv[0], 1, 32);
+    if ((q = checkstring(p, "CHANGE"))) return cmd_play_modsample_change(q);
+    getargs(&p, 11, DELIM_COMMA);
+    bool loop = false;
+    if (argc >= 5 && cmd_play_letter(argv[argc - 1], "LOOP")) {
+        loop = true;
+        argc -= 2;
+    }
+    if (argc != 3 && argc != 5 && argc != 7 && argc != 9) return kArgumentCount;
+    const uint8_t sample_num = (uint8_t) getint(argv[0], 1, 31);
     const uint8_t channel_num = (uint8_t) getint(argv[2], 1, 4);
     const uint8_t volume = max(0, has_arg(4) ? (uint8_t) getint(argv[4], 0, 64) : 64);
     const unsigned sample_rate = has_arg(6) ? (uint32_t) getint(argv[6], 150, 500000) : 16000;
+    const int pan = has_arg(8) ? getint(argv[8], -100, 100) : 0;
 
-    return audio_play_modsample(sample_num, channel_num, volume, sample_rate);
+    return audio_play_modsample(sample_num, channel_num, volume, sample_rate, pan, loop);
 }
 
 /** PLAY PAUSE */
@@ -192,17 +306,6 @@ static MmResult cmd_play_resume(const char *p) {
     skipspace(p);
     if (!parse_is_end(p)) return kUnexpectedText;
     return audio_resume();
-}
-
-/**
- * fixed in PicoMite de2bde3
- * A bare letter (PLAY SOUND 1, L, S, 440) is the whole argument:
- * checkstring() alone takes l$ or s(1) for the letter, whatever they hold;
- * those belong to the string form.
- */
-static bool cmd_play_letter(const char *p, const char *letter) {
-    const char *tp = checkstring(p, letter);
-    return tp && parse_is_end(tp);
 }
 
 /** PLAY SOUND sound_no, channel_no, type [, frequency] [, volume] */
@@ -246,6 +349,8 @@ static MmResult cmd_play_sound(const char *p) {
         type = kSoundTypeSine;
     } else if (cmd_play_letter(argv[4], "T")) {
         type = kSoundTypeTriangular;
+    } else if (cmd_play_letter(argv[4], "U")) {
+        type = kSoundTypeUser;
     } else if (cmd_play_letter(argv[4], "W")) {
         type = kSoundTypeSawTooth;
     } else {
@@ -262,10 +367,12 @@ static MmResult cmd_play_sound(const char *p) {
             type = kSoundTypeSine;
         } else if (cstring_casecmp("T", s) == 0) {
             type = kSoundTypeTriangular;
+        } else if (cstring_casecmp("U", s) == 0) {
+            type = kSoundTypeUser;
         } else if (cstring_casecmp("W", s) == 0) {
             type = kSoundTypeSawTooth;
         } else {
-            return mmresult_ex(kSyntax, "Sound type must be N, O, P, Q, S, T or W");
+            return mmresult_ex(kSyntax, "Sound type must be N, O, P, Q, S, T, U or W");
         }
         ClearSpecificTempMemory(s);
     }
@@ -386,18 +493,18 @@ void cmd_play(void) {
         result = cmd_play_volume(p);
     } else if ((p = checkstring(cmdline, "WAV"))) {
         result = cmd_play_wav(p);
-    } else if (checkstring(cmdline, "ARRAY")) {
-        ERROR_UNIMPLEMENTED("PLAY ARRAY");
+    } else if ((p = checkstring(cmdline, "ARRAY"))) {
+        result = cmd_play_array(p);
     } else if (checkstring(cmdline, "BBC ENVELOPE")) {
         ERROR_UNIMPLEMENTED("PLAY BBC ENVELOPE");
     } else if (checkstring(cmdline, "BBC SOUND")) {
         ERROR_UNIMPLEMENTED("PLAY BBC SOUND");
     } else if (checkstring(cmdline, "OPL")) {
         ERROR_UNIMPLEMENTED("PLAY OPL");
-    } else if (checkstring(cmdline, "RELEASE")) {
-        ERROR_UNIMPLEMENTED("PLAY RELEASE");
-    } else if (checkstring(cmdline, "SAMPLE")) {
-        ERROR_UNIMPLEMENTED("PLAY SAMPLE");
+    } else if ((p = checkstring(cmdline, "RELEASE"))) {
+        result = cmd_play_release(p);
+    } else if ((p = checkstring(cmdline, "SAMPLE"))) {
+        result = cmd_play_sample(p);
     } else if (checkstring(cmdline, "TTS")) {
         ERROR_UNIMPLEMENTED("PLAY TTS");
     } else {

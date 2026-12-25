@@ -60,6 +60,7 @@ unsigned b64d_size(unsigned in_size);
 unsigned b64_encode(const unsigned char *in, unsigned in_len, unsigned char *out);
 unsigned b64_decode(const unsigned char *in, unsigned in_len, unsigned char *out);
 
+bool array_is_global(const void *q1);
 extern int parseintegerarray(const char *tp, int64_t **a1int, int argno, int dimensions, DIMTYPE *dims, bool ConstantNotAllowed);
 // AES128, for MATH AES128 and LONGSTRING AES128.
 void aes_random_iv(uint8_t *iv);
