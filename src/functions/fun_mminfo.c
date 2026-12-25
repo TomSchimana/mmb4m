@@ -367,6 +367,9 @@ void mminfo_hres(const char *p, bool check_feature) {
             int height = 0;
             ON_FAILURE_ERROR(display_get_size(true, &width, &height));
         }
+    } else if (mmb_features.graphics_type == kGraphicsTypeCmm2 && graphics_current) {
+        // The page written to, which PAGE RESIZE and the framebuffer give a size of its own.
+        width = graphics_current->width;
     } else {
         width = graphics_surfaces[0].width;
     }
@@ -723,6 +726,9 @@ void mminfo_vres(const char *p, bool check_feature) {
             int width = 0;
             ON_FAILURE_ERROR(display_get_size(true, &width, &height));
         }
+    } else if (mmb_features.graphics_type == kGraphicsTypeCmm2 && graphics_current) {
+        // The page written to, which PAGE RESIZE and the framebuffer give a size of its own.
+        height = graphics_current->height;
     } else {
         height = graphics_surfaces[0].height;
     }
@@ -1134,6 +1140,11 @@ void fun_mminfo(void) {
         mminfo_sound(p);
     } else if ((p = checkstring(ep, "TRACK"))) {
         mminfo_track(p);
+    } else if ((p = checkstring(ep, "MAX PAGES"))) {
+        if (!parse_is_end(p)) ERROR_SYNTAX;
+        if (!mmb_features.has_cmd_page) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+        targ = T_INT;
+        iret = graphics_page_count() > 0 ? graphics_page_count() - 1 : 0;
     } else if ((p = checkstring(ep, "MODE"))) {
         mminfo_mode(p);
     } else if ((p = checkstring(ep, "FAST TIME"))) {
@@ -1147,7 +1158,7 @@ void fun_mminfo(void) {
     } else {
         // Version 8's selectors not built yet.
         static const char *const unimplemented[] = {
-            "BBC BUFFER", "DISPLAY", "FRAMEBUFFER", "FRAMEH", "FRAMEV", "MAX PAGES",
+            "BBC BUFFER", "DISPLAY", "FRAMEBUFFER", "FRAMEH", "FRAMEV",
             "PAGE ADDRESS", "SAMPLE PLAYING", "SEARCH PATH", "TILE HEIGHT", "WRITE PAGE", NULL };
         error_if_unimplemented(ep, "MM.INFO(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");

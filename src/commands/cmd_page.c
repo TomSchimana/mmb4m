@@ -45,9 +45,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/error.h"
 #include "../common/graphics.h"
+#include "../common/parse.h"
 #include "../common/utility.h"
+#include "cmd_framebuffer_warp.h"
+
+#include <string.h>
 
 MmResult cmd_graphics_copy(const char *p);
+MmResult cmd_graphics_list(const char *p);
 MmResult cmd_graphics_write(const char *p);
 
 /** PAGE COPY src_id TO dst_id [, when] [, transparent] */
@@ -55,16 +60,35 @@ static inline MmResult cmd_page_copy(const char *p) {
     return cmd_graphics_copy(p);
 }
 
-/** PAGE DISPLAY n [, page] */
+/** The pages the display shows, which the others are not: 0, and 1 too in the 12-bit depth. */
+static int first_hidden_page(void) {
+    return graphics_colour_depth == 12 ? 2 : 1;
+}
+
+static MmSurfaceId get_page(const char *p, int first) {
+    return getint(p, first, max(first, graphics_page_count() - 1));
+}
+
+/** PAGE DISPLAY n [, layer] */
 static MmResult cmd_page_display(const char *p) {
-    ERROR_UNIMPLEMENTED("PAGE DISPLAY");
-    return kUnimplemented;
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc != 1 && argc != 3) return kArgumentCount;
+    const int layers = first_hidden_page();
+    const int layer = argc == 3 ? getint(argv[2], 1, layers) : 1;
+    const int page = getint(argv[0], -1, GRAPHICS_MAX_ID);
+    if (page == -1 && !CurrentLinePtr) return mmresult_ex(kError, "Only valid in a program");
+    if (page != -1 && !graphics_surface_exists(page)) return kGraphicsInvalidReadSurface;
+    return graphics_page_display(layer - 1, page);
 }
 
 /** PAGE RESIZE page, w, h */
 static MmResult cmd_page_resize(const char *p) {
-    ERROR_UNIMPLEMENTED("PAGE RESIZE");
-    return kUnimplemented;
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc != 5) return kArgumentCount;
+    const MmSurfaceId page = get_page(argv[0], first_hidden_page());
+    const int width = getint(argv[2], 1, graphics_surfaces[0].width);
+    const int height = getint(argv[4], 1, graphics_surfaces[0].height);
+    return graphics_page_resize(page, width, height);
 }
 
 /** PAGE SCROLL page, x, y [, fill_colour] */
@@ -86,28 +110,86 @@ static MmResult cmd_page_scroll(const char *p) {
     return result;
 }
 
+/** Three pages of one size: two to read and one, which may be one of them, to write. */
+static MmResult get_three_pages(char *const *argv, int first_source, MmSurface **a, MmSurface **b,
+                                MmSurface **to) {
+    const MmSurfaceId ids[3] = { get_page(argv[0], first_source), get_page(argv[2], first_source),
+                                 get_page(argv[4], 0) };
+    for (int i = 0; i < 3; i++) {
+        if (!graphics_surface_exists(ids[i])) return kGraphicsInvalidSurface;
+    }
+    *a = &graphics_surfaces[ids[0]];
+    *b = &graphics_surfaces[ids[1]];
+    *to = &graphics_surfaces[ids[2]];
+    if ((*a)->width != (*to)->width || (*b)->width != (*to)->width
+            || (*a)->height != (*to)->height || (*b)->height != (*to)->height) {
+        return kGraphicsSurfaceSizeMismatch;
+    }
+    return kOk;
+}
+
 /** PAGE STITCH from_page_1, from_page_2, to_page, offset */
 static MmResult cmd_page_stitch(const char *p) {
-    ERROR_UNIMPLEMENTED("PAGE STITCH");
-    return kUnimplemented;
+    getargs(&p, 7, DELIM_COMMA);
+    if (argc != 7) return kArgumentCount;
+    MmSurface *a, *b, *to;
+    ON_FAILURE_RETURN(get_three_pages(argv, first_hidden_page(), &a, &b, &to));
+    const int w = to->width;
+    const int offset = getint(argv[6], 0, w);
+    uint32_t *row = (uint32_t *) GetTempMemory(w * sizeof(uint32_t));
+    for (int y = 0; y < to->height; y++) {
+        // Built aside: the page written can be one of those read.
+        memcpy(row, a->pixels + (size_t) y * w + offset, (w - offset) * sizeof(uint32_t));
+        memcpy(row + w - offset, b->pixels + (size_t) y * w, offset * sizeof(uint32_t));
+        memcpy(to->pixels + (size_t) y * w, row, w * sizeof(uint32_t));
+    }
+    to->dirty = true;
+    return kOk;
 }
 
-/** PAGE AND_PIXELS src_page_1, src_page_2, dst_page */
-static MmResult cmd_page_and_pixels(const char *p) {
-    ERROR_UNIMPLEMENTED("PAGE AND_PIXELS");
-    return kUnimplemented;
+/**
+ * PAGE MERGE from_page_1, from_page_2, to_page [, colour]
+ *
+ * The second page over the first, but for its pixels of the colour. In the 12-bit depth
+ * the colour is compared with its transparency, elsewhere by its red, green and blue.
+ */
+static MmResult cmd_page_merge(const char *p) {
+    getargs(&p, 7, DELIM_COMMA);
+    if (argc != 5 && argc != 7) return kArgumentCount;
+    MmSurface *a, *b, *to;
+    ON_FAILURE_RETURN(get_three_pages(argv, first_hidden_page(), &a, &b, &to));
+    const uint32_t mask = graphics_colour_depth == 12 ? 0xFFFFFFFF : 0xFFFFFF;
+    const uint32_t colour =
+            (argc == 7 ? (uint32_t) getint(argv[6], RGB_BLACK, RGB_WHITE) : 0) & mask;
+    const size_t n = (size_t) to->width * to->height;
+    for (size_t i = 0; i < n; i++) {
+        const uint32_t over = b->pixels[i];
+        to->pixels[i] = (over & mask) != colour ? over : a->pixels[i];
+    }
+    to->dirty = true;
+    return kOk;
 }
 
-/** PAGE OR_PIXELS src_page_1, src_page_2, dst_page */
-static MmResult cmd_page_or_pixels(const char *p) {
-    ERROR_UNIMPLEMENTED("PAGE OR_PIXELS");
-    return kUnimplemented;
-}
-
-/** PAGE XOR_PIXELS src_page_1, src_page_2, dst_page */
-static MmResult cmd_page_xor_pixels(const char *p) {
-    ERROR_UNIMPLEMENTED("PAGE XOR_PIXELS");
-    return kUnimplemented;
+/** PAGE AND_PIXELS, OR_PIXELS and XOR_PIXELS src_page_1, src_page_2, dst_page */
+static MmResult cmd_page_pixels(const char *p, GraphicsPixelOp op) {
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc != 5) return kArgumentCount;
+    MmSurface *a, *b, *to;
+    ON_FAILURE_RETURN(get_three_pages(argv, 0, &a, &b, &to));
+    // Only the 12-bit depth has transparency to combine: elsewhere the pixels stay opaque.
+    const uint32_t opaque = graphics_colour_depth == 12 ? 0 : 0xFF000000;
+    const size_t n = (size_t) to->width * to->height;
+    for (size_t i = 0; i < n; i++) {
+        const uint32_t x = a->pixels[i];
+        const uint32_t y = b->pixels[i];
+        uint32_t c = op == kPixelAnd ? x & y : op == kPixelOr ? x | y : x ^ y;
+        // There black is 0, as RGB(BLACK) is, and any other colour is opaque.
+        if (opaque && (c & 0xFFFFFF)) c |= opaque;
+        else if (opaque) c = 0;
+        to->pixels[i] = c;
+    }
+    to->dirty = true;
+    return kOk;
 }
 
 void cmd_page(void) {
@@ -132,14 +214,24 @@ void cmd_page(void) {
         result = cmd_page_scroll(p);
     } else if ((p = checkstring(cmdline, "STITCH"))) {
         result = cmd_page_stitch(p);
+    } else if ((p = checkstring(cmdline, "MERGE"))) {
+        result = cmd_page_merge(p);
     } else if ((p = checkstring(cmdline, "AND_PIXELS"))) {
-        result = cmd_page_and_pixels(p);
+        result = cmd_page_pixels(p, kPixelAnd);
     } else if ((p = checkstring(cmdline, "OR_PIXELS"))) {
-        result = cmd_page_or_pixels(p);
+        result = cmd_page_pixels(p, kPixelOr);
     } else if ((p = checkstring(cmdline, "XOR_PIXELS"))) {
-        result = cmd_page_xor_pixels(p);
-    } else if (checkstring(cmdline, "MERGE")) {
-        ERROR_UNIMPLEMENTED("PAGE MERGE");  // The CMM2's, not built yet.
+        result = cmd_page_pixels(p, kPixelXor);
+    } else if ((p = checkstring(cmdline, "WARPH"))) {
+        result = framebuffer_warp(p, false, true);
+    } else if ((p = checkstring(cmdline, "WARPV"))) {
+        result = framebuffer_warp(p, true, true);
+    } else if ((p = checkstring(cmdline, "SPAN"))) {
+        result = framebuffer_span(p, true);
+    } else if ((p = checkstring(cmdline, "AFFINE"))) {
+        result = framebuffer_affine(p, true);
+    } else if ((p = checkstring(cmdline, "LIST"))) {
+        result = cmd_graphics_list(p);
     } else {
         ERROR_UNKNOWN_SUBCOMMAND("PAGE");
     }

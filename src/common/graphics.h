@@ -670,6 +670,18 @@ MmResult graphics_get_pixel(MmSurface *surface, int x, int y, MmGraphicsColour *
 MmResult graphics_load_sprite(const char *filename, MmSurfaceId start_sprite_id,
                               uint8_t colour_mode);
 
+/** The pages the current mode of the Colour Maximite 2 has, numbered from 0. */
+int graphics_page_count(void);
+
+/**
+ * PAGE DISPLAY: shows a page in place of page 0, or in the 12-bit depth of page 0 (layer 0)
+ * or page 1 (layer 1). Page -1 leaves the display black until the next one.
+ */
+MmResult graphics_page_display(int layer, MmSurfaceId page);
+
+/** PAGE RESIZE: the page's contents stay at its top left, what is new is black. */
+MmResult graphics_page_resize(MmSurfaceId page, int width, int height);
+
 /**
  * Scrolls surface.
  *

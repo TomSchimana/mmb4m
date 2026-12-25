@@ -44,21 +44,29 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/error.h"
 #include "../common/mmb4l.h"
+#include "../common/parse.h"
 
 /**
  * colour% = PIXEL(x%, y%)
+ * colour% = PIXEL(x%, y%, page%)  Colour Maximite 2 and MMB4W
  *
  * Returns -1 if (x%, y%) is outside the graphics surface.
  */
 void fun_pixel(void) {
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
 
-    getargs(&ep, 3, DELIM_COMMA);
-    if (argc != 3) ON_FAILURE_ERROR(kArgumentCount);
+    getargs(&ep, 5, DELIM_COMMA);
+    if (argc != 3 && !(argc == 5 && mmb_features.has_cmd_page)) ON_FAILURE_ERROR(kArgumentCount);
     const int x = getinteger(argv[0]);
     const int y = getinteger(argv[2]);
     MmGraphicsColour colour = -1;
-    ON_FAILURE_ERROR(graphics_get_pixel(graphics_current, x, y, &colour));
+    MmSurface *surface = graphics_current;
+    if (argc == 5) {
+        MmSurfaceId page = -1;
+        ON_FAILURE_ERROR(parse_read_page(argv[4], &page));
+        surface = &graphics_surfaces[page];
+    }
+    ON_FAILURE_ERROR(graphics_get_pixel(surface, x, y, &colour));
     targ = T_INT;
     iret = colour;
 }

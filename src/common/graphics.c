@@ -231,6 +231,21 @@ MmResult graphics_term() {
     return kOk;
 }
 
+/** The pages PAGE DISPLAY has chosen for the Colour Maximite 2's two layers. */
+static MmSurfaceId graphics_display_page[2] = { 0, 1 };
+static bool graphics_display_changed = false;
+
+static inline bool graphics_display_is_default(void) {
+    return graphics_display_page[0] == 0 && graphics_display_page[1] == 1;
+}
+
+static void graphics_reset_display_pages(void) {
+    if (graphics_display_is_default()) return;
+    graphics_display_page[0] = 0;
+    graphics_display_page[1] = 1;
+    if (graphics_surface_exists(0)) graphics_surfaces[0].dirty = true;
+}
+
 MmResult graphics_reset() {
     graphics_frame_task = NULL;  // an animation of the program before
     if (!graphics_initialised) return kOk;
@@ -265,6 +280,17 @@ MmResult graphics_reset() {
 
     sprite_static_clear();
 
+    // The end of the program puts PAGE DISPLAY back and the pages PAGE RESIZE has cut.
+    if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
+        graphics_reset_display_pages();
+        for (MmSurfaceId id = 1; id < start_id; ++id) {
+            if (graphics_surface_exists(id)) {
+                ON_FAILURE_RETURN(graphics_page_resize(id, CMM2_MODES[graphics_mode].width,
+                                                       CMM2_MODES[graphics_mode].height));
+            }
+        }
+    }
+
     graphics_fcolour = mmb_features.foreground;
     graphics_bcolour = mmb_features.background;
     graphics_font = 0x11; // Font 1, scale 1
@@ -287,7 +313,50 @@ MmSurfaceId graphics_find_window(uint32_t sdl_window_id) {
  * colour and then alpha blending surfaces 0 followed by 1 onto it.
  * This behaviour is specific to CMM2 simulation.
  */
+/** Shows what PAGE DISPLAY has chosen; a page smaller than the screen is at the top left. */
+static MmResult graphics_refresh_display_pages() {
+    MmSurface *window = &graphics_surfaces[0];
+    const int layers = graphics_colour_depth == 12 ? 2 : 1;
+    bool dirty = graphics_display_changed;
+    for (int i = 0; i < layers; i++) {
+        const MmSurfaceId id = graphics_display_page[i];
+        if (graphics_surface_exists(id)) dirty = dirty || graphics_surfaces[id].dirty;
+    }
+    if (!dirty) return kOk;
+
+    const uint32_t background = layers == 2 ? graphics_cmm2_background : RGB_BLACK;
+    SDL_Renderer *renderer = window->renderer;
+    SDL_Texture *texture = window->texture;
+    SDL_SetTextureBlendMode(texture, layers == 2 ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(renderer, (background >> 16) & 0xFF, (background >> 8) & 0xFF,
+                           background & 0xFF, SDL_ALPHA_OPAQUE);
+    SDL_RenderClear(renderer);
+
+    int output_w = 0;
+    int output_h = 0;
+    SDL_GetRendererOutputSize(renderer, &output_w, &output_h);
+    for (int i = 0; i < layers; i++) {
+        const MmSurfaceId id = graphics_display_page[i];
+        if (!graphics_surface_exists(id)) continue;
+        MmSurface *page = &graphics_surfaces[id];
+        const SDL_Rect src = { 0, 0, min(page->width, window->width),
+                               min(page->height, window->height) };
+        const SDL_Rect dst = { 0, 0, src.w * output_w / window->width,
+                               src.h * output_h / window->height };
+        SDL_UpdateTexture(texture, &src, page->pixels, page->width * 4);
+        SDL_RenderCopy(renderer, texture, &src, &dst);
+        page->dirty = false;
+    }
+    SDL_RenderPresent(renderer);
+    if (SDL_GetWindowFlags(window->window) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(window->window);
+
+    graphics_display_changed = false;
+    window->dirty = false;
+    return kOk;
+}
+
 static MmResult graphics_refresh_cmm2_window() {
+    if (!graphics_display_is_default()) return graphics_refresh_display_pages();
     if (graphics_colour_depth != 12) return kOk; // Use default window refresh.
     assert(mmb_features.graphics_type == kGraphicsTypeCmm2);
     MmSurface* window = &graphics_surfaces[0];
@@ -523,6 +592,13 @@ void graphics_refresh_windows() {
                 default:
                     break;
             }
+        }
+
+        // PAGE DISPLAY has put other pages on the screen than the window's own.
+        if (id == 0 && mmb_features.graphics_type == kGraphicsTypeCmm2
+                && !graphics_display_is_default()) {
+            ON_FAILURE_ERROR(graphics_refresh_display_pages());
+            continue;
         }
 
         // s->dirty is intentionally left set if we skip rendering below (no focus,
@@ -2709,11 +2785,44 @@ MmResult graphics_get_default_window_title(MmSurfaceId id, char *title, size_t t
     return kOk;
 }
 
+int graphics_page_count(void) {
+    return mmb_features.graphics_type == kGraphicsTypeCmm2
+            ? (int) CMM2_MODES[graphics_mode].num_pages : 0;
+}
+
+MmResult graphics_page_display(int layer, MmSurfaceId page) {
+    graphics_display_page[layer] = page;
+    graphics_display_changed = true;
+    if (graphics_display_is_default() && graphics_surface_exists(0)) {
+        graphics_surfaces[0].dirty = true;
+    }
+    return kOk;
+}
+
+MmResult graphics_page_resize(MmSurfaceId page, int width, int height) {
+    if (!graphics_surface_exists(page)) return kGraphicsInvalidSurface;
+    MmSurface *s = &graphics_surfaces[page];
+    if (s->width == width && s->height == height) return kOk;
+    uint32_t *pixels = calloc((size_t) width * height, sizeof(uint32_t));
+    if (!pixels) return kOutOfMemory;
+    for (int y = 0; y < min(height, s->height); y++) {
+        memcpy(pixels + (size_t) y * width, s->pixels + (size_t) y * s->width,
+               min(width, s->width) * sizeof(uint32_t));
+    }
+    free(s->pixels);
+    s->pixels = pixels;
+    s->width = width;
+    s->height = height;
+    s->dirty = true;
+    return kOk;
+}
+
 static MmResult graphics_set_mode_cmm2(unsigned mode, unsigned colour_depth,
                                        MmGraphicsColour background) {
     if (mode < MIN_CMM2_MODE || mode > MAX_CMM2_MODE) return kInvalidMode;
     const ModeDefinition *mode_def = &CMM2_MODES[mode];
     graphics_mode = mode;
+    graphics_reset_display_pages();
 
     MmResult result = graphics_destroy_surfaces_0_to_63();
     if (SUCCEEDED(result)) {

@@ -276,7 +276,7 @@ void cmd_framebuffer(void) {
     MmResult result = kOk;
     const char *p;
     if ((p = checkstring(cmdline, "AFFINE"))) {
-        result = framebuffer_affine(p);
+        result = framebuffer_affine(p, false);
     } else if ((p = checkstring(cmdline, "CLOSE"))) {
         result = cmd_framebuffer_close(p);
     } else if ((p = checkstring(cmdline, "COPY"))) {
@@ -290,15 +290,15 @@ void cmd_framebuffer(void) {
     } else if ((p = checkstring(cmdline, "MERGE"))) {
         result = cmd_framebuffer_merge(p);
     } else if ((p = checkstring(cmdline, "SPAN"))) {
-        result = framebuffer_span(p);
+        result = framebuffer_span(p, false);
     } else if ((p = checkstring(cmdline, "SYNC"))) {
         result = cmd_framebuffer_sync(p);
     } else if ((p = checkstring(cmdline, "WAIT"))) {
         result = cmd_framebuffer_wait(p);
     } else if ((p = checkstring(cmdline, "WARPH"))) {
-        result = framebuffer_warp(p, false);
+        result = framebuffer_warp(p, false, false);
     } else if ((p = checkstring(cmdline, "WARPV"))) {
-        result = framebuffer_warp(p, true);
+        result = framebuffer_warp(p, true, false);
     } else if ((p = checkstring(cmdline, "WRITE"))) {
         result = cmd_framebuffer_write(p);
     } else {

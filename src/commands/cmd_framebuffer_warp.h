@@ -52,13 +52,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 /** The transparent colour of a layer or of MERGE, as the screen mode takes it. */
 MmGraphicsColour framebuffer_transparent(const char *p);
 
-/** FRAMEBUFFER WARPH (vertical: false) and WARPV. */
-MmResult framebuffer_warp(const char *p, bool vertical);
+/** FRAMEBUFFER and PAGE WARPH (vertical: false) and WARPV. */
+MmResult framebuffer_warp(const char *p, bool vertical, bool pages);
 
-/** FRAMEBUFFER SPAN. */
-MmResult framebuffer_span(const char *p);
+/** FRAMEBUFFER and PAGE SPAN. */
+MmResult framebuffer_span(const char *p, bool pages);
 
-/** FRAMEBUFFER AFFINE. */
-MmResult framebuffer_affine(const char *p);
+/** FRAMEBUFFER and PAGE AFFINE. */
+MmResult framebuffer_affine(const char *p, bool pages);
 
 #endif

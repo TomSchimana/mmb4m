@@ -44,7 +44,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // FRAMEBUFFER WARPH, WARPV, SPAN and AFFINE of version 8, after Peter Mather's
 // graphics/Warp.c, for surfaces of 32 bits a pixel. A colour is compared by its
-// RGB, as the CMM2's port compares it.
+// RGB, as the CMM2's port compares it. The Colour Maximite 2 also has the PAGE
+// forms, between pages that PAGE RESIZE can have given different sizes.
 
 #include <stdlib.h>
 #include <string.h>
@@ -54,42 +55,61 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/parse.h"
 #include "../common/utility.h"
 #include "../core/maths.h"
+#include "../core/tokentbl.h"
 #include "cmd_framebuffer_warp.h"
 
 #define WARP_WRAP   (-2)             // edge: wrap round (none given)
 #define WARP_LEAVE  (-1)             // edge: leave the destination's pixel
 #define WARP_NONE   (-1)             // fill and transparent: none given
+#define WARP_ALPHA  (-2)             // transparent: the pixels of alpha 0, the CMM2's 12-bit modes
 #define WARP_FAR    (1 << 24)        // first, left and width go no further than this either way
 #define AFF_POS     ((int64_t) 1 << 60)
 #define AFF_STEP    ((int64_t) 1 << 35)
 
-/** A source and a destination of the same size. */
 typedef struct {
     const uint32_t *src;
     MmSurface *dst;
-    int w;
-    int h;
+    int sw, sh;               // the source
+    int w, h;                 // the destination
+    int argc;
 } Buffers;
 
-static MmResult get_buffers(const char *from, const char *to, bool may_be_same, Buffers *b) {
-    if (mmb_features.graphics_type == kGraphicsTypePicomiteLcd) return kUnsupportedOnCurrentDevice;
-    if (graphics_mode == 1) return mmresult_ex(kInvalidMode, "Not available in mode 1");
+static MmResult get_buffers(const char *from, const char *to, bool may_be_same, bool pages,
+                            Buffers *b) {
     MmSurfaceId src_id = -1;
     MmSurfaceId dst_id = -1;
+    if (!pages) {
+        if (mmb_features.graphics_type == kGraphicsTypePicomiteLcd) {
+            return kUnsupportedOnCurrentDevice;
+        }
+        if (mmb_features.has_cmd_framebuffer && graphics_mode == 1) {
+            return mmresult_ex(kInvalidMode, "Not available in mode 1");
+        }
+    }
     ON_FAILURE_RETURN(parse_read_page(from, &src_id));
     ON_FAILURE_RETURN(parse_write_page(to, &dst_id));
     const MmSurface *src = &graphics_surfaces[src_id];
     MmSurface *dst = &graphics_surfaces[dst_id];
-    if (src->width != dst->width || src->height != dst->height) {
+    if (mmb_features.has_cmd_framebuffer
+            && (src->width != dst->width || src->height != dst->height)) {
         return kGraphicsSurfaceSizeMismatch;
     }
-    if (src == dst && !may_be_same) return mmresult_ex(kError, "Same framebuffer");
+    if (src == dst && !may_be_same) {
+        return mmresult_ex(kError, pages ? "Same page" : "Same framebuffer");
+    }
     b->src = src->pixels;
+    b->sw = src->width;
+    b->sh = src->height;
     b->dst = dst;
     b->w = dst->width;
     b->h = dst->height;
     return kOk;
 }
+
+/** The PAGE form's first separator is TO, or a comma for it as PAGE COPY takes it. */
+#define WARP_GETARGS(p, n, pages) \
+    const DelimType warp_delim[] = { pages ? tokenTO : ',', ',', 0 }; \
+    getargs(&p, n, warp_delim)
 
 /** An edge or fill colour, or -1. */
 static int64_t get_edge(const char *p) {
@@ -97,7 +117,13 @@ static int64_t get_edge(const char *p) {
 }
 
 static int64_t get_trans(const char *p) {
-    return framebuffer_transparent(p) & 0xFFFFFF;
+    if (mmb_features.has_cmd_framebuffer) return framebuffer_transparent(p) & 0xFFFFFF;
+    const int64_t colour = getint(p, RGB_BLACK, RGB_WHITE);
+    return graphics_colour_depth == 12 ? WARP_ALPHA : colour & 0xFFFFFF;
+}
+
+static inline bool is_transparent(uint32_t pixel, int64_t trans) {
+    return trans == WARP_ALPHA ? (pixel >> 24) == 0 : (pixel & 0xFFFFFF) == trans;
 }
 
 /** Copies w pixels, those of the transparent colour (WARP_NONE: none) excepted. */
@@ -108,7 +134,7 @@ static void copy_pixels(uint32_t *d, const uint32_t *s, int w, int64_t trans) {
         return;
     }
     for (int i = 0; i < w; i++) {
-        if ((s[i] & 0xFFFFFF) != trans) d[i] = s[i];
+        if (!is_transparent(s[i], trans)) d[i] = s[i];
     }
 }
 
@@ -127,6 +153,7 @@ typedef struct {
 /** WARPH: the destination's pixel x is the source's x - its band's offset. */
 static void warp_h(const Warp *a) {
     const int w = a->b.w;
+    const int sw = a->b.sw;
     for (int band = 0; band < a->n; band++) {
         const int y0 = a->first + band * a->step;
         const int y1 = min(y0 + a->step, a->b.h);
@@ -135,18 +162,27 @@ static void warp_h(const Warp *a) {
         if (row < 0) continue;
         for (int y = y0; y < y1; y++) {
             // With rows, the band's next source rows, round to the top.
-            const int sy = a->rows ? (row + y - y0) % a->b.h : y;
+            const int sy = a->rows ? (row + y - y0) % a->b.sh : y;
             uint32_t *d = a->b.dst->pixels + (size_t) y * w;
-            const uint32_t *s = a->b.src + (size_t) sy * w;
-            if (a->edge == WARP_WRAP) {  // o is 0 to w - 1
-                copy_pixels(d + o, s, w - o, a->trans);
-                copy_pixels(d, s + w - o, o, a->trans);
-            } else if (o >= 0) {         // o is -w to w
-                copy_pixels(d + o, s, w - o, a->trans);
-                if (a->edge >= 0) fill_pixels(d, o, a->edge);
+            const uint32_t *s = a->b.src + (size_t) sy * sw;
+            if (a->edge == WARP_WRAP) {  // o is 0 to sw - 1
+                for (int x = 0, sx = o ? sw - o : 0; x < w; sx = 0) {
+                    const int k = min(sw - sx, w - x);
+                    copy_pixels(d + x, s + sx, k, a->trans);
+                    x += k;
+                }
+                continue;
+            }
+            int x0 = o > 0 ? o : 0;             // the destination's pixels that have a
+            int x1 = o + sw < w ? o + sw : w;   // source pixel
+            if (x1 <= x0) {
+                x0 = x1 = w;
             } else {
-                copy_pixels(d, s - o, w + o, a->trans);
-                if (a->edge >= 0) fill_pixels(d + w + o, -o, a->edge);
+                copy_pixels(d + x0, s + x0 - o, x1 - x0, a->trans);
+            }
+            if (a->edge >= 0) {
+                fill_pixels(d, min(x0, w), a->edge);
+                fill_pixels(d + x1, w - x1, a->edge);
             }
         }
     }
@@ -155,34 +191,35 @@ static void warp_h(const Warp *a) {
 /** WARPV: the destination's pixel y is the source's y + its band's offset. */
 static void warp_v(const Warp *a) {
     const int w = a->b.w;
-    const int h = a->b.h;
-    for (int y = 0; y < h; y++) {
+    const int sh = a->b.sh;
+    for (int y = 0; y < a->b.h; y++) {
         uint32_t *d = a->b.dst->pixels + (size_t) y * w;
         for (int band = 0, x = a->first; band < a->n; band++, x += a->step) {
             const int end = min(x + a->step, w);
             int sy = y + a->offsets[band];
             if (a->edge == WARP_WRAP) {
-                if (sy >= h) sy -= h;
-            } else if (sy < 0 || sy >= h) {
+                sy %= sh;
+            } else if (sy < 0 || sy >= sh) {
                 if (a->edge >= 0) fill_pixels(d + x, end - x, a->edge);
                 continue;
             }
-            const uint32_t *s = a->b.src + (size_t) sy * w;
+            const uint32_t *s = a->b.src + (size_t) sy * a->b.sw;
             for (int i = x; i < end; i++) {
-                if (a->trans == WARP_NONE || (s[i] & 0xFFFFFF) != a->trans) d[i] = s[i];
+                if (a->trans == WARP_NONE || !is_transparent(s[i], a->trans)) d[i] = s[i];
             }
         }
     }
 }
 
-MmResult framebuffer_warp(const char *p, bool vertical) {
-    getargs(&p, 17, DELIM_COMMA);
+MmResult framebuffer_warp(const char *p, bool vertical, bool pages) {
+    WARP_GETARGS(p, 17, pages);
     if (argc < 5 || (argc % 2) == 0 || (vertical && argc > 15)) return kArgumentCount;
 
     Warp a = { 0 };
-    ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], false, &a.b));
+    ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], false, pages, &a.b));
     const int bands = vertical ? a.b.w : a.b.h;  // what the bands divide
-    const int size = vertical ? a.b.h : a.b.w;   // what the offsets move along
+    const int size = vertical ? a.b.sh : a.b.sw; // what the offsets move along
+    const int limit = vertical ? a.b.h : a.b.w;  // and what they move on the destination
 
     DIMTYPE dims[MAXDIM];
     int64_t *offsets = NULL;
@@ -200,6 +237,17 @@ MmResult framebuffer_warp(const char *p, bool vertical) {
                            (bands - a.first + a.step - 1) / a.step);
     }
 
+    // A source of another size has to hold every column or row the bands cover.
+    const int covered = (int) min((int64_t) a.first + (int64_t) a.n * a.step, (int64_t) bands);
+    if (vertical && covered > a.b.sw) {
+        return mmresult_ex(kError, "Columns %d to %d are not all in the source (%d wide)",
+                           a.first, covered - 1, a.b.sw);
+    }
+    if (!vertical && !has_arg(16) && covered > a.b.sh) {
+        return mmresult_ex(kError, "Rows %d to %d are not all in the source (%d high)",
+                           a.first, covered - 1, a.b.sh);
+    }
+
     int64_t *rows = NULL;
     if (has_arg(16)) {
         const int m = parseintegerarray(argv[16], &rows, 9, 1, dims, false);
@@ -207,9 +255,9 @@ MmResult framebuffer_warp(const char *p, bool vertical) {
             return mmresult_ex(kError, "Row array has %d elements, offset array has %d", m, a.n);
         }
         for (int i = 0; i < a.n; i++) {
-            if (rows[i] < -1 || rows[i] >= a.b.h) {
+            if (rows[i] < -1 || rows[i] >= a.b.sh) {
                 return mmresult_ex(kError, "Row array element %d is %lld: rows are -1 to %d",
-                                   i + mmb_options.base, (long long) rows[i], a.b.h - 1);
+                                   i + mmb_options.base, (long long) rows[i], a.b.sh - 1);
             }
         }
     }
@@ -225,7 +273,9 @@ MmResult framebuffer_warp(const char *p, bool vertical) {
             o %= size;
             if (o < 0) o += size;
         } else {
-            o = o > size ? size : o < -size ? -size : o;
+            const int64_t lo = vertical ? -limit : -size;
+            const int64_t hi = vertical ? size : limit;
+            o = o > hi ? hi : o < lo ? lo : o;
         }
         values[i] = (int) o;
         if (rows) values[a.n + i] = (int) rows[element];
@@ -242,12 +292,12 @@ MmResult framebuffer_warp(const char *p, bool vertical) {
     return kOk;
 }
 
-MmResult framebuffer_span(const char *p) {
-    getargs(&p, 17, DELIM_COMMA);
+MmResult framebuffer_span(const char *p, bool pages) {
+    WARP_GETARGS(p, 17, pages);
     if (argc < 7 || (argc % 2) == 0) return kArgumentCount;
 
     Buffers b = { 0 };
-    ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], true, &b));
+    ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], true, pages, &b));
 
     DIMTYPE dims[MAXDIM];
     int64_t *left = NULL;
@@ -276,18 +326,20 @@ MmResult framebuffer_span(const char *p) {
         const int end = y0 + step > b.h ? b.h : (int) (y0 + step);
         for (int y = y0 < 0 ? 0 : (int) y0; y < end; y++) {
             uint32_t *d = b.dst->pixels + (size_t) y * w;
-            const uint32_t *s = b.src + (size_t) y * w;
-            // On the same buffer there is nothing to copy, only the fill to draw.
+            // A place that a smaller source does not have is left as it is, and on one
+            // buffer there is nothing to copy, only the fill to draw.
+            const uint32_t *s =
+                    y < b.sh && b.src != b.dst->pixels ? b.src + (size_t) y * b.sw : NULL;
             if (!outside) {
-                if (s != d) copy_pixels(d + lo, s + lo, hi - lo, trans);
+                if (s) copy_pixels(d + lo, s + lo, min(hi, b.sw) - lo, trans);
                 if (fill >= 0) {
                     fill_pixels(d, lo, fill);
                     fill_pixels(d + hi, w - hi, fill);
                 }
             } else {
-                if (s != d) {
-                    copy_pixels(d, s, lo, trans);
-                    copy_pixels(d + hi, s + hi, w - hi, trans);
+                if (s) {
+                    copy_pixels(d, s, min(lo, b.sw), trans);
+                    copy_pixels(d + hi, s + hi, min(w, b.sw) - hi, trans);
                 }
                 if (fill >= 0) fill_pixels(d + lo, hi - lo, fill);
             }
@@ -329,12 +381,12 @@ static void cut_to_inside(int64_t f, int64_t d, int64_t m, int64_t *i0, int64_t 
  * Column i of row j of band b shows the source's pixel at
  * (u - j * dv + i * du, v + j * du + i * dv) / 65536, rounded down.
  */
-MmResult framebuffer_affine(const char *p) {
-    getargs(&p, 23, DELIM_COMMA);
+MmResult framebuffer_affine(const char *p, bool pages) {
+    WARP_GETARGS(p, 23, pages);
     if (argc < 11 || (argc % 2) == 0) return kArgumentCount;
 
     Buffers b = { 0 };
-    ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], false, &b));
+    ON_FAILURE_RETURN(get_buffers(argv[0], argv[2], false, pages, &b));
 
     DIMTYPE dims[MAXDIM];
     int64_t *q[4] = { NULL };  // u, v, du, dv
@@ -355,8 +407,8 @@ MmResult framebuffer_affine(const char *p) {
     const int64_t trans = has_arg(22) ? get_trans(argv[22]) : WARP_NONE;
 
     const bool wrap = edge == WARP_WRAP;
-    const int64_t mw = (int64_t) b.w << 16;
-    const int64_t mh = (int64_t) b.h << 16;
+    const int64_t mw = (int64_t) b.sw << 16;
+    const int64_t mh = (int64_t) b.sh << 16;
     const int64_t ia = left < 0 ? -(int64_t) left : 0;  // the window's columns on the buffer
     const int64_t ib = min((int64_t) width, (int64_t) b.w - left);
     if (ia >= ib) return kOk;
@@ -402,8 +454,8 @@ MmResult framebuffer_affine(const char *p) {
                 V += i0 * dv;
             }
             for (int64_t i = i0; i < i1; i++) {
-                const uint32_t c = b.src[(size_t) (V >> 16) * b.w + (U >> 16)];
-                if (trans == WARP_NONE || (c & 0xFFFFFF) != trans) d[left + i] = c;
+                const uint32_t c = b.src[(size_t) (V >> 16) * b.sw + (U >> 16)];
+                if (trans == WARP_NONE || !is_transparent(c, trans)) d[left + i] = c;
                 U += du;
                 V += dv;
                 if (wrap) {
