@@ -55,6 +55,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #define MAX_GAMEPADS  4
 
+// The Nunchuk's buttons, as programs that take either controller have them: Z is A and C is B.
+// The triggers and the shoulder buttons are where the fingers are on a Nunchuk.
+#define NUNCHUK_Z  (kButtonA | kButtonZL | kButtonZR)
+#define NUNCHUK_C  (kButtonB | kButtonL | kButtonR)
+
 #define CHECK_GAMEPAD_OPEN(id) \
     if (id < 1 || id > MAX_GAMEPADS) return kGamepadInvalidId; \
     GamepadDevice *gamepad = &gamepad_devices[id]; \
@@ -213,6 +218,7 @@ MmResult gamepad_close(MmGamepadId id) {
     }
 
     interrupt_disable(kInterruptGamepad1 + id - 1);
+    interrupt_disable(kInterruptNunchukC1 + id - 1);
 
     return kOk;
 }
@@ -224,6 +230,17 @@ MmResult gamepad_close_all() {
         if (SUCCEEDED(result)) result = r;
     }
     return result;
+}
+
+/** Calls for the interrupts of the buttons of a Nunchuk that have gone down. */
+static void gamepad_check_nunchuk(GamepadDevice *gamepad) {
+    if (!gamepad->is_nunchuk) return;
+    const bool z = gamepad->buttons & NUNCHUK_Z;
+    const bool c = gamepad->buttons & NUNCHUK_C;
+    if (z && !gamepad->nunchuk_z) interrupt_fire(kInterruptGamepad1 + gamepad->id - 1);
+    if (c && !gamepad->nunchuk_c) interrupt_fire(kInterruptNunchukC1 + gamepad->id - 1);
+    gamepad->nunchuk_z = z;
+    gamepad->nunchuk_c = c;
 }
 
 static inline MmResult gamepad_on_analog_internal(GamepadDevice *gamepad,
@@ -262,6 +279,7 @@ static inline MmResult gamepad_on_analog_internal(GamepadDevice *gamepad,
         default:
             return INTERNAL_FAULT_EX("invalid SDL controller axis: %d", sdlAxis);
     }
+    gamepad_check_nunchuk(gamepad);
 
     return kOk;
 }
@@ -310,6 +328,7 @@ static inline MmResult gamepad_on_button_down_internal(GamepadDevice *gamepad,
     if (btn & gamepad->interrupt_bitmask) {
         interrupt_fire(kInterruptGamepad1 + gamepad->id - 1);
     }
+    gamepad_check_nunchuk(gamepad);
     return kOk;
 }
 
@@ -326,6 +345,7 @@ MmResult gamepad_on_button_up(int32_t sdlId, uint8_t sdlButton) {
     for (MmGamepadId id = 1; id <= MAX_GAMEPADS; ++id) {
         if (sdlId == gamepad_devices[id].sdlId) {
             gamepad_devices[id].buttons &= ~gamepad_map_button(sdlButton);
+            gamepad_check_nunchuk(&gamepad_devices[id]);
             return kOk;
         }
     }
@@ -372,6 +392,122 @@ MmResult gamepad_read_left_analog_button(MmGamepadId id, int64_t *out) {
 MmResult gamepad_read_right_analog_button(MmGamepadId id, int64_t *out) {
     CHECK_GAMEPAD_OPEN(id);
     *out = gamepad->right_analog_button;
+    return kOk;
+}
+
+int gamepad_axis_to_byte(int value) {
+    if (value < INT16_MIN) return 0;
+    if (value > INT16_MAX) return 255;
+    if (value >= -3072 && value <= 3072) return 128;  // Allow some play in joystick center.
+    return 128 + value / 256;
+}
+
+int gamepad_trigger_to_byte(int value) {
+    return value < 0 ? 0 : value / 128;
+}
+
+bool gamepad_is_open(MmGamepadId id) {
+    return id >= 1 && id <= MAX_GAMEPADS && gamepad_devices[id].controller;
+}
+
+bool gamepad_is_nunchuk(MmGamepadId id) {
+    return gamepad_is_open(id) && gamepad_devices[id].is_nunchuk;
+}
+
+/** The values of a sensor in SDL's units and axes; false if the gamepad does not have it. */
+static bool gamepad_sdl_sensor(GamepadDevice *gamepad, GamepadSensor sensor, float *values) {
+#if SDL_VERSION_ATLEAST(2,0,14)
+    const SDL_SensorType type = sensor == kGamepadGyro ? SDL_SENSOR_GYRO : SDL_SENSOR_ACCEL;
+    if (!SDL_GameControllerHasSensor(gamepad->controller, type)) return false;
+    if (!SDL_GameControllerIsSensorEnabled(gamepad->controller, type)) {
+        SDL_GameControllerSetSensorEnabled(gamepad->controller, type, SDL_TRUE);
+    }
+    return SDL_GameControllerGetSensorData(gamepad->controller, type, values, 3) == 0;
+#else
+    return false;
+#endif
+}
+
+MmResult gamepad_open_nunchuk(MmGamepadId id, const char *z_interrupt, const char *c_interrupt) {
+    ON_FAILURE_RETURN(gamepad_open(id));
+    GamepadDevice *gamepad = &gamepad_devices[id];
+    float unused[3];
+    (void) gamepad_sdl_sensor(gamepad, kGamepadAccelerometer, unused);  // starts it
+    gamepad->is_nunchuk = true;
+    gamepad_check_nunchuk(gamepad);  // what is down already does not count
+    interrupt_enable(kInterruptGamepad1 + id - 1, z_interrupt);
+    interrupt_enable(kInterruptNunchukC1 + id - 1, c_interrupt);
+    return kOk;
+}
+
+MmResult gamepad_read_nunchuk(MmGamepadId id, GamepadNunchuk *out) {
+    CHECK_GAMEPAD_OPEN(id);
+    const int64_t buttons = gamepad->buttons;
+    out->stick_x = buttons & kButtonLeft ? 0 : buttons & kButtonRight ? 255
+            : gamepad_axis_to_byte(gamepad->left_analog_x);
+    out->stick_y = buttons & kButtonDown ? 0 : buttons & kButtonUp ? 255
+            : gamepad_axis_to_byte(-gamepad->left_analog_y);
+    out->z = buttons & NUNCHUK_Z;
+    out->c = buttons & NUNCHUK_C;
+
+    // SDL's axes are to the right, up and to the player. Without a sensor it lies still.
+    float g[3] = { 0, SDL_STANDARD_GRAVITY, 0 };
+    float sensor[3];
+    if (gamepad_sdl_sensor(gamepad, kGamepadAccelerometer, sensor)) memcpy(g, sensor, sizeof(g));
+    const float axes[3] = { -g[0], g[2], g[1] };
+    for (int i = 0; i < 3; ++i) {
+        const float value = NUNCHUK_ACCEL_ZERO
+                + axes[i] / SDL_STANDARD_GRAVITY * NUNCHUK_ACCEL_ONE_G;
+        out->accel[i] = value < 0 ? 0 : value > 1023 ? 1023 : (int) lroundf(value);
+    }
+    return kOk;
+}
+
+MmResult gamepad_read_hat(MmGamepadId id, int64_t *out) {
+    // By up, right, down and left, a bit each.
+    static const uint8_t HAT[16] = { 255, 0, 2, 1, 4, 255, 3, 255, 6, 7, 255, 255, 5, 255, 255, 255 };
+    CHECK_GAMEPAD_OPEN(id);
+    const int64_t buttons = gamepad->buttons;
+    *out = HAT[(buttons & kButtonUp ? 1 : 0) | (buttons & kButtonRight ? 2 : 0)
+            | (buttons & kButtonDown ? 4 : 0) | (buttons & kButtonLeft ? 8 : 0)];
+    return kOk;
+}
+
+MmResult gamepad_read_sensor(MmGamepadId id, GamepadSensor sensor, int axis, int64_t *out) {
+    CHECK_GAMEPAD_OPEN(id);
+    float values[3];
+    *out = 0;
+    if (!gamepad_sdl_sensor(gamepad, sensor, values)) return kOk;
+    // SDL's radians a second and metres a second squared; a PS4 has 16 for a degree a second and
+    // 8192 for one g (SDL_hidapi_ps4.c).
+    const float scale = sensor == kGamepadGyro ? 16 * 180 / (float) M_PI
+                                               : 8192 / SDL_STANDARD_GRAVITY;
+    const float value = values[axis] * scale;
+    *out = value < INT16_MIN ? INT16_MIN : value > INT16_MAX ? INT16_MAX : lroundf(value);
+    return kOk;
+}
+
+MmResult gamepad_read_type(MmGamepadId id, int64_t *out) {
+    CHECK_GAMEPAD_OPEN(id);
+    switch (SDL_GameControllerGetType(gamepad->controller)) {
+        case SDL_CONTROLLER_TYPE_PS4:
+        case SDL_CONTROLLER_TYPE_PS5:  // newer than the PicoMite's list, and has all of a PS4's
+            *out = 128;
+            break;
+        case SDL_CONTROLLER_TYPE_PS3:
+            *out = 129;
+            break;
+        case SDL_CONTROLLER_TYPE_XBOX360:
+        case SDL_CONTROLLER_TYPE_XBOXONE:
+            *out = 131;
+            break;
+        case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
+            *out = 135;
+            break;
+        default:
+            *out = 130;  // a generic gamepad
+            break;
+    }
     return kOk;
 }
 

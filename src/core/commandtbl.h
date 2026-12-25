@@ -207,6 +207,8 @@ void cmd_triangle(void);
 void cmd_troff(void);
 void cmd_tron(void);
 void cmd_unimplemented(void);
+void cmd_wii(void);
+void cmd_wii_nunchuck(void);
 void cmd_type(void);
 void cmd_library(void);
 void cmd_end_library(void);

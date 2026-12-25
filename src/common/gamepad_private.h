@@ -69,6 +69,9 @@ typedef struct {
     int64_t right_analog_x;
     int64_t right_analog_y;
     uint16_t interrupt_bitmask;
+    bool is_nunchuk;
+    bool nunchuk_z;  // as last seen, for the interrupts
+    bool nunchuk_c;
 } GamepadDevice;
 
 extern GamepadDevice gamepad_devices[];

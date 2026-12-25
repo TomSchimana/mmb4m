@@ -124,7 +124,7 @@ const struct s_tokentbl tokentbl[] = {
     { "MM.Info(",    T_FUN | T_STR | T_INT | T_NBR, 0, fun_mminfo },
     { "MM.Ver",      T_FNA | T_INT,      0, fun_version  },
     { "MM.VRes",     T_FNA | T_INT,      0, fun_vres     },
-    { "Nunchuk(",    T_FUN | T_INT,      0, fun_classic  },
+    { "Nunchuk(",    T_FUN | T_INT,      0, fun_nunchuk  },
     { "Oct$(",       T_FUN | T_STR,      0, fun_oct      },
     { "Peek(",       T_FUN | T_INT | T_NBR, 0, fun_peek  },
     { "Pi",          T_FNA | T_NBR,      0, fun_pi       },

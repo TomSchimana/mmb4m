@@ -46,6 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
 #include "cmd_mouse.h"
+#include "cmd_wii.h"
 
 #define DEFAULT_RUMBLE_DURATION  10000
 
@@ -68,6 +69,7 @@ static MmResult cmd_device_classic_open(const char *p) {
     if (gamepad_id == -1) return INTERNAL_FAULT;
     const char *interrupt = (argc > 1) ? GetIntAddress(argv[2]) : NULL;
     uint16_t bitmask = (argc > 3) ? getint(argv[4], 0, UINT16_MAX) : GAMEPAD_BITMASK_ALL;
+    if (gamepad_is_nunchuk(gamepad_id)) return mmresult_ex(kError, "I2C already OPEN");
     ON_FAILURE_RETURN(gamepad_open(gamepad_id));
     if (interrupt) ON_FAILURE_RETURN(gamepad_interrupt_enable(gamepad_id, interrupt, bitmask));
     return kOk;
@@ -285,9 +287,14 @@ void cmd_device(void) {
     } else if ((p = checkstring(cmdline, "MOUSE"))) {
         result = cmd_device_mouse(p);
     } else if ((p = checkstring(cmdline, "NUNCHUK"))) {
-        result = cmd_device_classic(p);
+        result = cmd_controller_nunchuk(p);
     } else if ((p = checkstring(cmdline, "NUNCHUCK"))) {
-        result = cmd_device_classic(p);
+        result = cmd_wii_nunchuck_do(p);
+    } else if ((p = checkstring(cmdline, "WII CLASSIC")) || (p = checkstring(cmdline, "WII"))) {
+        result = cmd_wii_classic_do(p);
+    } else if (mmb_features.gamepad_type == kGamepadTypeCmm2
+            && (checkstring(cmdline, "OPEN") || checkstring(cmdline, "CLOSE"))) {
+        result = cmd_wii_classic_do(cmdline);  // WII OPEN: there WII is CONTROLLER
     } else if (checkstring(cmdline, "BITSTREAM") || checkstring(cmdline, "CAMERA")
             || checkstring(cmdline, "HUMID") || checkstring(cmdline, "KEYPAD")
             || checkstring(cmdline, "LCD") || checkstring(cmdline, "SERIALRX")

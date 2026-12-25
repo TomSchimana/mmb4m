@@ -72,6 +72,24 @@ typedef enum {
 
 typedef int32_t MmGamepadId;
 
+/** A Nunchuk's accelerometer: what it says at rest, and how much more for one g. */
+#define NUNCHUK_ACCEL_ZERO  512
+#define NUNCHUK_ACCEL_ONE_G  200
+
+/** What a Nunchuk would say, read from a gamepad: the values are 0 to 255, the acceleration 0 to 1023. */
+typedef struct {
+    int stick_x;
+    int stick_y;   // 255 is up
+    int accel[3];  // to the left, to the back, up
+    bool z;
+    bool c;
+} GamepadNunchuk;
+
+typedef enum {
+    kGamepadGyro,
+    kGamepadAccelerometer,
+} GamepadSensor;
+
 MmResult gamepad_init();
 MmResult gamepad_term();
 MmResult gamepad_info(MmGamepadId id, char *buf);
@@ -83,6 +101,32 @@ MmResult gamepad_interrupt_enable(MmGamepadId id, const char *interrupt, uint16_
 MmResult gamepad_on_analog(int32_t sdlId, uint8_t sdlAxis, int16_t value);
 MmResult gamepad_on_button_down(int32_t sdlId, uint8_t sdlButton);
 MmResult gamepad_on_button_up(int32_t sdlId, uint8_t sdlButton);
+
+/**
+ * Opens a gamepad as a Nunchuk: the left stick or the d-pad is its stick, A or a trigger its Z,
+ * B or a shoulder button its C. Either interrupt may be NULL.
+ */
+MmResult gamepad_open_nunchuk(MmGamepadId id, const char *z_interrupt, const char *c_interrupt);
+
+bool gamepad_is_open(MmGamepadId id);
+bool gamepad_is_nunchuk(MmGamepadId id);
+MmResult gamepad_read_nunchuk(MmGamepadId id, GamepadNunchuk *out);
+
+/** The d-pad: 0 for up, then clockwise to 7 for up and left; 255 if it is not pressed. */
+MmResult gamepad_read_hat(MmGamepadId id, int64_t *out);
+
+/** An axis of a sensor in the units of a PS4's own reports; 0 if the gamepad does not have it. */
+MmResult gamepad_read_sensor(MmGamepadId id, GamepadSensor sensor, int axis, int64_t *out);
+
+/** The kind of gamepad, by the PicoMite's numbers: 128 for a PS4's ... */
+MmResult gamepad_read_type(MmGamepadId id, int64_t *out);
+
+/** A stick's -32768 to 32767 as 0 to 255, with some play around the centre. */
+int gamepad_axis_to_byte(int value);
+
+/** A trigger's 0 to 32767 as 0 to 255. */
+int gamepad_trigger_to_byte(int value);
+
 MmResult gamepad_read_buttons(MmGamepadId id, int64_t *out);
 MmResult gamepad_read_left_x(MmGamepadId id, int64_t *out);
 MmResult gamepad_read_left_y(MmGamepadId id, int64_t *out);

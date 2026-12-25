@@ -48,19 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
 #include "fun_mouse.h"
-
-/** Adjusts range of signed 16-bit value (-32768 .. 32767) to an unsigned 8-bit value. */
-static int transform_analog_int16_to_uint8(int in) {
-    int out = 128;
-    if (in < INT16_MIN) {
-        out = 0;
-    } else if (in > INT16_MAX) {
-        out = 255;
-    } else if (in < -3072 || in > 3072) { // Allow some play in joystick center.
-        out = max(0, min(256, 128 + (in / 256)));
-    }
-    return out;
-}
+#include "fun_nunchuk.h"
 
 /** DEVICE(GAMEPAD id%, funct) */
 MmResult fun_device_gamepad(const char *p) {
@@ -92,7 +80,19 @@ MmResult fun_device_gamepad(const char *p) {
         result = gamepad_read_left_analog_button(gamepad_id, &iret);
     } else if ((p2 = checkstring(funct, "R"))) {
         result = gamepad_read_right_analog_button(gamepad_id, &iret);
+    } else if ((p2 = checkstring(funct, "H"))) {
+        return gamepad_read_hat(gamepad_id, &iret);
+    } else if ((p2 = checkstring(funct, "T"))) {
+        return gamepad_read_type(gamepad_id, &iret);
+    } else if (checkstring(funct, "RAW")) {
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;  // SDL does not pass on a gamepad's reports
     } else {
+        static const char *const sensors[] = { "GX", "GY", "GZ", "AX", "AY", "AZ" };
+        for (int i = 0; i < 6; ++i) {
+            if (!checkstring(funct, sensors[i])) continue;
+            return gamepad_read_sensor(gamepad_id, i < 3 ? kGamepadGyro : kGamepadAccelerometer,
+                                       i % 3, &iret);
+        }
         result = kGamepadUnknownFunction;
     }
 
@@ -100,7 +100,7 @@ MmResult fun_device_gamepad(const char *p) {
         switch (mmb_features.gamepad_type) {
             case kGamepadTypeMmb4w:
             case kGamepadTypePicomiteUsb:
-                iret = transform_analog_int16_to_uint8(iret);
+                iret = gamepad_axis_to_byte(iret);
                 break;
             default:
                 // Do nothing.
@@ -118,10 +118,11 @@ void fun_device(void) {
         result = fun_device_gamepad(p);
     } else if ((p = checkstring(ep, "MOUSE"))) {
         result = fun_device_mouse(p);
+    } else if ((p = checkstring(ep, "WII")) || (p = checkstring(ep, "CLASSIC"))) {
+        result = classic_value(gamepad_transform_wii_i2c(3), p);
+    } else if ((p = checkstring(ep, "NUNCHUCK"))) {
+        result = nunchuk_value(gamepad_transform_wii_i2c(3), p);
     } else {
-        // Version 8's Wii controllers: not built yet.
-        static const char *const unimplemented[] = { "CLASSIC", "NUNCHUCK", "WII", NULL };
-        error_if_unimplemented(ep, "DEVICE(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("DEVICE");
     }
     ON_FAILURE_ERROR(result);

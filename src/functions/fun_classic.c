@@ -45,6 +45,35 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/gamepad.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "fun_nunchuk.h"
+
+MmResult classic_value(MmGamepadId id, const char *what) {
+    static const struct {
+        const char *name;
+        MmResult (*read)(MmGamepadId id, int64_t *out);
+        int sign;  // of a stick: up is the larger value, for SDL it is the smaller one; 0 for a button
+    } values[] = {
+        { "LX", gamepad_read_left_x, 1 },
+        { "LY", gamepad_read_left_y, -1 },
+        { "RX", gamepad_read_right_x, 1 },
+        { "RY", gamepad_read_right_y, -1 },
+        { "L", gamepad_read_left_analog_button, 0 },
+        { "R", gamepad_read_right_analog_button, 0 },
+    };
+    targ = T_INT;
+    if (checkstring(what, "B")) return gamepad_read_buttons(id, &iret);
+    if (checkstring(what, "T")) {
+        iret = 0xA4200101;  // I2C id for Wii Classic controller.
+        return kOk;
+    }
+    for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i) {
+        if (!checkstring(what, values[i].name)) continue;
+        ON_FAILURE_RETURN(values[i].read(id, &iret));
+        iret = values[i].sign ? gamepad_axis_to_byte(values[i].sign * iret) : gamepad_trigger_to_byte(iret);
+        return kOk;
+    }
+    return kGamepadUnknownFunction;
+}
 
 /** CLASSIC({B|LX|LY|RX|RY|L|R|T} [, i2c]) */
 void fun_classic(void) {
@@ -58,34 +87,5 @@ void fun_classic(void) {
         return;
     }
     const int wii_i2c = (argc == 3) ? getint(argv[2], 1, 3) : 3;
-    const MmGamepadId gamepad_id = gamepad_transform_wii_i2c(wii_i2c);
-    if (gamepad_id == -1) {
-        ON_FAILURE_ERROR(INTERNAL_FAULT);
-        return;
-    }
-
-    const char *p;
-    MmResult result = kOk;
-    targ = T_INT;
-    if ((p = checkstring(argv[0], "B"))) {
-        result = gamepad_read_buttons(gamepad_id, &iret);
-    } else if ((p = checkstring(argv[0], "LX"))) {
-        result = gamepad_read_left_x(gamepad_id, &iret);
-    } else if ((p = checkstring(argv[0], "LY"))) {
-        result = gamepad_read_left_y(gamepad_id, &iret);
-    } else if ((p = checkstring(argv[0], "RX"))) {
-        result = gamepad_read_right_x(gamepad_id, &iret);
-    } else if ((p = checkstring(argv[0], "RY"))) {
-        result = gamepad_read_right_y(gamepad_id, &iret);
-    } else if ((p = checkstring(argv[0], "L"))) {
-        result = gamepad_read_left_analog_button(gamepad_id, &iret);
-    } else if ((p = checkstring(argv[0], "R"))) {
-        result = gamepad_read_right_analog_button(gamepad_id, &iret);
-    } else if ((p = checkstring(argv[0], "T"))) {
-        iret = 0xA4200101; // I2C id for Wii Classic controller.
-        result = kOk;
-    } else {
-        error_throw_ex(kSyntax, "Unknown gamepad function");
-    }
-    ON_FAILURE_ERROR(result);
+    ON_FAILURE_ERROR(classic_value(gamepad_transform_wii_i2c(wii_i2c), argv[0]));
 }

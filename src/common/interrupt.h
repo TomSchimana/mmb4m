@@ -59,6 +59,10 @@ typedef enum {
   kInterruptGamepad2,
   kInterruptGamepad3,
   kInterruptGamepad4,
+  kInterruptNunchukC1,  // the C button, the Z button has the gamepad's
+  kInterruptNunchukC2,
+  kInterruptNunchukC3,
+  kInterruptNunchukC4,
   kInterruptKeyboardPs2,
   kInterruptMouseAny,
   kInterruptMouseLeftDown,
