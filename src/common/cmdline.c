@@ -50,9 +50,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "cstring.h"
 #include "error.h"
 #include "features.h"
+#include "file.h"
 #include "logger.h"
 #include "options.h"
 #include "parse.h"
+#include "path.h"
 #include "utility.h"
 
 static int is_prefix(const char *pre, const char *str) {
@@ -64,6 +66,51 @@ static int is_valid_log_level(const char *s) {
     return level >= kLoggerLevelDebug
             && level <= kLoggerLevelNone
             && level != kLoggerLevelFatal;
+}
+
+/** Is there this program, as RUN would look for it in the directory MMBasic starts in? */
+static bool is_program(const char *directory, const char *name) {
+    static const char *const extensions[] = { "", ".bas", ".BAS", ".Bas" };
+    const bool relative = *directory && !file_is_absolute(name) && *name != '~';
+    for (size_t i = 0; i < sizeof(extensions) / sizeof(extensions[0]); ++i) {
+        char tmp[PATH_MAX];
+        char path[PATH_MAX];
+        const int n = snprintf(tmp, sizeof(tmp), "%s%s%s%s", relative ? directory : "",
+                               relative ? "/" : "", name, extensions[i]);
+        if (n < 0 || n >= (int) sizeof(tmp)) return false;
+        if (SUCCEEDED(path_munge(tmp, path, sizeof(path))) && path_is_regular(path)) return true;
+    }
+    return false;
+}
+
+/**
+ * The first argument, which names the program: a name with a space or a comma
+ * in it is one name if there is such a file, and "file,text" is MMBasic for
+ * Windows' way to give a program its arguments. Anything else is as typed.
+ */
+static MmResult add_program(const char *directory, const char *arg, char *run_cmd, size_t sz) {
+    if (*arg == '"' || !strpbrk(arg, " ,")) return cstring_cat(run_cmd, arg, sz);
+
+    char name[INPBUF_SIZE];
+    if (FAILED(cstring_cpy(name, arg, sizeof(name)))) return kStringTooLong;
+    const char *text = "";
+    if (!is_program(directory, name)) {
+        char *comma = strchr(name, ',');
+        if (!comma) return cstring_cat(run_cmd, arg, sz);
+        *comma = '\0';
+        if (!is_program(directory, name)) return cstring_cat(run_cmd, arg, sz);
+        text = comma + 1;
+        const size_t len = strlen(text);
+        if (len > 1 && *text == '"' && text[len - 1] == '"') {
+            name[text - name + len - 1] = '\0';
+            text++;
+        }
+    }
+    if (FAILED(cstring_cat(run_cmd, "\"", sz)) || FAILED(cstring_cat(run_cmd, name, sz))
+            || FAILED(cstring_cat(run_cmd, "\"", sz)) || FAILED(cstring_cat(run_cmd, *text ? " " : "", sz))) {
+        return kStringTooLong;
+    }
+    return cstring_cat(run_cmd, text, sz);
 }
 
 MmResult cmdline_parse(int argc, const char *argv[], CmdLineArgs *out) {
@@ -145,8 +192,9 @@ MmResult cmdline_parse(int argc, const char *argv[], CmdLineArgs *out) {
     if (i < argc) {
         MmResult result = cstring_cat(out->run_cmd, "*", buf_sz);
 
-        for (; i < argc; ++i) {
-            result = cstring_cat(out->run_cmd, argv[i], buf_sz);
+        for (const int first = i; i < argc; ++i) {
+            result = (i == first) ? add_program(out->directory, argv[i], out->run_cmd, buf_sz)
+                                  : cstring_cat(out->run_cmd, argv[i], buf_sz);
             result = cstring_cat(out->run_cmd, " ", buf_sz);
         }
 
