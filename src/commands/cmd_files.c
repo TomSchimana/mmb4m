@@ -52,6 +52,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/file.h"
 #include "../common/memory.h"
 #include "../common/mmb4l.h"
+#include "../common/path.h"
 #include "../core/Commands.h"
 
 void cmd_files_internal(const char *p) {
@@ -90,10 +91,13 @@ void cmd_files_internal(const char *p) {
 
     list_redirect_begin(fnbr);
     // Print queried directory
-    display_puts(flist->directory);
+    char *shown = GetTempMemory(sizeof(flist->directory));
+    strcpy(shown, flist->directory);
+    if (mmb_features.has_mminfo_drive) path_as_on_drive(shown, sizeof(flist->directory));
+    display_puts(shown);
     // TODO: ListNewLine() should take the line to display and be reponsible
     //       for handling lines that are wider than the display.
-    list_count += ((strlen(flist->directory) + width - 1) / width) - 1;
+    list_count += ((strlen(shown) + width - 1) / width) - 1;
     ListNewLine(&list_count, 0);
 
     // List directories first

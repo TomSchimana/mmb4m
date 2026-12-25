@@ -57,6 +57,27 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 MmResult path_mkdir(const char *path);
 
+/** MMBasic's drives, each a directory of its own beside its options. */
+#define PATH_DRIVES  "ABC"
+
+#if !defined(_WIN32)
+/** The directory that is drive A:, B: or C:. */
+MmResult path_get_drive(char letter, char *dir, size_t sz);
+
+/** Writes an absolute path on one of the drives as the devices do, "A:/dir"; leaves any other. */
+void path_as_on_drive(char *path, size_t sz);
+#endif
+
+/**
+ * The devices' file systems do not tell upper from lower case, nor does a
+ * Mac's disk. Where the disk does, a path that is not there under a board's -s
+ * becomes the one that differs only in case, part by part.
+ */
+void path_match_case(char *path);
+
+/** path_match_case(), then path_exists(). */
+bool path_exists_any_case(char *path);
+
 /** Does the path exist? */
 bool path_exists(const char *path);
 

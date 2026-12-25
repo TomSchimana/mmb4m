@@ -46,10 +46,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/file.h"
 #include "../common/parse.h"
+#include "../common/path.h"
 
 void fun_cwd(void) {
     g_rtn_type = T_STR;
     g_string_rtn = GetTempStrMemory();
     ON_FAILURE_ERROR(file_getcwd(g_string_rtn, STRINGSIZE));
+    if (mmb_features.has_mminfo_drive) path_as_on_drive(g_string_rtn, STRINGSIZE);
     CtoM(g_string_rtn);
 }

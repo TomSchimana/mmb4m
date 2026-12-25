@@ -50,14 +50,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if !defined(_WIN32)
+#include <strings.h>
+#include <unistd.h>
+#endif
 
 #include "cstring.h"
 #include "error.h"
 #include "file.h"
 #include "logger.h"
+#include "options.h"
 #include "path.h"
 #include "safe_buffer.h"
 #include "utility.h"
+#include "../core/MMBasic.h"
 
 // Forward declaration of real function implementations
 static MmResult path_complete_impl(const char *path, char *out, size_t sz);
@@ -143,7 +149,139 @@ char *path_unwind(char *new_path, char *pdst) {
     return NULL;
 }
 
+#if !defined(_WIN32)
+MmResult path_get_drive(char letter, char *dir, size_t sz) {
+    ON_FAILURE_RETURN(file_get_config_dir(dir, sz));
+    const char name[] = { '/', (char) toupper(letter), '\0' };
+    return FAILED(cstring_cat(dir, name, sz)) ? kFilenameTooLong : kOk;
+}
+
+/** Is the path the directory, or in it? */
+static bool path_is_under(const char *path, const char *dir) {
+    const size_t len = strlen(dir);
+    return len > 1 && strncmp(path, dir, len) == 0 && (path[len] == '/' || !path[len]);
+}
+
+/**
+ * Is it a full path of this computer with a drive in front? Programs for
+ * MMB4L write "A:" + CWD$ and the like. A folder on the drive comes first.
+ */
+static bool path_is_host_path(const char *munged, const char *drive) {
+    char top[PATH_MAX];
+    if (snprintf(top, sizeof(top), "%s%.*s", drive, (int) (1 + strcspn(munged + 1, "/")), munged)
+            >= (int) sizeof(top) || path_exists(top)) return false;
+    char dir[PATH_MAX];
+    if (SUCCEEDED(file_get_home(dir, sizeof(dir))) && path_is_under(munged, dir)) return true;
+    if (SUCCEEDED(file_getcwd(dir, sizeof(dir))) && path_is_under(munged, dir)) return true;
+    const char *tmp = getenv("TMPDIR");
+    if (tmp && SUCCEEDED(cstring_cpy(dir, tmp, sizeof(dir)))) {
+        const size_t len = strlen(dir);
+        if (len > 1 && dir[len - 1] == '/') dir[len - 1] = '\0';
+        if (path_is_under(munged, dir)) return true;
+    }
+    return path_is_under(munged, "/tmp") && munged[4];
+}
+
+/** Drives A:, B: and C:, whose names are all from the drive's root, which ".." does not leave. */
+static MmResult path_munge_drive(const char *path, char *new_path, size_t sz) {
+    char rest[PATH_MAX] = "/";
+    char munged[PATH_MAX];
+    if (FAILED(cstring_cat(rest, path + 2, sizeof(rest)))) return kFilenameTooLong;
+    ON_FAILURE_RETURN(path_munge(rest, munged, sizeof(munged)));
+    ON_FAILURE_RETURN(path_get_drive(path[0], new_path, sz));
+    if (path_is_host_path(munged, new_path)) {
+        return FAILED(cstring_cpy(new_path, munged, sz)) ? kFilenameTooLong : kOk;
+    }
+    if (strcmp(munged, "/") == 0) return kOk;
+    return FAILED(cstring_cat(new_path, munged, sz)) ? kFilenameTooLong : kOk;
+}
+
+static bool path_has_drive(const char *path) {
+    return *path && strchr("ABCabc", *path) && path[1] == ':';
+}
+
+void path_as_on_drive(char *path, size_t sz) {
+    for (const char *letter = PATH_DRIVES; *letter; ++letter) {
+        char dir[PATH_MAX];
+        char real[PATH_MAX];
+        if (FAILED(path_get_drive(*letter, dir, sizeof(dir))) || !realpath(dir, real)) continue;
+        const size_t len = strlen(real);
+        if (strncmp(path, real, len) != 0 || (path[len] && path[len] != '/')) continue;
+        char tmp[PATH_MAX];
+        snprintf(tmp, sizeof(tmp), "%c:%s", *letter, path[len] ? path + len : "/");
+        (void) cstring_cpy(path, tmp, sz);
+        return;
+    }
+}
+#endif
+
+#if defined(_WIN32) || defined(__APPLE__)
+void path_match_case(char *path) {
+    (void) path;  // the disk does it
+}
+#else
+/**
+ * Looks in a directory for a name that differs only in its letters' case.
+ *
+ * @param  name  is replaced by the first of them by name, if there is one.
+ */
+static bool path_find_case(const char *dir, char *name) {
+    DirStream *stream = NULL;
+    if (FAILED(file_opendir(dir, &stream))) return false;
+    char found[NAME_MAX + 1] = "";
+    DirEntry *entry = NULL;
+    while (SUCCEEDED(file_readdir(stream, &entry)) && entry) {
+        if (strcasecmp(entry->name, name) == 0 && (!*found || strcmp(entry->name, found) < 0)) {
+            strcpy(found, entry->name);
+        }
+    }
+    (void) file_closedir(stream);
+    if (*found) memcpy(name, found, strlen(found));  // of the same length
+    return *found;
+}
+
+void path_match_case(char *path) {
+    const OptionsSimulate device = keyword_device != kSimulateUnspecified ? keyword_device : mmb_options.simulate;
+    if (device == kSimulateUnspecified || simulate_is_host(device)) return;
+    if (!*path || access(path, F_OK) == 0) return;
+
+    // From the left, each part that is not there as written.
+    char *part = path;
+    while (*part == '/') part++;
+    while (*part) {
+        char *end = part + strcspn(part, "/");
+        const char after = *end;
+        *end = '\0';
+        bool there = access(path, F_OK) == 0;
+        if (!there) {
+            const char first = *part;
+            *part = '\0';
+            char dir[PATH_MAX];
+            const bool ok = SUCCEEDED(cstring_cpy(dir, part == path ? "." : path, sizeof(dir)));
+            *part = first;
+            there = ok && path_find_case(dir, part);
+        }
+        *end = after;
+        if (!there) return;
+        part = end;
+        while (*part == '/') part++;
+    }
+}
+#endif
+
+bool path_exists_any_case(char *path) {
+    path_match_case(path);
+    return path_exists(path);
+}
+
 MmResult path_munge(const char *original_path, char *new_path, size_t sz) {
+#if !defined(_WIN32)
+    if (path_has_drive(original_path)) {
+        ON_FAILURE_RETURN(path_munge_drive(original_path, new_path, sz));
+        path_match_case(new_path);
+        return kOk;
+    }
+#endif
     // LOG_FN_ENTRY("original_path=\"%s\", new_path=0x%" PRIxPTR ", sz=%d", original_path, (uintptr_t) new_path, sz);
 
     const char *psrc = original_path;
@@ -319,6 +457,21 @@ MmResult path_munge(const char *original_path, char *new_path, size_t sz) {
 
     MmResult result = (new_path[sz - 1] != '\0' || safe_dst.overrun) ? kFilenameTooLong : kOk;
     new_path[sz - 1] = '\0'; // Ensure null termination.
+#if !defined(_WIN32)
+    if (SUCCEEDED(result) && strncmp(new_path, "..", 2) == 0 && (!new_path[2] || new_path[2] == '/')) {
+        // On a drive ".." stops at its root in a relative path too.
+        char full[PATH_MAX];
+        if (SUCCEEDED(file_getcwd(full, sizeof(full)))) {
+            path_as_on_drive(full, sizeof(full));
+            if (path_has_drive(full)) {
+                if (FAILED(cstring_cat(full, "/", sizeof(full)))
+                        || FAILED(cstring_cat(full, new_path, sizeof(full)))) return kFilenameTooLong;
+                result = path_munge_drive(full, new_path, sz);
+            }
+        }
+    }
+#endif
+    if (SUCCEEDED(result)) path_match_case(new_path);
     RETURN_RESULT_EX(result, "new_path=\"%s\"", new_path);
 }
 
@@ -394,6 +547,13 @@ MmResult path_get_canonical(const char *path, char *canonical_path, size_t sz) {
         ON_FAILURE_RETURN(file_get_home(tmp_path, PATH_MAX));
         if (!file_is_absolute(tmp_path)) return INTERNAL_FAULT;
         path++; // Skip the '~'.
+
+#if !defined(_WIN32)
+    } else if (path_has_drive(path)) {
+
+        ON_FAILURE_RETURN(path_munge_drive(path, tmp_path, PATH_MAX));
+        path = "";
+#endif
 
     } else if (isalpha(path[0]) && path[1] == ':') {
 #if !defined(_WIN32)

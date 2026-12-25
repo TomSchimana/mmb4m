@@ -139,6 +139,12 @@ static void init_mmbasic_config_dir() {
     ON_FAILURE_GOTO(result, error);
     result = path_mkdir(config_dir);
     ON_FAILURE_GOTO(result, error);
+#if !defined(_WIN32)
+    for (const char *letter = PATH_DRIVES; *letter; ++letter) {
+        // Without them MMBasic still runs, and a program that uses one says so.
+        if (SUCCEEDED(path_get_drive(*letter, config_dir, PATH_MAX))) (void) path_mkdir(config_dir);
+    }
+#endif
 
     RETURN_VOID();
 

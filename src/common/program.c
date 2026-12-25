@@ -298,7 +298,7 @@ static MmResult program_append_library(void) {
     for (int i = 0; i < count; i++) strcpy(program_library_files[i], program_library_ram[i]);
     if (count == 0) {
         char path[PATH_MAX];
-        if (FAILED(program_library_path(path, sizeof(path))) || !path_exists(path)) {
+        if (FAILED(program_library_path(path, sizeof(path))) || !path_exists_any_case(path)) {
             errno = 0;  // no library is no error, and program_load_file() looks at it
             return kOk;
         }
@@ -395,7 +395,7 @@ MmResult program_get_inc_file(const char *parent_file, const char *filename, cha
 
     // If the file exists, or has a .inc file extension then return it.
     bool has_extension = cstring_casecmp(path_get_extension(path), INC_FILE_EXTENSIONS[0]) == 0;
-    if (path_exists(path) || has_extension)
+    if (path_exists_any_case(path) || has_extension)
         return path_get_canonical(path, out, STRINGSIZE);
 
     // Try looking for the file with each extension/
@@ -404,7 +404,7 @@ MmResult program_get_inc_file(const char *parent_file, const char *filename, cha
         *pend = '\0';
         if (FAILED(cstring_cat(path, INC_FILE_EXTENSIONS[i], STRINGSIZE)))
             return kFilenameTooLong;
-        if (path_exists(path))
+        if (path_exists_any_case(path))
             return path_get_canonical(path, out, STRINGSIZE);
     }
 
@@ -892,7 +892,7 @@ static bool program_path_exists(const char *root, const char *stem, const char *
             || FAILED(cstring_cat(path, extension, STRINGSIZE))) {
         return false;
     }
-    return path_exists(path);
+    return path_exists_any_case(path);
 }
 
 MmResult program_get_bas_file(const char *filename, char *out) {
@@ -906,8 +906,9 @@ MmResult program_get_bas_file(const char *filename, char *out) {
     bool has_extension = cstring_casecmp(path_get_extension(path), BAS_FILE_EXTENSIONS[0]) == 0;
 
     // If the specified file exists, or is absolute and has a .bas file
-    // extension then return it.
-    if (path_exists(path) || (is_absolute && has_extension))
+    // extension then return it. A directory is no program: "game" beside
+    // "game.bas" is the latter.
+    if ((path_exists_any_case(path) && !path_is_directory(path)) || (is_absolute && has_extension))
         return path_get_canonical(path, out, STRINGSIZE);
 
     // If the specified file is absolute but doesn't have a .bas file
@@ -920,7 +921,7 @@ MmResult program_get_bas_file(const char *filename, char *out) {
             *p = '\0';
             if (FAILED(cstring_cat(path, BAS_FILE_EXTENSIONS[i], STRINGSIZE)))
                 return kFilenameTooLong;
-            if (path_exists(path)) break;
+            if (path_exists_any_case(path)) break;
         }
         return path_get_canonical(path, out, STRINGSIZE);
     }
@@ -953,7 +954,7 @@ MmResult program_get_bas_file(const char *filename, char *out) {
     // if that were the case we would have caught it in the first IF statement.
 
     // If the file exists in the SEARCH PATH then return it.
-    if (*search_path && path_exists(search_path))
+    if (*search_path && path_exists_any_case(search_path))
         return path_get_canonical(search_path, out, STRINGSIZE);
 
     // If the file has .bas extension then return path resolved relative to CWD.
@@ -967,7 +968,7 @@ MmResult program_get_bas_file(const char *filename, char *out) {
         *pend = '\0';
         if (FAILED(cstring_cat(cwd, BAS_FILE_EXTENSIONS[i], STRINGSIZE)))
             return kFilenameTooLong;
-        if (path_exists(cwd))
+        if (path_exists_any_case(cwd))
             return path_get_canonical(cwd, out, STRINGSIZE);
     }
 
@@ -980,7 +981,7 @@ MmResult program_get_bas_file(const char *filename, char *out) {
             if (FAILED(cstring_cat(search_path, BAS_FILE_EXTENSIONS[i], STRINGSIZE))) {
                 return kFilenameTooLong;
             }
-            if (path_exists(search_path)) {
+            if (path_exists_any_case(search_path)) {
                 return path_get_canonical(search_path, out, STRINGSIZE);
             }
         }

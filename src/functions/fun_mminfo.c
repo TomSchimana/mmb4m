@@ -199,6 +199,7 @@ static void mminfo_directory(const char *p) {
     g_rtn_type = T_STR;
     g_string_rtn = GetTempStrMemory();
     ON_FAILURE_ERROR(file_getcwd(g_string_rtn, STRINGSIZE));
+    if (mmb_features.has_mminfo_drive) path_as_on_drive(g_string_rtn, STRINGSIZE);
 
     // Add a trailing '/' if one is not already present.
     size_t len = strlen(g_string_rtn);

@@ -42,6 +42,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <string.h>
+#include <strings.h>
+
 #include "../common/mmb4l.h"
 #include "../common/error.h"
 #include "../common/file.h"
@@ -58,6 +61,14 @@ void cmd_rename(void) {
 
     char *new_filename = GetTempStrMemory();
     ON_FAILURE_ERROR(parse_filename(argv[2], new_filename, STRINGSIZE));
+
+    // The name as written, not the one of the file that differs only in case: that may be what is to change.
+    const char *written = getCstring(argv[2]);
+    const size_t len = strlen(written);
+    const char *slash = strrchr(new_filename, '/');
+    char *name = slash ? new_filename + (slash + 1 - new_filename) : new_filename;
+    const size_t name_len = strlen(name);
+    if (name_len <= len && strcasecmp(written + len - name_len, name) == 0) strcpy(name, written + len - name_len);
 
     ON_FAILURE_ERROR(file_rename(old_filename, new_filename));
 }
