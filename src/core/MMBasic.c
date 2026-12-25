@@ -606,7 +606,12 @@ void DefinedSubFunRestoreStateCb(void *state) {
 //   cmd      = pointer to the command name used by the caller (in program memory)
 //   index    = index into funtbl[i] which points to the definition of the sub or funct
 //   fa, i64a, sa and typ are pointers to where the return value is to be stored (used by functions only)
+int fun_array_count = 0;
+
 void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER *i64a, char **sa, int *typ) {
+    const bool array_allowed = fun_array_count < 0;
+    fun_array_count = 0;
+    const char *fun_dims = NULL;                                    // the bounds of a FUNCTION that returns an array
     DefinedSubFunState caller_state;
     DefinedSubFunSaveState(&caller_state);
     error_set_callback(DefinedSubFunRestoreStateCb, &caller_state);
@@ -658,6 +663,15 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
                 ttp = CheckIfTypeSpecified(ttp, &FunType, true);    // get the type
             }
             if(!(FunType & T_IMPLIED)) error("Variable type");
+            skipspace(ttp);
+            if (*ttp == '(') {                                      // AS INTEGER(5)
+                if (!(FunType & (T_INT | T_NBR))) error("Variable type");
+                if (!array_allowed) {
+                    CurrentLinePtr = caller_state.line_ptr;         // the error is the caller's
+                    error("Array function is only valid in an array assignment");
+                }
+                fun_dims = ttp;
+            }
         }
         FunType |= (V_FIND | V_DIM_VAR | V_LOCAL | V_EMPTY_OK);
     }
@@ -1006,8 +1020,43 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     //   - When that returns we need to restore the global variables
     //   - Get the variable's value and save that in the return value globals (fret or sret)
     //   - Return to the expression parser
-    char *pvar = findvar(fun_name, FunType | V_FUNCT);              // declare the local variable
+    char *pvar;
+    if (fun_dims) {
+        // The bounds are read now: they may depend on the arguments.
+        const size_t len = (size_t) (getclosebracket(fun_dims) + 1 - fun_dims);
+        char name[STRINGSIZE + MAXVARLEN + 2];
+        if (len > STRINGSIZE) error("Dimensions");
+        strcpy(name, fun_name);
+        strncat(name, fun_dims, len);
+        CurrentLinePtr = SubLinePtr;                                // report errors at the definition
+        pvar = findvar(name, FunType | V_FUNCT);
+        CurrentLinePtr = caller_state.line_ptr;
+        if (vartbl[VarIndex].dims[0] < 0) error("Dimensions");
+    } else {
+        pvar = findvar(fun_name, FunType | V_FUNCT);                // declare the local variable
+    }
     FunType = vartbl[VarIndex].type;
+    if (fun_dims) {                                                 // our own memory, at the previous level
+        int count = 1;
+        for (int i = 0; i < MAXDIM && vartbl[VarIndex].dims[i] != 0; i++) {
+            count *= DimUpper(vartbl[VarIndex].dims[i]) + 1 - mmb_options.base;
+        }
+        FreeMemory(vartbl[VarIndex].val.s);
+        vartbl[VarIndex].type |= T_PTR;
+        LocalIndex--;
+        pvar = vartbl[VarIndex].val.s = GetTempMemory((size_t) count * 8);
+        LocalIndex++;
+        skipelement(p);
+        error_clear_callback();
+        ExecuteProgram(p);
+        if (mmb_profiling) profile_sub_leave(gosubindex);
+        *sa = pvar;
+        *typ = FunType;
+        DefinedSubFunRestoreState(&caller_state);
+        mmb_regex_pattern = regex_pattern;
+        fun_array_count = count;
+        return;
+    }
     if(FunType & T_STR) {
         FreeMemory(vartbl[VarIndex].val.s);                         // free the memory if it is a string
         vartbl[VarIndex].type |= T_PTR;

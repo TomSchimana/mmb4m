@@ -77,14 +77,35 @@ static char *let_whole_array(const char *p, int *type, int *size, int64_t *bytes
  */
 static void let_array(const char *lhs, const char *rhs) {
     skipspace(rhs);
-    const char *end = rhs;
-    while (*end && *end != '\'') end++;
-    if (!let_is_whole_array(rhs, end)) ERROR_SYNTAX;
     int dtype, dsize, stype, ssize;
     int64_t dbytes, sbytes;
+    // A FUNCTION that returns an array, or an array.
+    const char *src = NULL;
+    const char *bracket = rhs;
+    while (isnameend(*bracket)) bracket++;
+    const int fun_idx = isnamestart(*rhs) && *bracket == '(' ? FindSubFun(rhs, kFunction) : -1;
+    if (fun_idx >= 0) {
+        MMFLOAT f = 0.0;
+        MMINTEGER i64 = 0;
+        int t = T_NOTYPE;
+        checkend(skipvar(rhs, false));
+        fun_array_count = -1;
+        DefinedSubFun(true, rhs, fun_idx, &f, &i64, (char **) &src, &t);
+        if (fun_array_count == 0) error_throw_legacy("Expected an array");
+        stype = t & (T_INT | T_NBR);
+        ssize = 0;
+        sbytes = (int64_t) fun_array_count * 8;
+        fun_array_count = 0;
+    } else {
+        const char *end = rhs;
+        while (*end && *end != '\'') end++;
+        if (!let_is_whole_array(rhs, end)) ERROR_SYNTAX;
+        src = let_whole_array(rhs, &stype, &ssize, &sbytes);
+    }
+    // Found only now: a FUNCTION may have changed the array.
     char *dst = let_whole_array(lhs, &dtype, &dsize, &dbytes);
     if (vartbl[VarIndex].type & T_CONST) error_throw_legacy("Cannot change a constant");
-    const char *src = let_whole_array(rhs, &stype, &ssize, &sbytes);
+    if (fun_idx >= 0 && dtype != stype) error_throw_legacy("Incompatible type");
     if (dtype != stype || ((dtype & (T_STR | T_STRUCT)) && dsize != ssize)) error_throw_legacy("Arrays must be the same type");
     if (dbytes != sbytes) error_throw_legacy("Array size mismatch");
     memmove(dst, src, dbytes);

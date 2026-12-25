@@ -259,6 +259,10 @@ int IsValidLine(int line);
 void InsertLastcmd(char *s);
 int CountLines(const char *target);
 void DefinedSubFun(int iscmd, const char *cmd, int index, MMFLOAT *fa, MMINTEGER *i64, char **sa, int *t);
+// A FUNCTION that returns a whole array, AS INTEGER(5): only LET's a() = f()
+// takes one. It sets this to -1 for DefinedSubFun(), which leaves the number of
+// elements here, 0 if the FUNCTION returned a single value.
+extern int fun_array_count;
 int FindSubFun(const char *p, uint8_t type);
 MmResult PrepareProgram(bool abort_on_error);
 void IntToStrPad(char *p, MMINTEGER nbr, signed char padch, int maxch, int radix);
