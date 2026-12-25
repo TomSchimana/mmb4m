@@ -349,6 +349,13 @@ static void mminfo_gamepad(const char *p) {
     CtoM(g_string_rtn);
 }
 
+/** Whether a CMM2 writes to a video page or its framebuffer, not to a buffer of GRAPHICS. */
+static bool cmm2_writes_a_page(void) {
+    return mmb_features.graphics_type == kGraphicsTypeCmm2 && graphics_current
+            && (graphics_current->id < graphics_page_count()
+                || graphics_current->id == GRAPHICS_SURFACE_WORLD);
+}
+
 void mminfo_hres(const char *p, bool check_feature) {
     if (check_feature && !mmb_features.has_mminfo_res) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
 
@@ -368,8 +375,8 @@ void mminfo_hres(const char *p, bool check_feature) {
             int height = 0;
             ON_FAILURE_ERROR(display_get_size(true, &width, &height));
         }
-    } else if (mmb_features.graphics_type == kGraphicsTypeCmm2 && graphics_current) {
-        // The page written to, which PAGE RESIZE and the framebuffer give a size of its own.
+    } else if (cmm2_writes_a_page()) {
+        // Which PAGE RESIZE and the framebuffer give a size of its own.
         width = graphics_current->width;
     } else {
         width = graphics_surfaces[0].width;
@@ -727,8 +734,8 @@ void mminfo_vres(const char *p, bool check_feature) {
             int width = 0;
             ON_FAILURE_ERROR(display_get_size(true, &width, &height));
         }
-    } else if (mmb_features.graphics_type == kGraphicsTypeCmm2 && graphics_current) {
-        // The page written to, which PAGE RESIZE and the framebuffer give a size of its own.
+    } else if (cmm2_writes_a_page()) {
+        // Which PAGE RESIZE and the framebuffer give a size of its own.
         height = graphics_current->height;
     } else {
         height = graphics_surfaces[0].height;
