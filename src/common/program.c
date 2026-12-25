@@ -62,6 +62,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "program.h"
 #include "streamio.h"
 #include "utility.h"
+#include "../core/compile.h"
 #include "../core/Commands.h"
 #include "../core/commandtbl.h"
 
@@ -1174,6 +1175,7 @@ MmResult program_load_file(const char *filename) {
     strcpy(filename2, filename);
 
     ON_FAILURE_RETURN(ClearRuntime());
+    compile_stop();  // its text goes
 
     program_internal_alloc();
     program_line_count = 0;

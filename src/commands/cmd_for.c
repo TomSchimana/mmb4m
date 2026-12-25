@@ -49,10 +49,48 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/Commands.h"
 #include "../core/tokentbl.h"
 
+const char *cmd_for_find_next(const char *vname, int vlen, const char *p) {
+    const char *tp, *xp;
+    int t = 1;
+    while(1) {
+        p = GetNextCommand(p, &tp, "No matching NEXT");
+        const CommandToken cmd = commandtbl_decode(p);
+        if (cmd == cmdFOR) t++;                                 // count the FOR
+        // fixed in PicoMite 953a4f4
+        // And a FOR right after a single-line IF's THEN or ELSE. Not a NEXT
+        // there (IF c THEN NEXT i): that is a second way to the end of a
+        // loop whose own NEXT follows, and counting it would pair the
+        // wrong NEXT.
+        if (cmd == cmdIF) {
+            for (const char *q = IfInlineCommand(p); q; q = IfInlineCommand(q)) {
+                if (commandtbl_decode(q) == cmdFOR) t++;
+            }
+        }
+        if (cmd == cmdNEXT) {                                   // is it NEXT
+            // fixed in PicoMite ee680d4
+            // Scan the NEXT's whole argument list for our variable as a whole
+            // word, so that "row" does not match the tail of "nrow".
+            const char *xstart = p + sizeof(CommandToken);      // point to after the NEXT token
+            xp = xstart;
+            while(*xp) {
+                if(cstring_ncasecmp(xp, vname, vlen) == 0
+                        && (xp == xstart || !isnamechar(xp[-1])) && !isnamechar(xp[vlen]))
+                    break;
+                xp++;
+            }
+            if(*xp)
+                t = 0;                                          // found the matching NEXT
+            else
+                t--;                                            // no luck, just decrement our stack counter
+        }
+        if(t == 0) return p;                                    // found the matching NEXT
+    }
+}
+
 void cmd_for(void) {
-    int i, t, vlen, test;
+    int i, vlen, test;
     const DelimType delim[] = { tokenEQUAL, tokenTO, tokenSTEP, 0 };
-    const char *p, *tp, *xp;
+    const char *p;
     void *vptr;
     char *vname, vtype;
 
@@ -123,43 +161,8 @@ void cmd_for(void) {
         forstack[forindex].forptr = nextstmt + 1;                   // return to here when looping
 
         // now find the matching NEXT command
-        t = 1; p = nextstmt;
-        while(1) {
-            p = GetNextCommand(p, &tp, "No matching NEXT");
-            const CommandToken cmd = commandtbl_decode(p);
-            if (cmd == cmdFOR) t++;                                 // count the FOR
-            // fixed in PicoMite 953a4f4
-            // And a FOR right after a single-line IF's THEN or ELSE. Not a NEXT
-            // there (IF c THEN NEXT i): that is a second way to the end of a
-            // loop whose own NEXT follows, and counting it would pair the
-            // wrong NEXT.
-            if (cmd == cmdIF) {
-                for (const char *q = IfInlineCommand(p); q; q = IfInlineCommand(q)) {
-                    if (commandtbl_decode(q) == cmdFOR) t++;
-                }
-            }
-            if (cmd == cmdNEXT) {                                   // is it NEXT
-                // fixed in PicoMite ee680d4
-                // Scan the NEXT's whole argument list for our variable as a whole
-                // word, so that "row" does not match the tail of "nrow".
-                const char *xstart = p + sizeof(CommandToken);      // point to after the NEXT token
-                xp = xstart;
-                while(*xp) {
-                    if(cstring_ncasecmp(xp, vname, vlen) == 0
-                            && (xp == xstart || !isnamechar(xp[-1])) && !isnamechar(xp[vlen]))
-                        break;
-                    xp++;
-                }
-                if(*xp)
-                    t = 0;                                          // found the matching NEXT
-                else
-                    t--;                                            // no luck, just decrement our stack counter
-            }
-            if(t == 0) {                                            // found the matching NEXT
-                forstack[forindex].nextptr = p;                     // pointer to the start of the NEXT command
-                break;
-            }
-        }
+        p = cmd_for_find_next(vname, vlen, nextstmt);
+        forstack[forindex].nextptr = p;                             // pointer to the start of the NEXT command
 
         // test the loop value at the start
         if(forstack[forindex].vartype & T_INT)

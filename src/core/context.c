@@ -181,6 +181,7 @@ MmResult context_restore(const Context *c) {
     memcpy(vartbl, c->vars, (size_t) c->count * sizeof(struct s_vartbl));
     memcpy(vartbl_hashmap, c->hashmap, sizeof(vartbl_hashmap));
     varcnt = c->count;
+    vartbl_symbols_sync();
     vartbl_free_idx = c->free_idx;
     mmb_options.base = c->base;
     DimUsed = c->dim_used;

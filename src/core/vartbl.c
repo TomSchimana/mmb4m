@@ -60,6 +60,87 @@ int varcnt = 0;
 int struct_sizes[255] = { 0 };
 int struct_write_back_count = 0;
 
+#define MAX_SYMBOLS   8192
+#define SYMBOLS_HASH  16384
+
+static bool symbols_on = false;
+static int symbol_count = 0;
+static uint16_t symbol_hash[MAX_SYMBOLS];           // where its variables start in vartbl_hashmap[]
+static char (*symbol_names)[MAXVARLEN] = NULL;
+static int16_t *symbol_hashmap = NULL;              // the symbol + 1 or 0
+int16_t vartbl_symbol_first[MAX_SYMBOLS];
+int16_t vartbl_symbol_next[MAXVARS];
+static int16_t symbol_prev[MAXVARS];
+static int16_t symbol_of[MAXVARS];
+
+static inline bool vartbl_same_name(const char *a, const char *b);
+
+/** The place of a name in symbol_hashmap[], its own or the free one it would get. */
+static uint32_t symbol_slot(const char *name) {
+    uint32_t slot = (uint32_t) hash_cstring(name, MAXVARLEN) % SYMBOLS_HASH;
+    while (symbol_hashmap[slot] && !vartbl_same_name(name, symbol_names[symbol_hashmap[slot] - 1])) {
+        slot = (slot + 1) % SYMBOLS_HASH;
+    }
+    return slot;
+}
+
+static void symbol_link(int var_idx, int symbol) {
+    symbol_of[var_idx] = (int16_t) symbol;
+    if (symbol < 0) return;
+    const int16_t first = vartbl_symbol_first[symbol];
+    vartbl_symbol_next[var_idx] = first;
+    symbol_prev[var_idx] = -1;
+    if (first >= 0) symbol_prev[first] = (int16_t) var_idx;
+    vartbl_symbol_first[symbol] = (int16_t) var_idx;
+}
+
+static void symbol_unlink(int var_idx) {
+    const int symbol = symbol_of[var_idx];
+    if (symbol < 0) return;
+    const int16_t next = vartbl_symbol_next[var_idx], prev = symbol_prev[var_idx];
+    if (prev >= 0) vartbl_symbol_next[prev] = next; else vartbl_symbol_first[symbol] = next;
+    if (next >= 0) symbol_prev[next] = prev;
+    symbol_of[var_idx] = -1;
+}
+
+void vartbl_symbols_sync(void) {
+    if (!symbols_on) return;
+    memset(vartbl_symbol_first, 0xFF, sizeof(vartbl_symbol_first));
+    for (int i = 0; i < MAXVARS; i++) {
+        symbol_link(i, i < varcnt && vartbl[i].type != T_NOTYPE
+                ? symbol_hashmap[symbol_slot(vartbl[i].name)] - 1 : -1);
+    }
+}
+
+MmResult vartbl_symbols(bool on) {
+    symbols_on = false;
+    symbol_count = 0;
+    if (!on) return kOk;
+    if (!symbol_names) symbol_names = malloc((size_t) MAX_SYMBOLS * MAXVARLEN);
+    if (!symbol_hashmap) symbol_hashmap = malloc(SYMBOLS_HASH * sizeof(symbol_hashmap[0]));
+    if (!symbol_names || !symbol_hashmap) return kOutOfMemory;
+    memset(symbol_hashmap, 0, SYMBOLS_HASH * sizeof(symbol_hashmap[0]));
+    symbols_on = true;
+    vartbl_symbols_sync();
+    return kOk;
+}
+
+int vartbl_symbol(const char *name) {
+    const uint32_t slot = symbol_slot(name);
+    if (symbol_hashmap[slot]) return symbol_hashmap[slot] - 1;
+    if (symbol_count == MAX_SYMBOLS) return -1;
+    const int symbol = symbol_count++;
+    strncpy(symbol_names[symbol], name, MAXVARLEN);
+    symbol_hashmap[slot] = (int16_t) (symbol + 1);
+    symbol_hash[symbol] = (uint16_t) (hash_cstring(name, MAXVARLEN) % VARS_HASHMAP_SIZE);
+    vartbl_symbol_first[symbol] = -1;
+    // The variables of that name made before it was used in what is translated.
+    for (int i = 0; i < varcnt; i++) {
+        if (vartbl[i].type != T_NOTYPE && vartbl_same_name(name, vartbl[i].name)) symbol_link(i, symbol);
+    }
+    return symbol;
+}
+
 void vartbl_init() {
     assert(!vartbl_init_called);
     varcnt = 0;
@@ -191,7 +272,27 @@ MmResult vartbl_add(
     }
     vartbl_hashmap[hash] = *var_idx;
     vartbl[*var_idx].hash = hash;
+    if (symbols_on) symbol_link(*var_idx, symbol_hashmap[symbol_slot(vartbl[*var_idx].name)] - 1);
 
+    return kOk;
+}
+
+MmResult vartbl_add_symbol(int symbol, uint8_t type, int level, uint8_t size, int *var_idx) {
+    while (vartbl_free_idx < varcnt && vartbl[vartbl_free_idx].type != T_NOTYPE) vartbl_free_idx++;
+    if (vartbl_free_idx == MAXVARS) return kTooManyVariables;
+    const int i = *var_idx = vartbl_free_idx++;
+    if (vartbl_free_idx > varcnt) varcnt++;
+    struct s_vartbl *v = &vartbl[i];  // zeroed, as in vartbl_add()
+    memcpy(v->name, symbol_names[symbol], MAXVARLEN);
+    v->type = type;
+    v->level = LEVEL_LOW(level);
+    v->level_high = LEVEL_HIGH(level);
+    v->size = size;
+    int hash = symbol_hash[symbol];
+    while (vartbl_hashmap[hash] >= 0) hash = (hash + 1) % VARS_HASHMAP_SIZE;  // it is larger than the table
+    vartbl_hashmap[hash] = i;
+    v->hash = hash;
+    symbol_link(i, symbol);
     return kOk;
 }
 
@@ -205,6 +306,7 @@ void vartbl_delete(int var_idx) {
     //printf("vartbl_delete(%d = %s)\n", var_idx, vartbl[var_idx].name);
 
     vartbl_hashmap[vartbl[var_idx].hash] = DELETED_HASH;
+    if (symbols_on) symbol_unlink(var_idx);
 
     // FreeMemory associated with string and array variables unless they are pointers.
     if (((vartbl[var_idx].type & (T_STR | T_STRUCT)) || vartbl[var_idx].dims[0] != 0)

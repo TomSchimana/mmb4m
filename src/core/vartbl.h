@@ -105,6 +105,26 @@ static inline int vartbl_level(const struct s_vartbl *var) {
     return var->level_high * 255 + var->level;
 }
 
+// For compile.c: the names its translated program uses, and for each the
+// variables of that name there are now.
+extern int16_t vartbl_symbol_first[];               // a symbol's first variable or -1
+extern int16_t vartbl_symbol_next[];                // after a variable the next of that name or -1
+
+/** Turns the symbols on, with none, or off. */
+MmResult vartbl_symbols(bool on);
+
+/** Finds again which variable has which name, after the table was written directly. */
+void vartbl_symbols_sync(void);
+
+/** The symbol of a name as parse_name() gives it, made if it is new; -1 if there is no room. */
+int vartbl_symbol(const char *name);
+
+/**
+ * vartbl_add() for a symbol's name, a variable of one value whose memory, if it
+ * needs any, the caller gives it.
+ */
+MmResult vartbl_add_symbol(int symbol, uint8_t type, int level, uint8_t size, int *var_idx);
+
 /** Bytes of one structure of each type, kept by structs.c; and see struct_write_back() there. */
 extern int struct_sizes[255];
 extern int struct_write_back_count;

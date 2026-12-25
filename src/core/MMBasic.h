@@ -187,6 +187,9 @@ typedef FunctionToken DelimType;
 extern CommandToken cmdtoken;                   // Token number of the command
 extern const char *cmdline;                     // Command line terminated with a zero char and trimmed of spaces
 extern const char *nextstmt;                    // Pointer to the next statement to be executed.
+/** The error "Stack overflow" if the C stack is nearly used up. */
+void mmbasic_check_stack(void);
+
 extern const char *ep;                          // Pointer to the argument to a function
 
 extern const DelimType DELIM_COMMA[];
@@ -265,6 +268,7 @@ void error_unknown_command(const char *p);
 bool default_mode_valid(unsigned mode);
 extern OptionsSimulate keyword_device;
 void *DoExpression(const char *p, int *t);
+const char *getvalue(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, FunctionToken *oo, int *ta);
 const char *evaluate(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, int *ta, int noerror);
 const char *doexpr(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, FunctionToken *oo, int *t);
 MMFLOAT getnumber(const char *p);
@@ -299,6 +303,20 @@ char *getCstring(const char *p);
 int IsValidLine(int line);
 void InsertLastcmd(char *s);
 int CountLines(const char *target);
+/** What a call of a SUB or FUNCTION keeps of its caller. */
+typedef struct {
+    const char *line_ptr;
+    const char *nextstmt;
+    CommandToken cmdtoken;
+    const char *cmdline;
+    int gosubindex;
+    int localindex;
+} DefinedSubFunState;
+
+void DefinedSubFunSaveState(DefinedSubFunState *state);
+void DefinedSubFunRestoreState(DefinedSubFunState *state);
+void DefinedSubFunRestoreStateCb(void *state);
+
 void DefinedSubFun(int iscmd, const char *cmd, int index, MMFLOAT *fa, MMINTEGER *i64, char **sa, int *t);
 // A FUNCTION that returns a whole array, AS INTEGER(5): only LET's a() = f()
 // takes one. It sets this to -1 for DefinedSubFun(), which leaves the number of

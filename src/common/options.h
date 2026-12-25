@@ -177,7 +177,7 @@ typedef enum {
     kPrintScreenPng,
 } OptionsPrintScreen;
 
-/** OPTION COMPILE, as on the PicoMite and the CMM2: kept, but there is no compiler here. */
+/** OPTION COMPILE, as on the PicoMite and the CMM2; see core/compile.h. */
 typedef enum { kCompileOff, kCompileOn, kCompileShadow } OptionsCompile;
 
 /** The PicoMite's 16 colours by name, as OPTION DEFAULT COLOURS takes them, NULL-terminated. */
@@ -207,7 +207,7 @@ typedef struct {
     SDL_atomic_t break_key;  // Accessed by main + keybuf threads
     const char *codepage;    // Pointer to one of the arrays/maps declared in 'codepage.h'
     OptionsPrintScreen printscreen_format;  // OPTION PRINTSCREEN FORMAT, saved
-    OptionsCompile compile;  // OPTION COMPILE, saved; programs run as text all the same
+    OptionsCompile compile;  // OPTION COMPILE, saved; from the next RUN on
     OptionsConsole console;
     char default_type;
     int edit_font;            // OPTION EDIT FONT: the font of the editor in the window, 1 for the prompt's

@@ -73,6 +73,12 @@ struct s_dostack {
     bool untiltest;                         // DO UNTIL: loop while the expression is false
 };
 
+/** The NEXT of a FOR of the variable vname, looked for from p. */
+const char *cmd_for_find_next(const char *vname, int vlen, const char *p);
+
+/** The LOOP of a DO, or the WEND of a WHILE, looked for from p; it has no test if the DO has one. */
+const char *cmd_do_find_loop(const char *p, bool whileloop, bool tested);
+
 extern struct s_dostack dostack[MAXDOLOOPS];
 extern int doindex;
 

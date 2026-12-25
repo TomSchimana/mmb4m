@@ -66,6 +66,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "thread.h"
 #include "MMBasic.h"
 #include "Commands.h"
+#include "compile.h"
 #include "commandtbl.h"
 #include "funtbl.h"
 #include "tokentbl.h"
@@ -329,9 +330,15 @@ void ExecuteProgram(const char *p) {
         }
 
         if(*p) {                                                    // if p is pointing to a command
-            nextstmt = cmdline = p + sizeof(CommandToken);
-            skipspace(cmdline);
-            skipelement(nextstmt);
+            const CompiledStatement *compiled = compile_live ? compile_statement(p) : NULL;
+            if (compiled) {
+                cmdline = compiled->cmdline;
+                nextstmt = compiled->next;
+            } else {
+                nextstmt = cmdline = p + sizeof(CommandToken);
+                skipspace(cmdline);
+                skipelement(nextstmt);
+            }
             if(*p && *p != '\'') {                                  // ignore a comment line
                 SaveLocalIndex = LocalIndex;                        // save this if we need to cleanup after an error
 
@@ -350,11 +357,12 @@ void ExecuteProgram(const char *p) {
                         targ = T_CMD;
                         mmresult_clear();
                         if (mmb_profiling) profile_command(cmdtoken);
-                            commandtbl[cmdtoken].fptr();                // execute the command
+                        if (!compiled || !compile_run(compiled)) commandtbl[cmdtoken].fptr();  // execute the command
                         if (__builtin_expect(struct_write_back_count, 0)) struct_write_back(MyDepth);
-                    } else {
+                    } else if (!compiled || !compile_run(compiled)) {
                         if (!isnamestart(*p)) error("Invalid character: %", (int)(*p));
-                        i = FindSubFun(p, kSub);                    // it could be a defined command (subroutine)
+                        // it could be a defined command (subroutine)
+                        i = compiled && compiled->sub >= 0 ? compiled->sub : FindSubFun(p, kSub);
                         if(i >= 0) {                                // >= 0 means it is a user defined command
                             DefinedSubFun(false, p, i, NULL, NULL, NULL, NULL);
                         }
@@ -532,12 +540,14 @@ static MmResult PrepareFontTable() {
 
 MmResult PrepareProgram(bool abort_on_error) {
     // LOG_FN_ENTRY("abort_on_error=%d", abort_on_error);
+    compile_stop();
     ON_FAILURE_RETURN(PrepareFunctionTable(abort_on_error));
     {
         MmResult result = struct_prepare();
         if (FAILED(result) && abort_on_error) return result;
     }
     ON_FAILURE_RETURN(PrepareFontTable());
+    compile_start();
     RETURN_RESULT(kOk);
 }
 
@@ -606,15 +616,6 @@ int FindSubFun(const char *p, uint8_t type_mask) {
 }
 
 
-
-typedef struct {
-    const char *line_ptr;
-    const char *nextstmt;
-    CommandToken cmdtoken;
-    const char *cmdline;
-    int gosubindex;
-    int localindex;
-} DefinedSubFunState;
 
 void DefinedSubFunSaveState(DefinedSubFunState *state) {
     state->line_ptr = CurrentLinePtr;
@@ -1505,6 +1506,10 @@ void tokenise(int console) {
  *         Returns NULL only if an internal fault is detected, in which case
  *         an error will also have been thrown.
  */
+void mmbasic_check_stack(void) {
+    if ((uintptr_t)__builtin_frame_address(0) < stack_floor) error("Stack overflow");
+}
+
 void *DoExpression(const char *p, int *t) {
     static MMFLOAT f = 0.0;
     static MMINTEGER i64 = 0;
@@ -1569,7 +1574,11 @@ const char *evaluate(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, int *
     int t = *ta;
     char *s = NULL;
 
-    if ((uintptr_t)__builtin_frame_address(0) < stack_floor) error("Stack overflow");
+    if (compile_live) {
+        const char *end = compile_evaluate(p, fa, ia, sa, ta, flags);
+        if (end) return end;
+    }
+    mmbasic_check_stack();
 
     p = getvalue(p, fa, ia, &s, &o, &t);                            // get the left hand side of the expression, the operator is returned in o
     while(o != E_END) p = doexpr(p, fa, ia, &s, &o, &t);            // get the right hand side of the expression and evaluate the operator in o
@@ -2752,6 +2761,7 @@ void makeargs(const char **p, int maxargs, char *argbuf, char *argv[], int *argc
         if(!inarg) {
             if (*argc >= maxargs) ON_FAILURE_ERROR(kSyntax);
             argv[(*argc)++] = op;                                   // save the pointer for this arg
+            if (compile_live) compile_argument(op, tp);
             inarg = true;
         }
 

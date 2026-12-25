@@ -47,12 +47,50 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/MMBasic.h"
 #include "../core/tokentbl.h"
 
+const char *cmd_do_find_loop(const char *p, bool whileloop, bool tested) {
+    const char *tp;
+    const CommandToken token = whileloop ? cmdWHILE : cmdDO, looptoken = whileloop ? cmdWEND : cmdLOOP;
+    int i = 1;
+    while(1) {
+        p = GetNextCommand(p, &tp, looptoken == cmdWEND ? "No matching WEND" : "No matching LOOP");
+        const CommandToken cmd = commandtbl_decode(p);
+        if (cmd == token) i++;                                   // entered a nested DO or WHILE loop
+        // fixed in PicoMite 953a4f4
+        // And a DO (or WHILE) right after a single-line IF's THEN or ELSE.
+        if (cmd == cmdIF) {
+            for (const char *q = IfInlineCommand(p); q; q = IfInlineCommand(q)) {
+                if (commandtbl_decode(q) == token) i++;
+            }
+        }
+        if (cmd == looptoken) i--;                                  // exited a nested loop
+        if(i == 0) {                                                // found our matching LOOP or WEND stmt
+            break;
+        }
+    }
+
+    const char * const found = p;
+    if (!whileloop && tested) {
+        // if this is a DO WHILE ... LOOP or DO UNTIL ... LOOP statement
+        // search the LOOP statement for a WHILE or UNTIL token (p is pointing to the matching LOOP statement)
+        p += sizeof(CommandToken);
+        while(*p && (unsigned char) *p < 0x80 && *p != '\'') {    // to the first token, not one in a string
+            if (*p == '"') tokentbl_read_text(&p); else p++;
+        }
+        const FunctionToken funtok = tokentbl_peek(p);
+        if (funtok == tokenWHILE) {
+            error_throw_ex(kSyntax, "LOOP has a WHILE test");
+        } else if (funtok == tokenUNTIL) {
+            error_throw_ex(kSyntax, "LOOP has an UNTIL test");
+        }
+    }
+    return found;
+}
+
 void cmd_do(void) {
     int i;
-    const char *p, *tp, *evalp = NULL;
+    const char *evalp = NULL;
     bool untiltest = false;
     const bool whileloop = (cmdtoken == cmdWHILE);
-    CommandToken looptoken = whileloop ? cmdWEND : cmdLOOP;
 
     if (whileloop) {
         // If it is a WHILE ... WEND loop we can just point to the command line.
@@ -102,39 +140,7 @@ void cmd_do(void) {
     dostack[doindex].untiltest = untiltest;
 
     // now find the matching LOOP command
-    i = 1; p = nextstmt;
-    while(1) {
-        p = GetNextCommand(p, &tp, looptoken == cmdWEND ? "No matching WEND" : "No matching LOOP");
-        const CommandToken cmd = commandtbl_decode(p);
-        if (cmd == cmdtoken) i++;                                   // entered a nested DO or WHILE loop
-        // fixed in PicoMite 953a4f4
-        // And a DO (or WHILE) right after a single-line IF's THEN or ELSE.
-        if (cmd == cmdIF) {
-            for (const char *q = IfInlineCommand(p); q; q = IfInlineCommand(q)) {
-                if (commandtbl_decode(q) == cmdtoken) i++;
-            }
-        }
-        if (cmd == looptoken) i--;                                  // exited a nested loop
-        if(i == 0) {                                                // found our matching LOOP or WEND stmt
-            dostack[doindex].loopptr = p;
-            break;
-        }
-    }
-
-    if(!whileloop && dostack[doindex].evalptr != NULL) {
-        // if this is a DO WHILE ... LOOP or DO UNTIL ... LOOP statement
-        // search the LOOP statement for a WHILE or UNTIL token (p is pointing to the matching LOOP statement)
-        p += sizeof(CommandToken);
-        while(*p && (unsigned char) *p < 0x80 && *p != '\'') {    // to the first token, not one in a string
-            if (*p == '"') tokentbl_read_text(&p); else p++;
-        }
-        const FunctionToken funtok = tokentbl_peek(p);
-        if (funtok == tokenWHILE) {
-            error_throw_ex(kSyntax, "LOOP has a WHILE test");
-        } else if (funtok == tokenUNTIL) {
-            error_throw_ex(kSyntax, "LOOP has an UNTIL test");
-        }
-    }
+    dostack[doindex].loopptr = cmd_do_find_loop(nextstmt, whileloop, evalp != NULL);
 
     doindex++;
 

@@ -71,6 +71,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 
 #include "../commands/cmd_git.h"
+#include "../core/compile.h"
 #include "../core/thread.h"
 
 extern char cmd_run_args[STRINGSIZE];
@@ -112,14 +113,14 @@ static void mminfo_cmdline(const char *p) {
     CtoM(g_string_rtn);
 }
 
-// What OPTION COMPILE did at the last RUN, in the PicoMite's words: OFF, or
-// TEXT and why the program ran as text. There is no compiler here.
+// What OPTION COMPILE did since the last RUN, much as on the PicoMite: OFF,
+// NONE without a program, or COMPILED and how many statements were translated
+// and run.
 static void mminfo_compile(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
     g_string_rtn = GetTempStrMemory();
     g_rtn_type = T_STR;
-    strcpy(g_string_rtn, mmb_options.compile == kCompileOff
-            ? "OFF" : "TEXT: no compiler on this platform");
+    compile_report(g_string_rtn, STRINGSIZE);
     CtoM(g_string_rtn);
 }
 
