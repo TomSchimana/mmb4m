@@ -356,6 +356,23 @@ static MmResult program_append_footer() {
     return kOk;
 }
 
+/** Whether the program in memory has this name as a string of its own, in either case. */
+static bool program_has_string(const char *name) {
+    const size_t len = strlen(name);
+    const char *const end = CFunctionFlash;
+    if (!end) return false;
+    for (const char *p = ProgMemory; (p = memchr(p, '"', end - p)); ++p) {
+        if ((size_t) (end - p) < len + 2) return false;
+        if (p[len + 1] == '"' && strncasecmp(p + 1, name, len) == 0) return true;
+    }
+    return false;
+}
+
+OptionsSimulate program_host_device(void) {
+    return SIMULATE_HOST == kSimulateMmb4m && program_has_string("MMB4L") && !program_has_string("MMB4M")
+            ? kSimulateMmb4l : SIMULATE_HOST;
+}
+
 MmResult program_get_inc_file(const char *parent_file, const char *filename, char *out) {
 
     char path[STRINGSIZE];
@@ -1095,7 +1112,7 @@ static void program_process_blobs() {
                         p++;
                     }
                     if (flash_ptr > limit) ERROR_OUT_OF_MEMORY;
-                    if (first_word && cmd == cmdDEFINEFONT && device != kSimulateMmb4l
+                    if (first_word && cmd == cmdDEFINEFONT && !simulate_is_host(device)
                             && ((n >> 16) & 0xFF) < 0x20) {
                         error_throw_ex(kError, "Can't define non-printing characters");  // as the devices do
                     }

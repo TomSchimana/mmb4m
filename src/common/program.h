@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../Configuration.h"
 #include "mmresult.h"
+#include "options.h"
 
 #define EDIT_BUFFER_SIZE  512 * 1024
 
@@ -71,6 +72,13 @@ void program_dump_memory();
  * @return           kOk on success.
  */
 MmResult program_get_bas_file(const char *filename, char *out);
+
+/**
+ * The host's device for the program in memory. On a Mac that is MMB4M, but a
+ * program that has the string "MMB4L" and not "MMB4M" is one for MMB4L, and
+ * would take a name it does not know for a board.
+ */
+OptionsSimulate program_host_device(void);
 
 /**
  * @brief Gets the absolute canonical path to an MMBasic include file (.inc)

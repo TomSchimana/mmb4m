@@ -190,6 +190,7 @@ static const NameOrdinalPair options_log_map[] = {
 const NameOrdinalPair options_simulate_map[] = {
     { "Unspecified",       kSimulateUnspecified },
     { "MMB4L",             kSimulateMmb4l },
+    { "MMB4M",             kSimulateMmb4m },
     { "MMBasic for Windows", kSimulateMmb4w },
     { "MMB4W",             kSimulateMmb4w },
     { "Colour Maximite 2", kSimulateCmm2 },
@@ -270,7 +271,7 @@ OptionsDefinition options_definitions[] = {
     { "PrintScreen Format", kOptionPrintScreenFormat, kOptionTypeString, true, "Default",     options_printscreen_map },
     { "Screen Keyboard", kOptionScreenKeyboard, kOptionTypeString, true, "0",                   NULL },
     { "Search Path", kOptionSearchPath,   kOptionTypeString,  true,  "",                        NULL },
-    { "Simulate",    kOptionSimulate,     kOptionTypeString,  false, "MMB4L",                   options_simulate_map },
+    { "Simulate",    kOptionSimulate,     kOptionTypeString,  false, SIMULATE_HOST_NAME,        options_simulate_map },
     { "Syntax Highlight", kOptionSyntaxHighlight, kOptionTypeBoolean, true, "On",               NULL },
     { "Tab",         kOptionTab,          kOptionTypeInteger, true,  "4",                       NULL },
     { "Timezone",    kOptionTimezone,     kOptionTypeString,  true,  "0",                       NULL },
@@ -954,7 +955,7 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
 
         case kOptionSimulate:
             assert(options->simulate >= kSimulateMmb4l &&
-                   options->simulate <= kSimulatePicomiteVgaUsb);
+                   options->simulate < kSimulateCount);
             options_ordinal_to_name(
                     options_definitions[kOptionSimulate].enum_map,
                     options->simulate,

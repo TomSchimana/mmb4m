@@ -605,7 +605,8 @@ int main(int argc, char *argv[]) {
     mmb_state.default_simulate = kSimulatePicocalc;
 #else
     mmb_state.default_simulate =
-        (mmb_args.simulate == kSimulateUnspecified) ? kSimulateMmb4l : mmb_args.simulate;
+        (mmb_args.simulate == kSimulateUnspecified) ? SIMULATE_HOST : mmb_args.simulate;
+    mmb_state.host_by_program = mmb_args.simulate == kSimulateUnspecified;
 #endif
 
     ON_FAILURE_EXIT(InitBasic());

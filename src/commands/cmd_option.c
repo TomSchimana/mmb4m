@@ -322,7 +322,7 @@ static void cmd_option_platform(const char *p) {
     char svalue[STRINGSIZE + 32];
     if (name[0]) {
         const char *device = options_simulate_to_string(mmb_options.simulate);
-        snprintf(svalue, sizeof(svalue), "%s for %s", name, device ? device : "MMB4L");
+        snprintf(svalue, sizeof(svalue), "%s for %s", name, device ? device : SIMULATE_HOST_NAME);
     } else {
         svalue[0] = '\0';
     }
@@ -364,7 +364,7 @@ static void cmd_option_keyboard(const char *p) {
     // without a board's -s either.
     const bool usb = mmb_options.simulate == kSimulateCmm2 || mmb_options.simulate == kSimulatePicomiteVgaUsb;
     const bool ps2 = !usb && mmb_options.simulate != kSimulateUnspecified
-                     && mmb_options.simulate != kSimulateMmb4l && mmb_options.simulate != kSimulateMmb4w;
+                     && !simulate_is_host(mmb_options.simulate) && mmb_options.simulate != kSimulateMmb4w;
     const int min[4] = { 0, 0, usb ? 100 : 0, usb ? 25 : 0 };
     const int max[4] = { 1, 1, ps2 ? 3 : 2000, ps2 ? 31 : 2000 };
     for (int a = 2; a < argc; a += 2) {

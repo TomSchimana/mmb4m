@@ -212,6 +212,7 @@ typedef struct {
     uint8_t exit_code;
     bool in_mm_end;  // END has called MM.END
     OptionsSimulate default_simulate;
+    bool host_by_program;  // no -s: program_host_device() says which name the device has
 } MmBasicState;
 
 extern MmBasicState mmb_state;

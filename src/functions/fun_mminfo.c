@@ -163,10 +163,13 @@ static void mminfo_device(const char *p) {
     const char *p2;
     g_rtn_type = T_STR;
     if ((p2 = checkstring(p, "X"))) {
-        // With the 'X' flag we always return the real device, i.e. "MMB4L".
+        // With the 'X' flag we always return the real device: the name it has
+        // without a board's -s.
         if (!parse_is_end(p2)) error_throw(kUnexpectedText);
         g_string_rtn = GetTempStrMemory();
-        strcpy(g_string_rtn, "MMB4L");
+        const OptionsSimulate host = simulate_is_host(mmb_options.simulate) ? mmb_options.simulate
+                                                                            : program_host_device();
+        strcpy(g_string_rtn, host == kSimulateMmb4m ? "MMB4M" : "MMB4L");
     } else {
         // Without the 'X' flag we can return a value set using OPTION SIMULATE.
         if (!parse_is_end(p)) error_throw(kUnexpectedText);
@@ -509,7 +512,7 @@ static void mminfo_option(const char *p) {
         case kOptionTypeInteger:
         case kOptionTypeBoolean:
             if (def->id == kOptionAudio && mmb_options.simulate != kSimulateUnspecified
-                    && mmb_options.simulate != kSimulateMmb4l && mmb_options.simulate != kSimulateMmb4w) {
+                    && !simulate_is_host(mmb_options.simulate) && mmb_options.simulate != kSimulateMmb4w) {
                 // As the boards answer it, how the audio is wired: the CMM2 V8's
                 // DAC, the PicoMite's PWM; NONE with OPTION AUDIO OFF. MMB4M and
                 // MMB4L keep their 0 or 1.
@@ -616,7 +619,9 @@ static void mminfo_platform(const char *p) {
     g_string_rtn = GetTempStrMemory();
     g_rtn_type = T_STR;
     // OPTION PLATFORM's name on the device it was set for, else the device's own.
-    strcpy(g_string_rtn, mmb_options.platform[0] && mmb_options.platform_device == mmb_options.simulate
+    const bool same = mmb_options.platform_device == mmb_options.simulate
+            || (simulate_is_host(mmb_options.platform_device) && simulate_is_host(mmb_options.simulate));
+    strcpy(g_string_rtn, mmb_options.platform[0] && same
                          ? mmb_options.platform : mmb_features.platform);
     CtoM(g_string_rtn);
 }

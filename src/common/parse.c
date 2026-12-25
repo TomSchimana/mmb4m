@@ -203,7 +203,7 @@ static MmResult parse_transform_star_command(char *input) {
     while (isspace(*src)) src++; // Skip whitespace.
     *dst++ = '\0';
     int match = options_simulate_from_string(tmp);
-    OptionsSimulate simulate = match == -1 ? kSimulateMmb4l : (OptionsSimulate) match;
+    OptionsSimulate simulate = match == -1 ? SIMULATE_HOST : (OptionsSimulate) match;
     if (match == -1) src = start;
 
     // Start constructing the RUN command.
@@ -279,7 +279,7 @@ static MmResult parse_transform_star_command(char *input) {
     if (FAILED(cstring_cpy(input, tmp, INPBUF_SIZE))) result = kStringTooLong;
 
     // Append the device to simulate, if any.
-    if (SUCCEEDED(result) && simulate != kSimulateMmb4l) {
+    if (SUCCEEDED(result) && simulate != SIMULATE_HOST) {
         Features features;
         ON_FAILURE_RETURN(features_init(&features, simulate));
         if (FAILED(cstring_cat(input, " AS ", INPBUF_SIZE)) ||

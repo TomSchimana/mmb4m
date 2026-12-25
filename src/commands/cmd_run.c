@@ -249,6 +249,8 @@ static void run_program(const char *filename, OptionsSimulate simulate, const Co
     ON_FAILURE_ERROR(ClearRuntime());
     mmb_state.in_mm_end = false;  // RUN, or an error, may have left MM.END
     TraceOn = trace_on_bak;
+    // A program for MMB4L that knows no MMB4M gets the name it asks for.
+    if (simulate == kSimulateUnspecified && mmb_state.host_by_program) simulate = program_host_device();
     ON_FAILURE_ERROR(SwitchPlatform(simulate));
     ON_FAILURE_ERROR(PrepareProgram(true));
     if (context) ON_FAILURE_ERROR(context_restore(context));
@@ -257,11 +259,17 @@ static void run_program(const char *filename, OptionsSimulate simulate, const Co
     RunDepth = ExecDepth;  // 1 from the prompt, 2 from AUTOSAVE's F2
 }
 
+/** The device a program is started on by another, unless RUN says AS: the same one. */
+static OptionsSimulate same_device(void) {
+    return mmb_state.host_by_program && simulate_is_host(mmb_options.simulate) ? kSimulateUnspecified
+                                                                               : mmb_options.simulate;
+}
+
 /** Starts the program again from its first statement, for LIBRARY LOAD. */
 void cmd_run_again(void) {
     char filename[STRINGSIZE];
     strcpy(filename, CurrentFile);
-    run_program(filename, mmb_options.simulate, NULL);
+    run_program(filename, same_device(), NULL);
 }
 
 /** Runs another program with the global variables of this one. */
@@ -280,8 +288,8 @@ static void chain_program(const char *filename, OptionsSimulate simulate) {
 void cmd_run_slot(const char *path, bool chain) {
     thread_main_only();
     *cmd_run_args = '\0';
-    if (chain) chain_program(path, mmb_options.simulate);
-    else run_program(path, mmb_options.simulate, NULL);
+    if (chain) chain_program(path, same_device());
+    else run_program(path, same_device(), NULL);
 }
 
 /**
@@ -295,7 +303,7 @@ void cmd_chain(void) {
     char filename[STRINGSIZE];
     ON_FAILURE_ERROR(cmd_run_parse_args(cmdline, &simulate, filename, cmd_run_args));
     if (!*filename) ERROR_SYNTAX;
-    if (simulate == kSimulateUnspecified) simulate = mmb_options.simulate;
+    if (simulate == kSimulateUnspecified) simulate = same_device();
 
     chain_program(filename, simulate);
 }
@@ -307,7 +315,7 @@ void cmd_run(void) {
 #if defined(__ANDROID__)
     OptionsSimulate simulate = kSimulatePicocalc;
 #else
-    OptionsSimulate simulate = kSimulateMmb4l;
+    OptionsSimulate simulate = kSimulateUnspecified;
 #endif
 
     char filename[STRINGSIZE];  // Filename to RUN.

@@ -162,8 +162,22 @@ typedef enum {
     kSimulatePicomiteHdmi,
     kSimulatePicomiteVga,
     kSimulatePicomiteVgaUsb,
+    kSimulateMmb4m,  // MMB4L under its name on a Mac
     kSimulateCount,
 } OptionsSimulate;
+
+/** The device without a board's -s: MMB4M on a Mac, MMB4L elsewhere. They differ in name only. */
+#if defined(__APPLE__)
+#define SIMULATE_HOST       kSimulateMmb4m
+#define SIMULATE_HOST_NAME  "MMB4M"
+#else
+#define SIMULATE_HOST       kSimulateMmb4l
+#define SIMULATE_HOST_NAME  "MMB4L"
+#endif
+
+static inline bool simulate_is_host(OptionsSimulate simulate) {
+    return simulate == kSimulateMmb4l || simulate == kSimulateMmb4m;
+}
 
 typedef enum { kTitle, kLower, kUpper } OptionsListCase;
 

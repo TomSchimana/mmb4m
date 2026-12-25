@@ -3089,7 +3089,7 @@ MmResult ClearRuntime(void) {
 
     // Facilitate unit-tests that have not initialised the state.
     if (mmb_state.default_simulate == kSimulateUnspecified) {
-        mmb_state.default_simulate = kSimulateMmb4l;
+        mmb_state.default_simulate = SIMULATE_HOST;
     }
 
     thread_end_all();

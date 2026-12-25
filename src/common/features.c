@@ -108,6 +108,8 @@ static Features features_mmb4l = {
     .console = kSerial
 };
 
+static Features features_mmb4m;  // features_mmb4l under the name MMB4M
+
 static Features features_mmb4w = {
     .name = "MMBasic for Windows",
     .simple_name = "MMB4W",
@@ -224,6 +226,11 @@ MmResult features_init(Features *features, OptionsSimulate simulate) {
             break;
         case kSimulateMmb4l:
             new_features = &features_mmb4l;
+            break;
+        case kSimulateMmb4m:
+            features_mmb4m = features_mmb4l;
+            features_mmb4m.name = features_mmb4m.simple_name = features_mmb4m.device = "MMB4M";
+            new_features = &features_mmb4m;
             break;
         case kSimulateMmb4w:
             new_features = &features_mmb4w;
