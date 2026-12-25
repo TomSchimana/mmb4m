@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.7.0
+
+This version brings turtle graphics, 3D, tile maps and text panels, and a file manager to go with them.
+
+```basic
+GRAPHICS WINDOW 0, 640, 480
+GRAPHICS WRITE 0
+TURTLE FORWARD 100
+TURTLE RIGHT 90
+TURTLE FORWARD 100
+SAVE PNG "corner.png"
+```
+
+### New
+
+**Graphics.** `TURTLE` draws with a turtle, `DRAW3D` turns and draws solid objects, `TILEMAP` draws tile maps and `RAY` a view through a maze. `MANDELBROT` draws the Mandelbrot set.
+
+**Text panels.** `FRAME` draws panels and overlays, in the terminal and in the window.
+
+**Effects.** `FRAMEBUFFER WARPH`, `WARPV`, `SPAN` and `AFFINE` shift, turn and zoom a picture.
+
+**Colour Maximite 2.** With `-s CMM2`, the remaining `PAGE` commands and `FRAMEBUFFER` work. `MAP` and `TILE` set the colours on the screen.
+
+**Files.** `FM` opens the PicoMite's file manager, with two panels to open, run, copy, move and delete files. `ZMODEM` and `XMODEM` send and receive files over the terminal.
+
+**Editor.** It finds again, replaces, reads files in, writes them out and indents your program. The keys are at the bottom of the screen.
+
+**Screenshots.** `SAVE PNG` saves the screen. After `OPTION PRINTSCREEN ON`, so does the Print Screen key or Ctrl-\.
+
+**Sky.** `ASTRO`, `LOCATION` and `SLEW` tell where the sun, the moon and the planets are.
+
+`HELP` shows the pages of a `help.txt`.
+
+### Changes that can affect your programs
+
+- With `-s`, black given as `RGB(0,0,0)` is transparent to `BLIT`, sprites and `PAGE COPY ,,T`.
+- A NUL typed at the terminal, Ctrl-Space, no longer ends the input.
+- In the editor F9 reads a file in. It drew the screen again.
+
+### Fixed
+
+- A line pasted into the editor keeps all its characters.
+- Answering ESC with N in the editor goes on editing.
+- Home and End work in tmux and screen.
+- `OPEN "COMn: ..., ODD"` sets odd parity.
+- `SAVE IMAGE` and `SAVE COMPRESSED IMAGE` write the right sizes into the file.
+- Very deeply nested expressions give the error `Stack overflow`.
+- `OPTION RESOLUTION PIXEL`, which older programs for MMBasic for Linux set, is accepted.
+- Several rare crashes are gone.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.6.0
 
 Your programs can load images straight into sprites, turn and resize them, fill areas and show animated GIFs.
