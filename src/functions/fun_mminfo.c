@@ -65,6 +65,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/parse.h"
 #include "../common/path.h"
 #include "../common/program.h"
+#include "../common/screen_keyboard.h"
 #include "../common/screen_memory.h"
 #include "../common/system.h"
 #include "../common/utility.h"
@@ -929,7 +930,7 @@ static void mminfo_keyboard(const char *p) {
         default: break;
     }
     g_string_rtn = GetTempStrMemory();
-    strcpy(g_string_rtn, picomite ? "Off" : "Connected");
+    strcpy(g_string_rtn, !picomite ? "Connected" : screen_keyboard_is_programs() ? "On" : "Off");
     CtoM(g_string_rtn);
     g_rtn_type = T_STR;
 }

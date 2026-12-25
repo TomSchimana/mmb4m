@@ -56,6 +56,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mouse.h"
 #include "path.h"
 #include "pointer.h"
+#include "screen_keyboard.h"
 #include "streamio.h"
 #include "utility.h"
 
@@ -177,6 +178,7 @@ static PointerTouch pointer_touches[MAX_TOUCHES];
 static int pointer_num_touches = 0;
 
 static void pointer_add_touch(bool down, int x, int y) {
+    if (screen_keyboard_touch(down, x, y)) return;
     if (pointer_num_touches == MAX_TOUCHES) {
         // Nobody takes them: a press goes with its release.
         pointer_num_touches -= 2;
@@ -430,6 +432,7 @@ static void pointer_released(int x, int y, uint32_t now) {
 }
 
 void pointer_update(void) {
+    screen_keyboard_poll();
     const bool down = pointer_is_down();
     if (!down && !pointer_press.down) return;
     const uint32_t now = SDL_GetTicks();

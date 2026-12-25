@@ -249,9 +249,8 @@ const struct s_tokentbl commandtbl[] = {
     { "WatchDog",       T_CMD,              0, cmd_unsupported },
     { "Web",            T_CMD,              0, cmd_unsupported },
     { "WS2812",         T_CMD,              0, cmd_unsupported },
-    // Version 8 commands not built yet: "Unimplemented: NAME" until their
-    // release (cmd_unimplemented.c). What one board alone has is a keyword
-    // only under its -s.
+    // Version 8 commands. What one board alone has is a keyword only under
+    // its -s.
     { "Astro",          T_CMD,              0, cmd_astro },
     { "Bezier",         T_CMD,              0, cmd_bezier },
     { "Calc",           T_CMD,              0, cmd_calc },
@@ -264,7 +263,7 @@ const struct s_tokentbl commandtbl[] = {
     { "FM",             T_CMD,              0, cmd_fm   },
     { "Frame",          T_CMD,              0, cmd_frame },
     { "Help",           T_CMD,              0, cmd_help },
-    { "Keyboard",       T_CMD,              0, cmd_unimplemented },
+    { "Keyboard",       T_CMD,              0, cmd_keyboard },
     { "Library",        T_CMD,              0, cmd_library },
     { "End Library",    T_CMD,              0, cmd_end_library },
     { "Location",       T_CMD,              0, cmd_location },

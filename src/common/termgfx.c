@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "error.h"
@@ -50,6 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "graphics.h"
 #include "logger.h"
 #include "mmtime.h"
+#include "screen_keyboard.h"
 #include "termgfx.h"
 
 #define ASSERT_GFX() \
@@ -103,13 +105,15 @@ MmResult termgfx_clear_to_end_of_screen() {
     const int x1 = 0;
     const int y1 = graphics_current->cursor_y + font_height(graphics_font);
     const int x2 = graphics_current->width - 1;
-    const int y2 = graphics_current->height - 1;
+    const int y2 = screen_keyboard_text_height(graphics_current) - 1;
     return termgfx_erase(x1, y1, x2, y2);
 }
 
 MmResult termgfx_cls() {
     ASSERT_GFX();
-    return graphics_cls(graphics_current, graphics_bcolour);
+    ON_FAILURE_RETURN(graphics_cls(graphics_current, graphics_bcolour));
+    screen_keyboard_cleared(graphics_current);
+    return kOk;
 }
 
 MmResult termgfx_colour(MmGraphicsColour fg, MmGraphicsColour bg) {
@@ -182,7 +186,7 @@ MmResult termgfx_get_size(bool pixel, int *width, int *height) {
     *height = graphics_current->height;
     if (!pixel) {
         *width /= font_width(graphics_font);
-        *height /= font_height(graphics_font);
+        *height = screen_keyboard_text_height(graphics_current) / font_height(graphics_font);
     }
     return kOk;
 }
@@ -213,7 +217,7 @@ MmResult termgfx_putc(char c) {
 
         // If char is going to be printed off the bottom of the terminal then
         // scroll up.
-        while (s->cursor_y + fh > s->height) {
+        while (s->cursor_y + fh > screen_keyboard_text_height(s)) {
             ON_FAILURE_RETURN(termgfx_scroll_up());
             s->cursor_y -= fh;
         }
@@ -233,7 +237,7 @@ MmResult termgfx_putc(char c) {
             break;
 
         case '\n':
-            if (s->cursor_y + 2 * fh > s->height) {
+            if (s->cursor_y + 2 * fh > screen_keyboard_text_height(s)) {
                 ON_FAILURE_RETURN(termgfx_scroll_up());
             } else {
                 s->cursor_y += fh;
@@ -299,16 +303,31 @@ MmResult termgfx_reset() {
     return kOk;
 }
 
+/** Up, or down with a negative number of rows of pixels: what is above the keyboard on the screen. */
+static MmResult termgfx_scroll(int rows) {
+    MmSurface *s = graphics_current;
+    const int height = screen_keyboard_text_height(s);
+    if (height == s->height) return graphics_scroll(s, 0, rows, graphics_bcolour);
+    const int kept = height - abs(rows);
+    if (kept > 0) {
+        uint32_t *upper = s->pixels, *lower = s->pixels + (size_t) abs(rows) * s->width;
+        memmove(rows > 0 ? upper : lower, rows > 0 ? lower : upper, (size_t) kept * s->width * sizeof(uint32_t));
+    }
+    s->dirty = true;
+    return rows > 0 ? termgfx_erase(0, max(0, kept), s->width - 1, height - 1)
+                    : termgfx_erase(0, 0, s->width - 1, min(height, -rows) - 1);
+}
+
 MmResult termgfx_scroll_down() {
     ASSERT_GFX();
     const int fh = font_height(graphics_font);
-    return graphics_scroll(graphics_current, 0, -fh, graphics_bcolour);
+    return termgfx_scroll(-fh);
 }
 
 MmResult termgfx_scroll_up() {
     ASSERT_GFX();
     const int fh = font_height(graphics_font);
-    return graphics_scroll(graphics_current, 0, fh, graphics_bcolour);
+    return termgfx_scroll(fh);
 }
 
 

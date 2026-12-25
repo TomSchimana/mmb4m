@@ -76,6 +76,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/parse.h"
 #include "common/path.h"
 #include "common/pointer.h"
+#include "common/screen_keyboard.h"
 #include "common/program.h"
 #include "commands/cmd_fm.h"
 #include "commands/cmd_frame.h"
@@ -665,6 +666,7 @@ int main(int argc, char *argv[]) {
         // As on the CMM2: a SUB MM.PROMPT in the program prints the prompt
         // instead; if it fails, the next prompt is the plain one.
         static bool error_in_prompt = false;
+        if (!run_flag) screen_keyboard_prompt();
         if (run_flag && autorun) {
             // No prompt ahead of AUTORUN.BAS, as on a board at power-up.
         } else if (mmb_args.show_prompt && !error_in_prompt && FindSubFun("MM.PROMPT", kSub) >= 0) {

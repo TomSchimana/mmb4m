@@ -219,7 +219,7 @@ const char *const options_hardware[] = {
 // CMM2 V8 8ef0bc3 Src/MM_Misc.c and MiscSTM32.c): OPTION and MM.INFO(OPTION)
 // stop with "Unimplemented: OPTION NAME" until each is built.
 const char *const options_unimplemented[] = {
-    "EDIT FONT", "LEGACY", "PICOMITE", "SCREEN KEYBOARD",
+    "EDIT FONT", "LEGACY", "PICOMITE",
     NULL
 };
 
@@ -270,6 +270,7 @@ OptionsDefinition options_definitions[] = {
     { "Log",         kOptionLog,          kOptionTypeString,  false, LOG_DEFAULT_VALUE,         options_log_map },
     { "Platform",    kOptionPlatform,     kOptionTypeString,  true,  "",                        NULL },
     { "PrintScreen Format", kOptionPrintScreenFormat, kOptionTypeString, true, "Default",     options_printscreen_map },
+    { "Screen Keyboard", kOptionScreenKeyboard, kOptionTypeString, true, "0",                   NULL },
     { "Search Path", kOptionSearchPath,   kOptionTypeString,  true,  "",                        NULL },
     { "Simulate",    kOptionSimulate,     kOptionTypeString,  false, "MMB4L",                   options_simulate_map },
     { "Syntax Highlight", kOptionSyntaxHighlight, kOptionTypeBoolean, true, "On",               NULL },
@@ -920,6 +921,10 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
                 svalue);
             break;
 
+        case kOptionScreenKeyboard:
+            sprintf(svalue, options->screen_keyboard_hold ? "%d, M" : "%d", options->screen_keyboard);
+            break;
+
         case kOptionSearchPath:
             strcpy(svalue, options->search_path);
             break;
@@ -1228,6 +1233,18 @@ static MmResult options_set_log(Options *options, const char *svalue) {
     return kInvalidValue;
 }
 
+/** "30" or "30, M". */
+static MmResult options_set_screen_keyboard(Options *options, const char *svalue) {
+    char *end = NULL;
+    const long percent = strtol(svalue, &end, 10);
+    if (end == svalue || percent < 0 || percent > 50) return kInvalidValue;
+    while (*end == ' ' || *end == ',') end++;
+    if (*end && (toupper((unsigned char) *end) != 'M' || end[1])) return kInvalidValue;
+    options->screen_keyboard = (int) percent;
+    options->screen_keyboard_hold = *end != '\0';
+    return kOk;
+}
+
 static MmResult options_set_search_path(Options *options, const char *svalue) {
     // LOG_FN_ENTRY("options=%p, svalue=\"%s\"", options, svalue);
 
@@ -1464,6 +1481,7 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionF12:          return options_set_fn_key(options, id, svalue);
         case kOptionListCase:     return options_set_list_case(options, svalue);
         case kOptionLog:          return options_set_log(options, svalue);
+        case kOptionScreenKeyboard: return options_set_screen_keyboard(options, svalue);
         case kOptionSearchPath:   return options_set_search_path(options, svalue);
         case kOptionSimulate:     return options_set_simulate(options, svalue);
         case kOptionKeyboard:     return options_set_keyboard(options, svalue);

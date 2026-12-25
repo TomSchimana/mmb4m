@@ -209,6 +209,7 @@ void cmd_tron(void);
 void cmd_calc(void);
 void cmd_refresh(void);
 void cmd_unimplemented(void);
+void cmd_keyboard(void);
 void cmd_wii(void);
 void cmd_wii_nunchuck(void);
 void cmd_type(void);

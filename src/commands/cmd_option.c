@@ -449,6 +449,22 @@ static void cmd_option_default_mode(const char *p) {
     ON_FAILURE_ERROR(graphics_set_mode(mode, 32, RGB_BLACK));
 }
 
+/** OPTION SCREEN KEYBOARD percent [, M], saved. */
+static void cmd_option_screen_keyboard(const char *p) {
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc != 1 && argc != 3) ON_FAILURE_ERROR(kArgumentCount);
+    char svalue[32];
+    sprintf(svalue, argc == 3 && toupper((unsigned char) *argv[2]) == 'M' ? "%d, M" : "%d",
+            (int) getint(argv[0], 0, 50));
+    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionScreenKeyboard, svalue));
+    MmResult result = options_save(&mmb_options, options_filename);
+    if (FAILED(result)) {
+        display_puts("Warning: failed to save options: ");
+        display_puts(mmresult_to_string(result));
+        display_puts("\r\n");
+    }
+}
+
 // OPTION TIMEZONE hours [, rule] | OFF, as in version 8: the offset of standard
 // time from UTC, -12 to 14 hours in whole quarters, and a daylight saving rule,
 // saved. The boards' clock holds UTC and is shown in it; the clock here is the
@@ -546,6 +562,8 @@ void cmd_option(void) {
         cmd_option_printscreen(p);
     } else if ((p = checkstring(cmdline, "KEYBOARD"))) {
         cmd_option_keyboard(p);
+    } else if ((p = checkstring(cmdline, "SCREEN KEYBOARD"))) {
+        cmd_option_screen_keyboard(p);
     } else if ((p = checkstring(cmdline, "PLATFORM"))) {
         cmd_option_platform(p);
     } else if ((p = checkstring(cmdline, "ESCAPE"))) {

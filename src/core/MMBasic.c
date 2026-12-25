@@ -88,6 +88,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/interrupt.h"
 #include "../common/logger.h"
 #include "../common/gui.h"
+#include "../common/screen_keyboard.h"
 #include "../common/mmtime.h"
 #include "../common/parse.h"
 #include "../common/serial.h"
@@ -3084,6 +3085,7 @@ MmResult ClearRuntime(void) {
     mmb_turtle_started = false;
     frame_reset();
     gui_reset();
+    screen_keyboard_run_start();
     draw3d_reset();
     ray_reset();
     tilemap_reset();

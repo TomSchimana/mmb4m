@@ -66,6 +66,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mouse.h"
 #include "path.h"
 #include "pointer.h"
+#include "screen_keyboard.h"
 #include "program.h"
 #include "sprite.h"
 #include "streamio.h"
@@ -3203,6 +3204,7 @@ MmResult graphics_set_mode(unsigned mode, unsigned colour_depth, MmGraphicsColou
             return INTERNAL_FAULT_EX("invalid GraphicsType: %d", mmb_features.graphics_type);
     }
 
+    screen_keyboard_forget();
     if (SUCCEEDED(result) && mmb_features.graphics_type != kGraphicsTypeMmb4l) {
         mouse_centre(graphics_surfaces[0].width, graphics_surfaces[0].height);
         pointer_mode_changed(graphics_surfaces[0].width, graphics_surfaces[0].height);

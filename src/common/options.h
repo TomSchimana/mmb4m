@@ -98,6 +98,7 @@ typedef enum {
     kOptionLog,
     kOptionPlatform,
     kOptionPrintScreenFormat,
+    kOptionScreenKeyboard,
     kOptionSearchPath,
     kOptionSimulate,
     kOptionSyntaxHighlight,
@@ -214,6 +215,8 @@ typedef struct {
     char fn_keys[OPTIONS_NUM_FN_KEYS][OPTIONS_MAX_FN_KEY_LEN + 1];
     OptionsListCase list_case;
     LoggerLevel log;
+    int screen_keyboard;       // OPTION SCREEN KEYBOARD: percent of the screen, 0 for none
+    bool screen_keyboard_hold;  // Its M: a finger holds Shift and the like, else a tap does
     char search_path[STRINGSIZE];
     OptionsSimulate simulate;
     bool syntax_highlight;
