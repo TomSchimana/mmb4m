@@ -95,6 +95,14 @@ Language features both machines have and a program may use anywhere.
 - [x] A compiler: `OPTION COMPILE` makes programs faster. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
 - [x] Peter Mather's published programs run here and compared. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
 
+## 0.9.1: files and the editor
+
+- [x] A whole program pasted into the editor arrives as it was. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
+- [x] The drives `A:/`, `B:/` and `C:/` as folders a program can write to. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
+- [x] A file error a program can go on after, as on the Colour Maximite 2. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
+- [x] A program can tell a Mac from Linux. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
+- [x] On Linux, file names in upper or lower case, as on the machines. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
+
 ## 1.0: MMBasic version 8
 
 MMB4M 1.0 stands where MMBasic version 8 stands, and comes only when everything has been checked and works. Until then versions stay at 0.9. What version 8 adds in the meantime is added here.
