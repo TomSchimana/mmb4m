@@ -290,7 +290,7 @@ MmResult graphics_reset() {
     if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
         graphics_reset_display_pages();
         for (MmSurfaceId id = 1; id < start_id; ++id) {
-            if (graphics_surface_exists(id)) {
+            if (graphics_surface_exists(id) && graphics_surfaces[id].type != kGraphicsWindow) {
                 ON_FAILURE_RETURN(graphics_page_resize(id, CMM2_MODES[graphics_mode].width,
                                                        CMM2_MODES[graphics_mode].height));
             }
@@ -2879,6 +2879,8 @@ MmResult graphics_page_resize(MmSurfaceId page, int width, int height) {
     if (!graphics_surface_exists(page)) return kGraphicsInvalidSurface;
     MmSurface *s = &graphics_surfaces[page];
     if (s->width == width && s->height == height) return kOk;
+    // A window's texture keeps the size it was made with.
+    if (s->type == kGraphicsWindow) return kGraphicsInvalidSurface;
     uint32_t *pixels = calloc((size_t) width * height, sizeof(uint32_t));
     if (!pixels) return kOutOfMemory;
     for (int y = 0; y < min(height, s->height); y++) {

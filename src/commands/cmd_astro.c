@@ -744,6 +744,7 @@ static int findStarInCatalog(const char *name)
 static MMFLOAT *float_variable(const char *name) {
     MMFLOAT *result = (MMFLOAT *) findvar(name, V_FIND);
     if (!(vartbl[VarIndex].type & T_NBR)) error_throw_ex(kError, "Not a float variable");
+    if (vartbl[VarIndex].type & T_CONST) error_throw_ex(kError, "Cannot change a constant");
     return result;
 }
 

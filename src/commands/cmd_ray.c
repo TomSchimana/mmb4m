@@ -288,9 +288,9 @@ static void ray_render_sprites(MmSurface *surface) {
 
         for (int x = max(x0, 0); x < min(x0 + width, w); x++) {
             if (ty >= ray.column_dist[x]) continue;
-            const int from_x = min((x - x0) * image->width / width, image->width - 1);
+            const int from_x = (int) min((int64_t) (x - x0) * image->width / width, (int64_t) image->width - 1);
             for (int y = max(y0, 0); y < min(y0 + height, h); y++) {
-                const int from_y = min((y - y0) * image->height / height, image->height - 1);
+                const int from_y = (int) min((int64_t) (y - y0) * image->height / height, (int64_t) image->height - 1);
                 const uint32_t pixel = image->pixels[(size_t) from_y * image->width + from_x];
                 // Left out, as SPRITE SHOW leaves it out.
                 if (pixel == (uint32_t) sprite_transparent_colour || pixel >> 24 == 0) continue;
@@ -377,6 +377,10 @@ static void cmd_ray_map(const char *p) {
         }
         if (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base + 1 < h) {
             error_throw_ex(kError, "String array too small: need % rows", h);
+        }
+        // An element would have the rows read from there, past the array's end.
+        if (data != (const char *) vartbl[VarIndex].val.s) {
+            error_throw_ex(kError, "Argument 3 must be a 1D array");
         }
         const int stride = vartbl[VarIndex].size + 1;
         for (int row = 0; row < h; row++) {

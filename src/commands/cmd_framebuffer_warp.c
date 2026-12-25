@@ -113,6 +113,8 @@ static MmResult get_buffers(const char *from, const char *to, bool may_be_same, 
     }
     const MmSurface *src = &graphics_surfaces[src_id];
     MmSurface *dst = &graphics_surfaces[dst_id];
+    if (src->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
+    if (dst->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
     if (mmb_features.has_cmd_framebuffer
             && (src->width != dst->width || src->height != dst->height)) {
         return kGraphicsSurfaceSizeMismatch;

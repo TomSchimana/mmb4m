@@ -164,7 +164,7 @@ void cmd_tile(void) {
         screen_colours_tiles_reset();
     } else if ((p = checkstring(cmdline, "HEIGHT"))) {
         screen_colours_tile_height(getint(p, 8, height));
-        ON_FAILURE_ERROR(graphics_cls(graphics_current, graphics_bcolour));
+        if (graphics_current) ON_FAILURE_ERROR(graphics_cls(graphics_current, graphics_bcolour));
     } else {
         getargs(&cmdline, 11, DELIM_COMMA);
         if (argc < 5 || (argc % 2) == 0) ERROR_ARGUMENT_COUNT;
