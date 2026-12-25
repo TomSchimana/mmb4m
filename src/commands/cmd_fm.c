@@ -938,7 +938,7 @@ static void fm_preview(const char *path) {
     if (strcasecmp(extension, ".bmp") == 0) {
         result = image_load_bmp(graphics_current, name, 0, 0);
     } else if (strcasecmp(extension, ".png") == 0) {
-        result = image_load_png(graphics_current, name, 0, 0, 0, 0);
+        result = image_load_png(graphics_current, name, 0, 0, &(ImagePngOptions) { .cutoff = -1, .transparent = -1 });
     } else {
         result = image_load_jpg(graphics_current, name, 0, 0, (ImageDitherMode) -1, 0, 0, 1);
     }

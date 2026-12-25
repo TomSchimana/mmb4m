@@ -42,6 +42,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <limits.h>
 #include <assert.h>
 #include <errno.h>
 #include <string.h>
@@ -86,7 +87,11 @@ static SpColourArgb spbmp_get_pixel_cb(int x, int y, void *userdata) {
     return colour >= 0 ? (SpColourArgb) colour : (SpColourArgb) RGB_BLACK;
 }
 
+// Where a BMP begins on its surface: what an offset into the image leaves out is above it or to the left.
+static int bmp_left = INT_MIN, bmp_top = INT_MIN;
+
 static void spbmp_set_pixel_cb(int x, int y, SpColourArgb colour, void *userdata) {
+    if (x < bmp_left || y < bmp_top) return;
     graphics_set_pixel_safe((MmSurface *) userdata, x, y, (MmGraphicsColour) colour);
 }
 
@@ -94,6 +99,14 @@ static void spbmp_set_pixel_cb(int x, int y, SpColourArgb colour, void *userdata
 static int spbmp_abort_check_cb(void *userdata) {
     if (!SDL_AtomicGet(&MMAbort)) perform_background_tasks();
     return SDL_AtomicGet(&MMAbort);
+}
+
+MmResult image_load_bmp_part(MmSurface *surface, char *filename, int x, int y, int x_offset, int y_offset) {
+    bmp_left = x;
+    bmp_top = y;
+    const MmResult result = image_load_bmp(surface, filename, x - x_offset, y - y_offset);
+    bmp_left = bmp_top = INT_MIN;
+    return result;
 }
 
 MmResult image_load_bmp(MmSurface *surface, char *filename, int x, int y) {
@@ -720,59 +733,63 @@ void image_draw_buffer(MmSurface *surface, int x1, int y1, int x2, int y2,
     }
 }
 
-MmResult image_load_png(MmSurface *surface, char *filename, int x, int y, int transparent,
-                        int force) {
+/** Can the PNG whose header has been read be drawn: no 16 bits a sample, and a size that does not wrap? */
+static MmResult image_check_png(const upng_t *upng) {
+    const upng_format format = upng_get_format(upng);
+    if (format == UPNG_BADFORMAT || format == UPNG_RGB16 || format == UPNG_RGBA16) return kImageInvalidFormat;
+    // An indexed or grey one is decoded to up to 32 bits a pixel.
+    const uint64_t bpp = upng_get_bpp(upng) > 32 ? upng_get_bpp(upng) : 32;
+    return (uint64_t) upng_get_width(upng) * ((uint64_t) upng_get_height(upng) * bpp + 7) > UINT32_MAX
+            ? kImageTooLarge : kOk;
+}
+
+MmResult image_load_png(MmSurface *surface, char *filename, int x, int y,
+                        const ImagePngOptions *options) {
     if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
     char _filename[STRINGSIZE];
     MmResult result = path_try_extension(filename, ".png", _filename, STRINGSIZE);
     if (FAILED(result)) return result;
 
     upng_t *upng = upng_new_from_file(_filename);
-    // routinechecks(1);
     // fixed in PicoMite 1da5d48
     // A file upng refuses is not drawn: its width and height are 0 or not
-    // read, and its buffer is NULL. The size is checked before it becomes an
-    // int, where 2^31 or more turned negative and passed; and upng's buffer
-    // sizes, 32-bit products of width, height and bits, must not wrap small,
-    // which an x or y below 0 still allowed.
-    const upng_error header = upng_header(upng);
-    if ((int64_t)x + upng_get_width(upng) > surface->width
-            || (int64_t)y + upng_get_height(upng) > surface->height) {
-        upng_free(upng);
-        return kImageTooLarge;
+    // read, and its buffer is NULL. And upng's buffer sizes, 32-bit products
+    // of width, height and bits, must not wrap small.
+    result = upng_header(upng) == UPNG_EOK ? image_check_png(upng) : kImageInvalidFormat;
+    const int64_t w = SUCCEEDED(result) ? upng_get_width(upng) : 0;
+    const int64_t h = SUCCEEDED(result) ? upng_get_height(upng) : 0;
+    if (SUCCEEDED(result) && (options->x_offset >= w || options->y_offset >= h)) {
+        result = mmresult_ex(kError, "Offset outside the image");
     }
-    if (header != UPNG_EOK) {
+    if (SUCCEEDED(result) && upng_decode(upng) != UPNG_EOK) result = kImageInvalidFormat;
+    if (FAILED(result)) {
         upng_free(upng);
-        return kImageInvalidFormat;
+        return result;
     }
-    const int w = upng_get_width(upng);
-    const int h = upng_get_height(upng);
-    if (!(upng_get_format(upng)==1 || upng_get_format(upng)==3)){
-        upng_free(upng);
-        return kImageInvalidFormat;
-    }
-    if ((uint64_t)upng_get_width(upng) * ((uint64_t)upng_get_height(upng) * upng_get_bpp(upng) + 7)
-            > UINT32_MAX) {
-        upng_free(upng);
-        return kImageTooLarge;
-    }
-    // routinechecks(1);
-    if (upng_decode(upng) != UPNG_EOK) {
-        upng_free(upng);
-        return kImageInvalidFormat;
-    }
-    // routinechecks(1);
+
+    const bool has_alpha = upng_get_format(upng) == UPNG_RGBA8;
+    const int bytes = has_alpha ? 4 : 3;
     const unsigned char *buffer = upng_get_buffer(upng);
-    // int savey = optiony;
-    // optiony = 0;
-    if (upng_get_format(upng) ==3) {
-        image_draw_buffer(surface, x, y, x + w - 1, y + h - 1, buffer, 3 | transparent | force);
-    } else {
-        image_draw_buffer(surface, x, y, x + w - 1, y + h - 1, buffer, 2 | transparent | force);
+    // As in version 8, what does not fit the surface is left out.
+    const int64_t left = (int64_t) x - options->x_offset, top = (int64_t) y - options->y_offset;
+    for (int64_t row = options->y_offset; row < h && top + row < surface->height; ++row) {
+        if (top + row < 0) continue;
+        for (int64_t column = options->x_offset; column < w && left + column < surface->width; ++column) {
+            if (left + column < 0) continue;
+            const unsigned char *p = buffer + (row * w + column) * bytes;
+            const int alpha = has_alpha ? p[3] : 0xFF;
+            uint32_t colour;
+            if (alpha > options->cutoff) {
+                colour = (uint32_t) RGB(p[0], p[1], p[2], options->keep_alpha ? alpha : 0xFF);
+            } else if (options->transparent != -1) {
+                colour = 0xFF000000 | (uint32_t) options->transparent;
+            } else {
+                continue;
+            }
+            surface->pixels[(top + row) * surface->width + left + column] = colour;
+        }
     }
-    // optiony = savey;
     upng_free(upng);
-    // clearrepeat();
     surface->dirty = true;
     return kOk;
 }
@@ -809,14 +826,11 @@ static MmResult image_read_png_part(MmSurface *surface, char *filename, int x, i
     upng_t *upng = upng_new_from_file(filename);
     if (!upng) return kOutOfMemory;
     MmResult result = kOk;
-    if (upng_header(upng) != UPNG_EOK || upng_get_format(upng) == UPNG_BADFORMAT) {
+    if (upng_header(upng) != UPNG_EOK) {
         result = kImageInvalidFormat;
-    } else if ((uint64_t) upng_get_width(upng)
-            * ((uint64_t) upng_get_height(upng) * upng_get_bpp(upng) + 7) > UINT32_MAX) {
-        result = kImageTooLarge;
-    } else if ((upng_get_format(upng) != 1 && upng_get_format(upng) != 3)
-            || upng_decode(upng) != UPNG_EOK) {
-        result = kImageInvalidFormat;
+    } else {
+        result = image_check_png(upng);
+        if (SUCCEEDED(result) && upng_decode(upng) != UPNG_EOK) result = kImageInvalidFormat;
     }
     if (SUCCEEDED(result)) {
         const bool has_alpha = upng_get_format(upng) == 3;

@@ -74,12 +74,14 @@ static int load_top(const char *arg) {
 }
 
 /**
- * LOAD BMP file$ [, x] [, y]
- * LOAD IMAGE file$ [, x] [, y]
+ * LOAD BMP file$ [, x] [, y] [, mode] [, xoffset] [, yoffset]
+ * LOAD IMAGE file$ [, x] [, y] [, mode] [, xoffset] [, yoffset]
+ *   - mode is the PicoMite's dither for a display of few colours: checked and not used, as on the CMM2.
+ *   - the offsets are the first column and row of the image to draw.
  */
 static MmResult cmd_load_bmp(const char *p) {
-    getargs(&p, 5, DELIM_COMMA);
-    if (argc < 1 || argc > 5 || (argc % 2 == 0)) return kArgumentCount;
+    getargs(&p, 11, DELIM_COMMA);
+    if (argc < 1 || argc % 2 == 0) return kArgumentCount;
 
     char *filename = GetTempStrMemory();
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
@@ -87,7 +89,11 @@ static MmResult cmd_load_bmp(const char *p) {
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
     const int y = load_top(has_arg(4) ? argv[4] : NULL);
 
-    const MmResult result = image_load_bmp(graphics_current, filename, x, y);
+    if (has_arg(6)) (void) getint(argv[6], -1, 7);
+    const int x_offset = has_arg(8) ? getint(argv[8], 0, 3839) : 0;
+    const int y_offset = has_arg(10) ? getint(argv[10], 0, 2159) : 0;
+
+    const MmResult result = image_load_bmp_part(graphics_current, filename, x, y, x_offset, y_offset);
     if (FAILED(result)) perform_background_tasks();  // a break, now that the file is closed
     return result;
 }
@@ -200,26 +206,38 @@ static MmResult cmd_load_jpg(const char *p) {
                           scale);
 }
 
-/** LOAD PNG file$ [, x] [, y] [, transparency_cut_off] */
+/**
+ * LOAD PNG file$ [, x] [, y] [, t] [, cutoff] [, xoffset] [, yoffset]
+ *
+ * The PicoMite draws a pixel whose alpha is cutoff (20) or less in colour t of its 16 (0), or with t -1 not at all.
+ * The CMM2 leaves out what has less alpha than cutoff or t * 16, nothing with t 0, and its 12-bit pages keep the alpha.
+ */
 static MmResult cmd_load_png(const char *p) {
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
 
-	getargs(&p, 7, DELIM_COMMA);
-    if (argc == 0 || argc > 7) return kArgumentCount;
+    getargs(&p, 13, DELIM_COMMA);
+    if (argc == 0) return kArgumentCount;
 
     char *filename = GetTempStrMemory();
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
 
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
     const int y = load_top(has_arg(4) ? argv[4] : NULL);
-    int transparent = has_arg(6) ? getint(argv[6], 0, 15) : 0;
-    int force = 0;
-    if (transparent > 4) {
-        force = transparent << 4;
-        transparent = 4;
+    ImagePngOptions options = { .cutoff = -1, .transparent = -1 };
+    if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
+        const int t = has_arg(6) ? getint(argv[6], 0, 15) : 0;
+        if (t) options.cutoff = t * 16 - 1;
+        if (has_arg(8)) options.cutoff = (getint(argv[8], 1, 254) & 0xF0) - 1;
+        options.keep_alpha = graphics_colour_depth == 12;
+    } else {
+        const int t = has_arg(6) ? getint(argv[6], -1, 15) : 0;
+        if (t != -1) options.transparent = GRAPHICS_RGB121_COLOURS[t] & 0xFFFFFF;
+        options.cutoff = has_arg(8) ? getint(argv[8], 1, 254) : 20;
     }
+    options.x_offset = has_arg(10) ? getint(argv[10], 0, INT32_MAX) : 0;
+    options.y_offset = has_arg(12) ? getint(argv[12], 0, INT32_MAX) : 0;
 
-    return image_load_png(graphics_current, filename, x, y, transparent, force);
+    return image_load_png(graphics_current, filename, x, y, &options);
 }
 
 /**

@@ -36,6 +36,8 @@ freely, subject to the following restrictions:
 
 #define CHUNK_IHDR MAKE_DWORD('I','H','D','R')
 #define CHUNK_IDAT MAKE_DWORD('I','D','A','T')
+#define CHUNK_PLTE MAKE_DWORD('P','L','T','E')
+#define CHUNK_TRNS MAKE_DWORD('t','R','N','S')
 #define CHUNK_IEND MAKE_DWORD('I','E','N','D')
 
 #define FIRST_LENGTH_CODE_INDEX 257
@@ -71,6 +73,7 @@ typedef enum upng_state {
 typedef enum upng_color {
     UPNG_LUM        = 0,
     UPNG_RGB        = 2,
+    UPNG_IDX        = 3,
     UPNG_LUMA        = 4,
     UPNG_RGBA        = 6
 } upng_color;
@@ -97,6 +100,9 @@ struct upng_t {
 
     upng_state        state;
     upng_source        source;
+
+    unsigned char    palette[256][4];    /* red, green, blue, alpha */
+    int              palette_alpha;      /* does an entry have an alpha of its own? */
 };
 
 upng_t upng_static;
@@ -865,6 +871,16 @@ static upng_format determine_format(upng_t* upng) {
         default:
             return UPNG_BADFORMAT;
         }
+    case UPNG_IDX:
+        switch (upng->color_depth) {
+        case 1:
+        case 2:
+        case 4:
+        case 8:
+            return UPNG_INDEXED;
+        default:
+            return UPNG_BADFORMAT;
+        }
     case UPNG_LUMA:
         switch (upng->color_depth) {
         case 1:
@@ -971,7 +987,43 @@ upng_error upng_header(upng_t* upng)
     return upng->error;
 }
 
-/*read a PNG, the result will be in the same color type as the PNG (hence "generic")*/
+/* Makes RGB8 or RGBA8 of an indexed or a grey image of up to 8 bits. */
+static void expand_to_rgb(upng_t* upng)
+{
+    const unsigned depth = upng->color_depth;
+    const upng_color type = upng->color_type;
+    if (type == UPNG_RGB || type == UPNG_RGBA) return;
+
+    const int alpha = type == UPNG_LUMA || (type == UPNG_IDX && upng->palette_alpha);
+    const unsigned long count = (unsigned long)upng->width * upng->height;
+    const unsigned long size = count * (alpha ? 4 : 3);
+    const unsigned components = upng_get_components(upng);
+    const unsigned mask = (1u << depth) - 1;
+    unsigned char *buffer = (unsigned char*)GetMemory(size);
+    unsigned char *out = buffer;
+    unsigned long bit = 0;
+    for (unsigned long i = 0; i < count; i++) {
+        unsigned char sample[2] = { 0, 0xFF };
+        for (unsigned k = 0; k < components; k++, bit += depth) {
+            sample[k] = (upng->buffer[bit >> 3] >> (8 - depth - (bit & 7))) & mask;
+        }
+        if (type == UPNG_IDX) {
+            memcpy(out, upng->palette[sample[0]], alpha ? 4 : 3);
+        } else {
+            memset(out, sample[0] * 255 / mask, 3);
+            if (alpha) out[3] = sample[1] * 255 / mask;
+        }
+        out += alpha ? 4 : 3;
+    }
+    FreeMemory(upng->buffer);
+    upng->buffer = buffer;
+    upng->size = size;
+    upng->color_type = alpha ? UPNG_RGBA : UPNG_RGB;
+    upng->color_depth = 8;
+    upng->format = alpha ? UPNG_RGBA8 : UPNG_RGB8;
+}
+
+/*read a PNG; an indexed or grey one becomes RGB8 or RGBA8, the others keep their color type*/
 upng_error upng_decode(upng_t* upng)
 {
     const unsigned char *chunk;
@@ -1038,6 +1090,19 @@ upng_error upng_decode(upng_t* upng)
         /* parse chunks */
         if (upng_chunk_type(chunk) == CHUNK_IDAT) {
             compressed_size += length;
+        } else if (upng_chunk_type(chunk) == CHUNK_PLTE) {
+            if (length % 3 != 0 || length > 3 * 256) {
+                SET_ERROR(upng, UPNG_EMALFORMED);
+                return upng->error;
+            }
+            for (unsigned long i = 0; i < length; i++) upng->palette[i / 3][i % 3] = chunk[8 + i];
+        } else if (upng_chunk_type(chunk) == CHUNK_TRNS && upng->color_type == UPNG_IDX) {
+            if (length > 256) {
+                SET_ERROR(upng, UPNG_EMALFORMED);
+                return upng->error;
+            }
+            for (unsigned long i = 0; i < length; i++) upng->palette[i][3] = chunk[8 + i];
+            upng->palette_alpha = 1;
         } else if (upng_chunk_type(chunk) == CHUNK_IEND) {
             break;
         } else if (upng_chunk_critical(chunk)) {
@@ -1081,7 +1146,8 @@ upng_error upng_decode(upng_t* upng)
 //    routinechecks(1);
 
     /* allocate space to store inflated (but still filtered) data */
-    inflated_size = ((upng->width * (upng->height * upng_get_bpp(upng) + 7)) / 8) + upng->height;
+    /* each row is a filter byte and a whole number of bytes; the last run has to end before the buffer does */
+    inflated_size = ((upng->width * (unsigned long)upng_get_bpp(upng) + 7) / 8 + 1) * upng->height + 1;
     inflated = (unsigned char*)GetMemory(inflated_size);
     if (inflated == NULL) {
         FreeMemory(compressed);
@@ -1121,6 +1187,7 @@ upng_error upng_decode(upng_t* upng)
         upng->size = 0;
     } else {
         upng->state = UPNG_DECODED;
+        expand_to_rgb(upng);
     }
 
     /* we are done with our input buffer; free it if we own it */
@@ -1155,6 +1222,10 @@ static upng_t* upng_new(void)
     upng->source.buffer = NULL;
     upng->source.size = 0;
     upng->source.owning = 0;
+
+    memset(upng->palette, 0, sizeof(upng->palette));
+    for (int i = 0; i < 256; i++) upng->palette[i][3] = 0xFF;
+    upng->palette_alpha = 0;
 
     return upng;
 }
@@ -1265,6 +1336,7 @@ unsigned upng_get_components(const upng_t* upng)
 {
     switch (upng->color_type) {
     case UPNG_LUM:
+    case UPNG_IDX:
         return 1;
     case UPNG_RGB:
         return 3;

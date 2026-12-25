@@ -90,6 +90,9 @@ typedef enum {
  */
 MmResult image_load_bmp(MmSurface *surface, char *filename, int x, int y);
 
+/** As image_load_bmp(), from column x_offset and row y_offset of the image on. */
+MmResult image_load_bmp_part(MmSurface *surface, char *filename, int x, int y, int x_offset, int y_offset);
+
 /**
  * Loads a .jpg image
  *
@@ -111,19 +114,26 @@ MmResult image_load_bmp(MmSurface *surface, char *filename, int x, int y);
 MmResult image_load_jpg(MmSurface *surface, char *filename, int x, int y, ImageDitherMode mode,
                         int ximage, int yimage, int scale);
 
+/** How LOAD PNG draws its image. */
+typedef struct {
+    int cutoff;                    // Up to this alpha a pixel is transparent, -1 for none.
+    MmGraphicsColour transparent;  // The colour for one that is, -1 to leave it out.
+    bool keep_alpha;               // Keep the alpha of the others.
+    int x_offset, y_offset;        // The first column and row of the image to draw.
+} ImagePngOptions;
+
 /**
- * Loads a .png image.
+ * Loads a .png image: 8-bit RGB or RGBA, indexed or grey. What does not fit the surface is left out.
  *
- * @param  surface      Surface to draw the image on.
- * @param  filename     Name of file to load the image from.
- * @param  x            The x-coordinate on the target surface where the image will be drawn.
- * @param  y            The x-coordinate on the target surface where the image will be drawn.
- * @param  transparent  TODO
- * @param  force        TODO
- * @return              kOk on success, or an error code on failure.
+ * @param  surface   Surface to draw the image on.
+ * @param  filename  Name of file to load the image from.
+ * @param  x         The x-coordinate on the target surface where the image will be drawn.
+ * @param  y         The y-coordinate on the target surface where the image will be drawn.
+ * @param  options   See above.
+ * @return           kOk on success, or an error code on failure.
  */
-MmResult image_load_png(MmSurface *surface, char *filename, int x, int y, int transparent,
-                        int force);
+MmResult image_load_png(MmSurface *surface, char *filename, int x, int y,
+                        const ImagePngOptions *options);
 
 /** Which part of an image file to load, and what becomes of the transparent and the black pixels. */
 typedef struct {

@@ -158,7 +158,8 @@ static SpBmpResult spbmp_read_header(void *file, void *userdata, BmpHeader *head
             && header->compression_type != BI_RLE8
             && header->compression_type != BI_RLE4
             && header->compression_type != BI_BITFIELDS) return kSpBmpError;
-    if (header->colour_table_size == 0 && header->bits_per_pixel <= 8) return kSpBmpError;
+    // 8 bits without a colour table are greys.
+    if (header->colour_table_size == 0 && header->bits_per_pixel < 8) return kSpBmpError;
     if (header->important_colour_count > header->colour_table_size) return kSpBmpError;
 
     counter += BMP_DIB_HEADER_SIZE;
@@ -174,6 +175,15 @@ static SpBmpResult spbmp_read_header(void *file, void *userdata, BmpHeader *head
         // IGNORED - Green channel bitmask
         ON_FAILURE_RETURN(spbmp_fread(file, &dword, 4, 1, userdata));
         // IGNORED - Blue channel bitmask
+        ON_FAILURE_RETURN(spbmp_fread(file, &dword, 4, 1, userdata));
+        counter += 12;
+    }
+
+    // The 40-byte header has its bitmasks behind it.
+    if (header->header_size == BMP_DIB_HEADER_SIZE && header->compression_type == BI_BITFIELDS) {
+        ON_FAILURE_RETURN(spbmp_fread(file, &dword, 4, 1, userdata));
+        if (dword == 0xF800) header->rgb565_flag = 1;
+        ON_FAILURE_RETURN(spbmp_fread(file, &dword, 4, 1, userdata));
         ON_FAILURE_RETURN(spbmp_fread(file, &dword, 4, 1, userdata));
         counter += 12;
     }
@@ -214,6 +224,14 @@ static SpBmpResult spbmp_read_header(void *file, void *userdata, BmpHeader *head
         }
     } else {
         return kSpBmpError;
+    }
+
+    if (header->bits_per_pixel == 8 && header->colour_table_size == 0) {
+        for (int i = 0; i < 256; i++) {
+            header->colour_table[i][0] = header->colour_table[i][1] = header->colour_table[i][2] = i;
+            header->colour_table[i][3] = 0xFF;
+        }
+        header->colour_table_size = 256;
     }
 
     if (header->bits_per_pixel <= 8) {
@@ -517,16 +535,20 @@ static SpBmpResult spbmp_read_8bpp_rle8(void *file, BmpHeader *header, int x_ori
     return kSpBmpOk;
 }
 
+// The most of 5 or 6 bits is the most of 8.
+#define WIDEN_5(x) ((x) * 255 / 31)
+#define WIDEN_6(x) ((x) * 255 / 63)
+
 #define DECODE_RGB_565(x) RGBA( \
-    (x >> 11) << 3, \
-    ((x & 0x07E0) >> 5) << 2, \
-    (x & 0x001F) << 3, \
+    WIDEN_5((x & 0xF800) >> 11), \
+    WIDEN_6((x & 0x07E0) >> 5), \
+    WIDEN_5(x & 0x001F), \
     0xFF)
 
 #define DECODE_RGB_555(x) RGBA( \
-    ((x & 0x7FFF) >> 10) << 3, \
-    ((x & 0x03E0) >> 5) << 3, \
-    (x & 0x001F) << 3, \
+    WIDEN_5((x & 0x7FFF) >> 10), \
+    WIDEN_5((x & 0x03E0) >> 5), \
+    WIDEN_5(x & 0x001F), \
     0xFF)
 
 static SpBmpResult spbmp_read_16bpp(void *file, BmpHeader *header, int x_origin, int y_origin,
