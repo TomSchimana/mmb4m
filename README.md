@@ -6,7 +6,7 @@ MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams broug
 
 ## Where it stands
 
-This is version 0.7.0, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.9.0, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
@@ -21,8 +21,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.7.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.7.0-intel.zip` for an Intel Mac
+- `mmb4m-0.9.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.9.0-intel.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -93,6 +93,7 @@ A program that calculates, prints or works with files needs nothing special. One
 | Look up a command | The [PicoMite manual](https://geoffg.net/picomite.html) or the [Colour Maximite 2 manual](https://geoffg.net/maximite.html). [Manuals](docs/manuals.md) lists more |
 | Use the terminal, the shell or a controller in a program | [What MMB4M adds](docs/commands.md) |
 | Find your settings and MMBasic's files | [Running MMB4M](docs/running.md) |
+| Make a program faster | [Options](docs/options.md) |
 | Build MMB4M yourself | [Building MMB4M](docs/building.md) |
 | Ask about MMBasic | [The Back Shed](https://www.thebackshed.com/forum/ViewForum.php?FID=16), the forum where its authors post |
 | Report a problem with MMB4M | An [issue](https://github.com/TomSchimana/mmb4m/issues), or [schimana.net](https://schimana.net) |
