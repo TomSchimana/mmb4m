@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/error.h"
+#include "../common/image.h"
 #include "../common/interrupt.h"
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
@@ -167,6 +168,92 @@ static MmResult cmd_sprite_load_array(const char *p) {
             *q++ = (uint32_t) a3float[i];
         } else {
             *q++ = (uint32_t) a3int[i];
+        }
+    }
+    return kOk;
+}
+
+/**
+ * SPRITE LOADBMP [#]id, file$ [, x] [, y] [, width] [, height]
+ * SPRITE LOADPNG [#]id, file$ [, transparent] [, cutoff] [, x] [, y] [, width] [, height]
+ *   - transparent is one of the PicoMite's 16 colours for the transparent pixels; below 0 it is
+ *     the one that black pixels get instead.
+ *
+ * @param  sprite  If false then parse as BLIT LOADBMP, into a buffer.
+ */
+MmResult cmd_sprite_load_image(const char *p, bool sprite, bool png) {
+    getargs(&p, 15, DELIM_COMMA);
+    if (argc < 3 || argc > (png ? 15 : 11)) return kArgumentCount;
+
+    MmSurfaceId id = -1;
+    ON_FAILURE_RETURN(sprite ? parse_sprite_id(argv[0], 0x0, &id)
+                             : parse_blit_id(argv[0], false, &id));
+    if (graphics_surface_exists(id)) return kGraphicsSurfaceAlreadyExists;
+    char *filename = GetTempStrMemory();
+    ON_FAILURE_RETURN(parse_filename(argv[2], filename, STRINGSIZE));
+
+    ImagePart part = { .width = -1, .height = -1, .cutoff = 30, .transparent = RGB_BLACK,
+                       .black = -1 };
+    int i = 4;
+    if (png) {
+        const int colour = has_arg(4) ? getint(argv[4], -15, 15) : 0;
+        if (colour < 0) {
+            part.black = GRAPHICS_RGB121_COLOURS[-colour];
+        } else {
+            part.transparent = GRAPHICS_RGB121_COLOURS[colour];
+        }
+        if (has_arg(6)) part.cutoff = getint(argv[6], 1, 254);
+        i = 8;
+    }
+    if (has_arg(i)) part.x = getint(argv[i], 0, INT32_MAX);
+    if (has_arg(i + 2)) part.y = getint(argv[i + 2], 0, INT32_MAX);
+    if (has_arg(i + 4)) part.width = getint(argv[i + 4], 1, INT32_MAX);
+    if (has_arg(i + 6)) part.height = getint(argv[i + 6], 1, INT32_MAX);
+    return image_load_part(id, sprite, filename, png, &part);
+}
+
+/** SPRITE COPY [#]id, [#]first_copy, count */
+static MmResult cmd_sprite_copy(const char *p) {
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc != 5) return kArgumentCount;
+    MmSurfaceId id = -1, first = -1;
+    ON_FAILURE_RETURN(parse_sprite_id(argv[0], kParseSpriteIdMustExist, &id));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], 0x0, &first));
+    const int count = getint(argv[4], 1, sprite_id_to_surface_id(sprite_max_id()) + 1 - first);
+    return sprite_copy(&graphics_surfaces[id], first, count);
+}
+
+/** SPRITE SWAP [#]shown, [#]hidden [, flags]: the flags as for SPRITE SHOW */
+static MmResult cmd_sprite_swap(const char *p) {
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc != 3 && argc != 5) return kArgumentCount;
+    MmSurfaceId shown = -1, hidden = -1;
+    ON_FAILURE_RETURN(parse_sprite_id(argv[0], kParseSpriteIdMustExist, &shown));
+    ON_FAILURE_RETURN(parse_sprite_id(argv[2], kParseSpriteIdMustExist, &hidden));
+    const unsigned flags = has_arg(4) ? getint(argv[4], 0, 7) : 0;
+    return sprite_swap(&graphics_surfaces[shown], &graphics_surfaces[hidden], graphics_current,
+                       flags ^ kBlitWithTransparency);
+}
+
+/**
+ * SPRITE TRANSPARENCY [#]id, alpha
+ *   - of every pixel that is not transparent: 1 to 15 on the CMM2, with 12-bit colours only,
+ *     otherwise 1 to 255.
+ */
+static MmResult cmd_sprite_transparency(const char *p) {
+    const bool cmm2 = mmb_options.simulate == kSimulateCmm2;
+    if (cmm2 && graphics_colour_depth != 12) {
+        return mmresult_ex(kError, "Invalid for this display mode");
+    }
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc != 3) return kArgumentCount;
+    MmSurfaceId id = -1;
+    ON_FAILURE_RETURN(parse_sprite_id(argv[0], kParseSpriteIdMustExist, &id));
+    const uint32_t alpha = cmm2 ? getint(argv[2], 1, 15) * 17 : getint(argv[2], 1, 255);
+    MmSurface *sprite = &graphics_surfaces[id];
+    for (size_t i = 0; i < (size_t) sprite->width * sprite->height; ++i) {
+        if (sprite->pixels[i] >> 24) {
+            sprite->pixels[i] = (sprite->pixels[i] & 0xFFFFFF) | (alpha << 24);
         }
     }
     return kOk;
@@ -345,6 +432,16 @@ void cmd_sprite(void) {
         result = cmd_sprite_load(p);
     } else if ((p = checkstring(cmdline, "LOADARRAY"))) {
         result = cmd_sprite_load_array(p);
+    } else if ((p = checkstring(cmdline, "LOADBMP"))) {
+        result = cmd_sprite_load_image(p, true, false);
+    } else if ((p = checkstring(cmdline, "LOADPNG"))) {
+        result = cmd_sprite_load_image(p, true, true);
+    } else if ((p = checkstring(cmdline, "COPY"))) {
+        result = cmd_sprite_copy(p);
+    } else if ((p = checkstring(cmdline, "SWAP"))) {
+        result = cmd_sprite_swap(p);
+    } else if ((p = checkstring(cmdline, "TRANSPARENCY"))) {
+        result = cmd_sprite_transparency(p);
     } else if ((p = checkstring(cmdline, "HIDE ALL"))) {
         result = cmd_sprite_hide_all(p);
     } else if ((p = checkstring(cmdline, "HIDE SAFE"))) {
@@ -376,16 +473,11 @@ void cmd_sprite(void) {
     } else if ((p = checkstring(cmdline, "WRITE"))) {
         result = cmd_sprite_write(p);
     }
-    ELSE_IF_UNIMPLEMENTED("COPY")
-    ELSE_IF_UNIMPLEMENTED("LOADBMP")
-    ELSE_IF_UNIMPLEMENTED("LOADPNG")
     ELSE_IF_UNIMPLEMENTED("NOSTINTERRUPT")
     ELSE_IF_UNIMPLEMENTED("SCROLLR")
     ELSE_IF_UNIMPLEMENTED("STATIC CLEAR")
     ELSE_IF_UNIMPLEMENTED("STATIC")
     ELSE_IF_UNIMPLEMENTED("STINTERRUPT")
-    ELSE_IF_UNIMPLEMENTED("SWAP")
-    ELSE_IF_UNIMPLEMENTED("TRANSPARENCY")
     else {
         ERROR_UNKNOWN_SUBCOMMAND("SPRITE");
     }

@@ -659,6 +659,49 @@ MmResult sprite_show_safe(MmSurface *sprite, MmSurface *dst_surface, int x, int 
     return sprite_update_collisions(sprite);
 }
 
+MmResult sprite_copy(MmSurface *sprite, MmSurfaceId first, int count) {
+    if (sprite->type != kGraphicsSprite && sprite->type != kGraphicsInactiveSprite) {
+        return mmresult_ex(kGraphicsInvalidSprite, "Invalid sprite: %d", sprite->id);
+    }
+    for (int i = 0; i < count; ++i) {
+        if (graphics_surface_exists(first + i)) return kGraphicsSurfaceAlreadyExists;
+    }
+    for (int i = 0; i < count; ++i) {
+        ON_FAILURE_RETURN(graphics_sprite_create(first + i, sprite->width, sprite->height));
+        memcpy(graphics_surfaces[first + i].pixels, sprite->pixels,
+               (size_t) sprite->width * sprite->height * sizeof(uint32_t));
+    }
+    return kOk;
+}
+
+MmResult sprite_swap(MmSurface *shown, MmSurface *hidden, MmSurface *dst_surface,
+                     unsigned blit_flags) {
+    if (sprite_all_hidden) return kSpritesAreHidden;
+    if (shown->type != kGraphicsSprite) return kSpriteInactive;
+    if (hidden->type == kGraphicsSprite) return mmresult_ex(kError, "New buffer already displayed");
+    if (hidden->type != kGraphicsInactiveSprite) {
+        return mmresult_ex(kGraphicsInvalidSprite, "Invalid sprite: %d", hidden->id);
+    }
+    if (shown->width != hidden->width || shown->height != hidden->height) {
+        return kGraphicsSurfaceSizeMismatch;
+    }
+    if (dst_surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+
+    // The sprites above it are hidden meanwhile; the new one takes the place in the order.
+    ON_FAILURE_RETURN(sprite_tmp_hide(shown));
+    ON_FAILURE_RETURN(sprite_render_background(shown, dst_surface));
+    ON_FAILURE_RETURN(stack_replace(&sprite_z_stack, shown->id, hidden->id));
+    const int x = shown->x, y = shown->y;
+    const unsigned layer = shown->layer;
+    shown->x = shown->y = shown->next_x = shown->next_y = GRAPHICS_OFF_SCREEN;
+    shown->layer = 0xFF;
+    shown->type = kGraphicsInactiveSprite;
+    ON_FAILURE_RETURN(sprite_show_internal(hidden, dst_surface, x, y, layer, blit_flags, false));
+    ON_FAILURE_RETURN(sprite_tmp_restore());
+    ON_FAILURE_RETURN(sprite_update_collisions(shown));
+    return sprite_update_collisions(hidden);
+}
+
 MmResult sprite_set_transparent_colour(MmGraphicsColour colour) {
     CHECK_PARAM(colour >= 0);
     sprite_transparent_colour = colour;

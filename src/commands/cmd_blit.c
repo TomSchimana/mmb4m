@@ -352,15 +352,16 @@ static MmResult cmd_blit_default(const char *p) {
     return graphics_blit(x1, y1, x2, y2, width, height, src_surface, dst_surface, flags, RGB_BLACK);
 }
 
-// Version 8's BLIT forms not built yet; under -s CMM2 BLIT is also SPRITE.
-static const char *const blit_unimplemented[] = {
-    "FLASH", "LOADBMP", "LOAD", "MEMORY332", "MERGE", NULL
-};
-static const char *const blit_unimplemented_cmm2[] = {
-    "COPY", "HIDE ALL", "HIDE SAFE", "HIDE", "INTERRUPT", "LOADARRAY", "LOADPNG", "MOVE",
-    "NEXT", "NOINTERRUPT", "NOSTINTERRUPT", "OFF", "RESTORE", "SCROLLR", "SCROLL",
-    "SET TRANSPARENT", "SHOW SAFE", "SHOW", "STATIC CLEAR", "STATIC", "STINTERRUPT", "SWAP",
-    "TRANSPARENCY", NULL
+MmResult cmd_sprite_load_image(const char *p, bool sprite, bool png);
+
+// Version 8's BLIT forms not built yet.
+static const char *const blit_unimplemented[] = { "FLASH", "MEMORY332", "MERGE", NULL };
+
+// On the CMM2 BLIT is another name of SPRITE; these are SPRITE's own.
+static const char *const blit_sprite_forms[] = {
+    "COPY", "HIDE", "INTERRUPT", "LOADARRAY", "LOADPNG", "MOVE", "NEXT", "NOINTERRUPT",
+    "NOSTINTERRUPT", "RESTORE", "SCROLLR", "SCROLL", "SET TRANSPARENT", "SHOW", "STATIC",
+    "STINTERRUPT", "SWAP", "TRANSPARENCY", NULL
 };
 
 void cmd_blit(void) {
@@ -368,7 +369,16 @@ void cmd_blit(void) {
     const char *p;
     error_if_unimplemented(cmdline, "BLIT", blit_unimplemented);
     if (mmb_options.simulate == kSimulateCmm2) {
-        error_if_unimplemented(cmdline, "BLIT", blit_unimplemented_cmm2);
+        for (const char *const *name = blit_sprite_forms; *name; ++name) {
+            if (checkstring(cmdline, *name)) {
+                cmd_sprite();
+                return;
+            }
+        }
+    }
+    if ((p = checkstring(cmdline, "LOADBMP")) || (p = checkstring(cmdline, "LOAD"))) {
+        ON_FAILURE_ERROR(cmd_sprite_load_image(p, false, false));
+        return;
     }
     if ((p = checkstring(cmdline, "CLOSE ALL"))) {
         result = cmd_blit_close_all(p);

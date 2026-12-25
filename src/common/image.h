@@ -125,6 +125,25 @@ MmResult image_load_jpg(MmSurface *surface, char *filename, int x, int y, ImageD
 MmResult image_load_png(MmSurface *surface, char *filename, int x, int y, int transparent,
                         int force);
 
+/** Which part of an image file to load, and what becomes of the transparent and the black pixels. */
+typedef struct {
+    int x, y;                      // Where the part starts.
+    int width, height;             // Its size, -1 for all that is left.
+    int cutoff;                    // PNG only: up to this alpha a pixel is transparent ...
+    MmGraphicsColour transparent;  // ... and gets this colour.
+    MmGraphicsColour black;        // PNG only: the colour for black pixels, -1 to leave them.
+} ImagePart;
+
+/**
+ * Creates a sprite or a buffer from a BMP or PNG file, or a part of it.
+ *
+ * @param  id      Id of the surface to create.
+ * @param  sprite  Create a sprite, otherwise a buffer.
+ * @param  png     The file is a PNG, otherwise a BMP.
+ */
+MmResult image_load_part(MmSurfaceId id, bool sprite, char *filename, bool png,
+                         const ImagePart *part);
+
 /**
  * Saves a .bmp image to a file.
  *

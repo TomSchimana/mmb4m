@@ -296,6 +296,23 @@ MmResult sprite_restore_all();
 MmResult sprite_scroll(int dx, int dy, MmGraphicsColour colour);
 
 /**
+ * Creates copies of a sprite, with an image of their own.
+ *
+ * @param  sprite  The sprite to copy.
+ * @param  first   Surface id of the first copy, the others follow.
+ * @param  count   Number of copies.
+ */
+MmResult sprite_copy(MmSurface *sprite, MmSurfaceId first, int count);
+
+/**
+ * Shows a hidden sprite in the place of a shown one of the same size, which is hidden.
+ *
+ * @param  blit_flags  bitwise OR of GraphicsBlitType flags.
+ */
+MmResult sprite_swap(MmSurface *shown, MmSurface *hidden, MmSurface *dst_surface,
+                     unsigned blit_flags);
+
+/**
  * Sets the transparent colour for sprites.
  *
  * @param  colour  The transparent colour.

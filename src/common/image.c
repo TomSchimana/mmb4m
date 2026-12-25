@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include <assert.h>
+#include <errno.h>
 #include <string.h>
 
 #include "cstring.h"
@@ -769,6 +770,102 @@ MmResult image_load_png(MmSurface *surface, char *filename, int x, int y, int tr
     // clearrepeat();
     surface->dirty = true;
     return kOk;
+}
+
+/** The size of a BMP or PNG file, from its header. */
+static MmResult image_get_size(const char *filename, bool png, int64_t *width, int64_t *height) {
+    unsigned char h[26] = { 0 };
+    FILE *file = fopen(filename, "rb");
+    if (!file) return errno;
+    const size_t count = fread(h, 1, sizeof(h), file);
+    (void) fclose(file);
+    if (count < sizeof(h)) return kImageInvalidFormat;
+    if (png) {
+        if (memcmp(h, "\x89PNG", 4) != 0) return kImageInvalidFormat;
+        *width = ((uint32_t) h[16] << 24) | (h[17] << 16) | (h[18] << 8) | h[19];
+        *height = ((uint32_t) h[20] << 24) | (h[21] << 16) | (h[22] << 8) | h[23];
+    } else {
+        if (memcmp(h, "BM", 2) != 0) return kImageInvalidFormat;
+        if (h[14] == 12) {  // The OS/2 header.
+            *width = h[18] | (h[19] << 8);
+            *height = h[20] | (h[21] << 8);
+        } else {
+            *width = (int32_t) (h[18] | (h[19] << 8) | (h[20] << 16) | ((uint32_t) h[21] << 24));
+            *height = (int32_t) (h[22] | (h[23] << 8) | (h[24] << 16) | ((uint32_t) h[25] << 24));
+            if (*height < 0) *height = -*height;  // Stored from the top down.
+        }
+    }
+    return (*width < 1 || *height < 1) ? kImageInvalidFormat : kOk;
+}
+
+/** Reads the part of a PNG file at x, y that fits the surface. */
+static MmResult image_read_png_part(MmSurface *surface, char *filename, int x, int y,
+                                    const ImagePart *part) {
+    upng_t *upng = upng_new_from_file(filename);
+    if (!upng) return kOutOfMemory;
+    MmResult result = kOk;
+    if (upng_header(upng) != UPNG_EOK || upng_get_format(upng) == UPNG_BADFORMAT) {
+        result = kImageInvalidFormat;
+    } else if ((uint64_t) upng_get_width(upng)
+            * ((uint64_t) upng_get_height(upng) * upng_get_bpp(upng) + 7) > UINT32_MAX) {
+        result = kImageTooLarge;
+    } else if ((upng_get_format(upng) != 1 && upng_get_format(upng) != 3)
+            || upng_decode(upng) != UPNG_EOK) {
+        result = kImageInvalidFormat;
+    }
+    if (SUCCEEDED(result)) {
+        const bool has_alpha = upng_get_format(upng) == 3;
+        const size_t bytes = has_alpha ? 4 : 3, width = upng_get_width(upng);
+        const unsigned char *buffer = upng_get_buffer(upng);
+        for (int yy = 0; yy < surface->height; ++yy) {
+            const unsigned char *p = buffer + ((size_t) (y + yy) * width + x) * bytes;
+            for (int xx = 0; xx < surface->width; ++xx, p += bytes) {
+                uint32_t colour = (uint32_t) part->transparent;
+                if (!has_alpha || p[3] > part->cutoff) {
+                    colour = (p[0] << 16) | (p[1] << 8) | p[2];
+                    if (colour) {
+                        colour |= 0xFF000000;
+                    } else if (part->black != -1) {
+                        colour = (uint32_t) part->black;
+                    }
+                }
+                surface->pixels[(size_t) yy * surface->width + xx] = colour;
+            }
+        }
+    }
+    upng_free(upng);
+    return result;
+}
+
+MmResult image_load_part(MmSurfaceId id, bool sprite, char *filename, bool png,
+                         const ImagePart *part) {
+    char _filename[STRINGSIZE];
+    ON_FAILURE_RETURN(path_try_extension(filename, png ? ".png" : ".bmp", _filename, STRINGSIZE));
+    int64_t width = 0, height = 0;
+    ON_FAILURE_RETURN(image_get_size(_filename, png, &width, &height));
+    const int64_t w = part->width == -1 ? width - part->x : part->width;
+    const int64_t h = part->height == -1 ? height - part->y : part->height;
+    if (part->x < 0 || part->y < 0 || w < 1 || h < 1 || w > width - part->x
+            || h > height - part->y) {
+        return mmresult_ex(kError, "Coordinates");
+    }
+    if (w > WINDOW_MAX_WIDTH || h > WINDOW_MAX_HEIGHT) return kImageTooLarge;
+
+    ON_FAILURE_RETURN(sprite ? graphics_sprite_create(id, w, h) : graphics_buffer_create(id, w, h));
+    MmSurface *surface = &graphics_surfaces[id];
+    MmResult result = kOk;
+    if (png) {
+        result = image_read_png_part(surface, _filename, part->x, part->y, part);
+    } else {
+        result = image_load_bmp(surface, _filename, -part->x, -part->y);
+        // Black is 0, as RGB() makes it, and with that the transparent colour of a sprite.
+        for (size_t i = 0; SUCCEEDED(result) && i < (size_t) w * h; ++i) {
+            const uint32_t colour = surface->pixels[i] & 0xFFFFFF;
+            surface->pixels[i] = colour ? (colour | 0xFF000000) : RGB_BLACK;
+        }
+    }
+    if (FAILED(result)) (void) graphics_surface_destroy(surface);
+    return result;
 }
 
 MmResult image_save_bmp(MmSurface *surface, char *filename, BmpFormat format, int x, int y,
