@@ -85,15 +85,19 @@ Language features both machines have and a program may use anywhere.
 
 ## 0.9: sound, mouse and controllers
 
-- [ ] Playing samples, and sound effects that loop and change while they play, such as an engine that follows its revs.
-- [ ] Music: MIDI files and notes, played by a synthesizer in software, as on the Colour Maximite 2.
-- [ ] The BBC Micro's sound commands, and speech.
-- [ ] The mouse in the graphics window, with buttons, sliders, lists, text boxes and the other GUI controls.
-- [ ] Game controllers such as the Nunchuk.
+- [x] Playing samples, and sound effects that loop and change while they play, such as an engine that follows its revs. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
+- [x] Music: MIDI files and notes, played by a synthesizer in software, as on the Colour Maximite 2. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
+- [x] The BBC Micro's sound commands. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
+- [x] The mouse in the graphics window, with buttons, sliders, lists, text boxes and the other GUI controls. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
+- [x] Game controllers read as a Nunchuk. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
+- [x] The commands, functions and options of version 8 that still answered `Unimplemented`, speech aside. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
+- [x] Neural networks trained on a PC (`NN`), and a folder kept in step with GitHub (`GIT`). ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
+- [x] A compiler: `OPTION COMPILE` makes programs faster. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
+- [x] Peter Mather's published programs run here and compared. ([0.9.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.0))
 
 ## 1.0: MMBasic version 8
 
-MMB4M 1.0 stands where MMBasic version 8 stands.
+MMB4M 1.0 stands where MMBasic version 8 stands, and comes only when everything has been checked and works. Until then versions stay at 0.9. What version 8 adds in the meantime is added here.
 
 - [ ] Everything above tried out, and what could not be tried named.
 
@@ -102,7 +106,7 @@ MMB4M 1.0 stands where MMBasic version 8 stands.
 Ideas that are not decided yet.
 
 - [ ] Limits of a chosen PicoMite model, so a program written for it runs into the same limits on the Mac.
-- [ ] A compiler, if it makes programs faster than the interpreter at its fastest.
+- [ ] Speech, if a speech program with a licence that allows it is found. The one the Colour Maximite 2 uses carries none.
 
 ## Not planned
 
