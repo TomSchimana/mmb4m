@@ -76,7 +76,8 @@ static size_t spbmp_file_write_cb(void *file, const void *buffer, size_t size, s
 
 static SpColourArgb spbmp_get_pixel_cb(int x, int y, void *userdata) {
     MmGraphicsColour colour = RGB_BLACK;
-    assert(graphics_get_pixel((MmSurface *) userdata, x, y, &colour) == kOk);
+    // Not inside an assert(): a release build leaves out what is in one.
+    (void) graphics_get_pixel((MmSurface *) userdata, x, y, &colour);
     return colour >= 0 ? (SpColourArgb) colour : (SpColourArgb) RGB_BLACK;
 }
 
