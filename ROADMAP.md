@@ -70,45 +70,32 @@ Language features both machines have and a program may use anywhere.
 - [x] Flood fill, curves, and drawing that combines with what is on the screen. ([0.6.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.6.0))
 - [x] Loading fonts and GIF images. ([0.6.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.6.0))
 
-## 0.7: sound and music
+## 0.7: screens, graphics and tools
+
+- [x] Text screens with windows and panels, in the terminal and in the graphics window. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] Turtle graphics. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] The 3D engine, for programs that draw and move solid objects. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] Tile maps and the raycaster. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] Framebuffer effects: rows and columns shifted each on its own, a picture turned and zoomed, a floor in perspective. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] Colour palettes, and the Colour Maximite 2's pages, its transparent colour and its framebuffer larger than the screen. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] The editor's newer features, online help and a file manager. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] File transfer over the terminal and the serial ports. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] Saving the screen as a PNG file, also with a key. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+- [x] Astronomy: where the sun, the moon and the planets are, and the Mandelbrot set. ([0.7.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.7.0))
+
+## 0.9: sound, mouse and controllers
 
 - [ ] Playing samples, and sound effects that loop and change while they play, such as an engine that follows its revs.
 - [ ] Music: MIDI files and notes, played by a synthesizer in software, as on the Colour Maximite 2.
-- [ ] The BBC Micro's sound commands.
-- [ ] Speech.
-
-## 0.8: mouse and controls
-
-Programs can be operated with the mouse.
-
-- [ ] The mouse in the graphics window.
-- [ ] Buttons, sliders, lists, text boxes and the other GUI controls.
-
-## 0.9: text screens and turtle graphics
-
-- [ ] Text screens with windows and panels, in the terminal and in the graphics window.
-- [ ] Turtle graphics.
-
-## 0.10: 3D graphics, tile maps, the raycaster and framebuffer effects
-
-- [ ] The 3D engine, for programs that draw and move solid objects.
-- [ ] Tile maps and the raycaster.
-- [ ] Framebuffer effects: rows and columns shifted each on its own, a picture turned and zoomed, a floor in perspective.
-
-## 0.11: programs for one machine
-
-Programs written for a particular machine run unchanged.
-
-- [ ] Colour palettes.
-- [ ] The Colour Maximite 2's pages, its transparent colour and its framebuffer larger than the screen.
+- [ ] The BBC Micro's sound commands, and speech.
+- [ ] The mouse in the graphics window, with buttons, sliders, lists, text boxes and the other GUI controls.
 - [ ] Game controllers such as the Nunchuk.
 
-## 0.12: tools and extras
+## 1.0: MMBasic version 8
 
-- [ ] The editor's newer features, online help and a file manager.
-- [ ] File transfer over the serial ports.
-- [ ] Saving the screen as a PNG file, also with a key.
-- [ ] Astronomy: where the sun, the moon and the planets are, and the Mandelbrot set.
+MMB4M 1.0 stands where MMBasic version 8 stands.
+
+- [ ] Everything above tried out, and what could not be tried named.
 
 ## Under consideration
 
