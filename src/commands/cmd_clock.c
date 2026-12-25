@@ -70,10 +70,11 @@ static const char *clock_value(void) {
 
 /**
  * Moves the clock so that it reads the local time in tm, at the start of its
- * second as a board does; clock_ns is the reading tm was made from. Outside
+ * second as a board does, or with keep_fraction where it is in the running
+ * second; clock_ns is the reading tm was made from. Outside
  * what the clock can show, the error is 'invalid'.
  */
-static void clock_set(struct tm *tm, int64_t clock_ns, const char *invalid) {
+static void clock_set(struct tm *tm, int64_t clock_ns, bool keep_fraction, const char *invalid) {
     tm->tm_isdst = -1;
     errno = 0;
     const time_t wanted = mktime(tm);
@@ -81,7 +82,8 @@ static void clock_set(struct tm *tm, int64_t clock_ns, const char *invalid) {
         error_throw_legacy(invalid);
     }
     const int64_t wanted_s = (int64_t) wanted;  // the macro takes one term
-    mmtime_move_clock_ns(SECONDS_TO_NANOSECONDS(wanted_s) - clock_ns);
+    const int64_t fraction_ns = keep_fraction ? clock_ns % SECONDS_TO_NANOSECONDS(1) : 0;
+    mmtime_move_clock_ns(SECONDS_TO_NANOSECONDS(wanted_s) + fraction_ns - clock_ns);
 }
 
 /** DATE$ = "dd-mm-yy[yy]" or "yyyy-mm-dd", with - or / between. */
@@ -111,7 +113,9 @@ void cmd_date(void) {
     tm.tm_mday = dd;
     tm.tm_mon = mm - 1;
     tm.tm_year = yy - 1900;
-    clock_set(&tm, clock_ns, "Year is not valid");
+    // fixed in CMM2 3e62082
+    // A new date leaves the time alone, the fraction of the second included.
+    clock_set(&tm, clock_ns, true, "Year is not valid");
 }
 
 /** TIME$ = "hh[:mm[:ss]]", or TIME$ = n to move the clock by n seconds. */
@@ -146,5 +150,5 @@ void cmd_time(void) {
     tm.tm_hour = h;
     tm.tm_min = m;
     tm.tm_sec = sec;
-    clock_set(&tm, clock_ns, "Invalid time");
+    clock_set(&tm, clock_ns, false, "Invalid time");
 }
