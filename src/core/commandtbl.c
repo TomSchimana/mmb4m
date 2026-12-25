@@ -262,7 +262,7 @@ const struct s_tokentbl commandtbl[] = {
     { "End Type",       T_CMD,              0, cmd_end_type },
     { "Fill",           T_CMD,              0, cmd_fill },
     { "FM",             T_CMD,              0, cmd_unimplemented },
-    { "Frame",          T_CMD,              0, cmd_unimplemented },
+    { "Frame",          T_CMD,              0, cmd_frame },
     { "Help",           T_CMD,              0, cmd_unimplemented },
     { "Keyboard",       T_CMD,              0, cmd_unimplemented },
     { "Library",        T_CMD,              0, cmd_library },

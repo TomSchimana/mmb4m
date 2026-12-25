@@ -75,6 +75,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/parse.h"
 #include "common/path.h"
 #include "common/program.h"
+#include "commands/cmd_frame.h"
 #include "common/prompt.h"
 #include "common/streamio.h"
 #include "common/utility.h"
@@ -436,6 +437,7 @@ static void handle_exit(void) {
     keybuf_term();
     // So does the thread that times the background tasks.
     perform_background_tasks_term();
+    frame_reset();  // a FRAME may have left the cursor hidden
     ON_FAILURE_LOG(console_term());
 }
 

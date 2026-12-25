@@ -214,6 +214,7 @@ void cmd_sql(void);
 void sql_close(void);
 void cmd_struct(void);
 void cmd_thread(void);
+void cmd_frame(void);
 void cmd_turtle(void);
 void error_if_unimplemented(const char *p, const char *command, const char *const *names);
 void cmd_unsupported(void);
