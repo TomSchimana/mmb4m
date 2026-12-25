@@ -78,7 +78,7 @@ static void library_path(char *path) {
 }
 
 /** Reads a whole text file into malloc()ed memory, each file ending with a new line; NULL if there is none. */
-static char *library_read(const char *path) {
+char *program_read_text(const char *path) {
     FILE *f = fopen(path, "rb");
     if (!f) return NULL;
     size_t size = 0, capacity = 4096;
@@ -120,13 +120,8 @@ static MmResult library_write(const char *text) {
     return result;
 }
 
-/** LIBRARY SAVE: the program in memory is added to the library, and is then gone. */
-static void library_save(void) {
-    if (CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
-    if (*ProgMemory != T_NEWLINE) error_throw_ex(kError, "Nothing to save");
-    char path[PATH_MAX];
-    library_path(path);
-    char *text = library_read(path);
+/** Adds the program in memory to 'text', malloc()ed or NULL, one line after the other; NULL if there is no memory. */
+char *program_add_text(char *text) {
     size_t size = text ? strlen(text) : 0;
     char b[STRINGSIZE * 2];
     for (const char *q = ProgMemory; !(q[0] == 0 && q[1] == 0) && q != program_library_start; ) {
@@ -145,7 +140,7 @@ static void library_save(void) {
         char *grown = (char *) realloc(text, size + len + 2);
         if (!grown) {
             free(text);
-            ON_FAILURE_ERROR(kOutOfMemory);
+            return NULL;
         }
         text = grown;
         memcpy(text + size, b, len);
@@ -153,6 +148,17 @@ static void library_save(void) {
         text[size++] = '\n';
         text[size] = '\0';
     }
+    return text;
+}
+
+/** LIBRARY SAVE: the program in memory is added to the library, and is then gone. */
+static void library_save(void) {
+    if (CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
+    if (*ProgMemory != T_NEWLINE) error_throw_ex(kError, "Nothing to save");
+    char path[PATH_MAX];
+    library_path(path);
+    char *text = program_add_text(program_read_text(path));
+    const size_t size = text ? strlen(text) : 0;
     const MmResult result = text ? library_write(text) : kError;
     free(text);
     ON_FAILURE_ERROR(result);
@@ -178,7 +184,7 @@ static void library_list(const char *p, bool all) {
         char path[PATH_MAX];
         if (count) strcpy(path, program_library_ram[i]);
         else library_path(path);
-        char *text = library_read(path);
+        char *text = program_read_text(path);
         if (!text) break;
         char *copy = (char *) GetTempMemory(strlen(text) + 1);  // a break in the list must not lose it
         strcpy(copy, text);
@@ -205,7 +211,7 @@ static void library_disk(const char *p, bool load) {
     char *filename = GetTempStrMemory(), path[PATH_MAX];
     ON_FAILURE_ERROR(parse_filename(p, filename, STRINGSIZE));
     library_path(path);
-    char *text = library_read(load ? filename : path);
+    char *text = program_read_text(load ? filename : path);
     if (!text) {
         if (load) ON_FAILURE_ERROR(kFileNotFound);
         error_throw_ex(kError, "No library to store");
@@ -273,7 +279,7 @@ static void library_load(const char *p) {
     if (!ram) {
         size_t size = 0;
         for (int i = 0; i < count; i++) {
-            char *more = library_read(files[i]);
+            char *more = program_read_text(files[i]);
             char *grown = more ? (char *) realloc(text, size + strlen(more) + 1) : NULL;
             if (!grown) {
                 free(text);
@@ -287,7 +293,7 @@ static void library_load(const char *p) {
         }
         char path[PATH_MAX];
         library_path(path);
-        char *old = library_read(path);
+        char *old = program_read_text(path);
         const bool same = old && strcmp(old, text) == 0;
         const bool other = old && *old;
         free(old);

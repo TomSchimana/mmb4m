@@ -203,6 +203,9 @@ void cmd_end_library(void);
 void cmd_chain(void);
 void cmd_var(void);
 void cmd_end_type(void);
+void cmd_ram(void);
+/** The number of the slot the program runs from, 0 for none: MM.INFO(FLASH). */
+int cmd_flash_running_slot(void);
 void cmd_sql(void);
 /** Closes the database, if one is open. */
 void sql_close(void);

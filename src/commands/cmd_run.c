@@ -247,6 +247,26 @@ void cmd_run_again(void) {
     run_program(filename, mmb_options.simulate, NULL);
 }
 
+/** Runs another program with the global variables of this one. */
+static void chain_program(const char *filename, OptionsSimulate simulate) {
+    if (ExecDepth > 1 && CurrentLinePtr) {
+        error_throw_ex(kError, "CHAIN is not possible in a FUNCTION");
+        return;
+    }
+    static Context *context = NULL;  // Static, so that an error in the next program's text does not lose it.
+    ON_FAILURE_ERROR(context_save(&context, true));
+    run_program(filename, simulate, context);
+    context_free(&context);
+}
+
+/** Runs the program in a slot, FLASH RUN and RAM RUN, or chains to it. */
+void cmd_run_slot(const char *path, bool chain) {
+    thread_main_only();
+    *cmd_run_args = '\0';
+    if (chain) chain_program(path, mmb_options.simulate);
+    else run_program(path, mmb_options.simulate, NULL);
+}
+
 /**
  * CHAIN file$ [, cmdline$], as in version 8: runs another program with the
  * global variables of this one. A variable of a structure keeps the number of
@@ -254,20 +274,13 @@ void cmd_run_again(void) {
  */
 void cmd_chain(void) {
     thread_main_only();
-    if (ExecDepth > 1 && CurrentLinePtr) {
-        error_throw_ex(kError, "CHAIN is not possible in a FUNCTION");
-        return;
-    }
     OptionsSimulate simulate = kSimulateUnspecified;
     char filename[STRINGSIZE];
     ON_FAILURE_ERROR(cmd_run_parse_args(cmdline, &simulate, filename, cmd_run_args));
     if (!*filename) ERROR_SYNTAX;
     if (simulate == kSimulateUnspecified) simulate = mmb_options.simulate;
 
-    static Context *context = NULL;  // Static, so that an error in the next program's text does not lose it.
-    ON_FAILURE_ERROR(context_save(&context, true));
-    run_program(filename, simulate, context);
-    context_free(&context);
+    chain_program(filename, simulate);
 }
 
 void cmd_run(void) {

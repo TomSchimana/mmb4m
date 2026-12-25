@@ -1039,6 +1039,10 @@ void fun_mminfo(void) {
         mminfo_filesize(p);
     } else if ((p = checkstring(ep, "FLASH ADDRESS"))) {
         mminfo_flash_address(p);
+    } else if ((p = checkstring(ep, "FLASH"))) {
+        if (!parse_is_end(p)) ERROR_SYNTAX;
+        g_integer_rtn = cmd_flash_running_slot();
+        g_rtn_type = T_INT;
     } else if ((p = checkstring(ep, "FONT ADDRESS"))) {
         mminfo_font_address(p, false);
     } else if ((p = checkstring(ep, "FONT POINTER"))) {
@@ -1135,7 +1139,7 @@ void fun_mminfo(void) {
     } else {
         // Version 8's selectors not built yet.
         static const char *const unimplemented[] = {
-            "BBC BUFFER", "DISPLAY", "FLASH", "FRAMEBUFFER", "FRAMEH", "FRAMEV", "MAX PAGES",
+            "BBC BUFFER", "DISPLAY", "FRAMEBUFFER", "FRAMEH", "FRAMEV", "MAX PAGES",
             "PAGE ADDRESS", "SAMPLE PLAYING", "SEARCH PATH", "TILE HEIGHT", "WRITE PAGE", NULL };
         error_if_unimplemented(ep, "MM.INFO(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("MM.INFO");

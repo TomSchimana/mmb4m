@@ -272,7 +272,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Map(",           T_CMD | T_FUN,      0, cmd_unimplemented },
     { "Map",            T_CMD,              0, cmd_unimplemented },
     { "Mouse",          T_CMD,              0, cmd_unimplemented },
-    { "Ram",            T_CMD,              0, cmd_unimplemented },
+    { "Ram",            T_CMD,              0, cmd_ram },
     { "Ray",            T_CMD,              0, cmd_unimplemented },
     { "Refresh",        T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
     { "Slew",           T_CMD,              0, cmd_unimplemented },

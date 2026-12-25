@@ -42,9 +42,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "error.h"
+#include "file.h"
 #include "flash.h"
 #include "streamio.h"
 #include "utility.h"
@@ -53,6 +57,35 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 static bool flash_initialised = false;
 
 static char* flash_slots[FLASH_NUM_SLOTS];
+static bool flash_slot_read[FLASH_NUM_SLOTS];  // has its file been read into memory ?
+
+static MmResult flash_slot_path(unsigned index, char *path, size_t sz) {
+    char name[16];
+    snprintf(name, sizeof(name), "flash%u.bin", index + 1);
+    ON_FAILURE_RETURN(file_get_config_dir(path, sz));
+    return file_append_path(path, name, sz);
+}
+
+int flash_data_size(unsigned index) {
+    char path[STRINGSIZE];
+    if (index >= FLASH_NUM_SLOTS || FAILED(flash_slot_path(index, path, sizeof(path)))) return 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    (void) fseek(f, 0, SEEK_END);
+    const long size = ftell(f);
+    fclose(f);
+    return size > 0 ? (int) size : 0;
+}
+
+MmResult flash_erase(unsigned index) {
+    char path[STRINGSIZE];
+    if (index >= FLASH_NUM_SLOTS) return kFlashInvalidIndex;
+    ON_FAILURE_RETURN(flash_slot_path(index, path, sizeof(path)));
+    errno = 0;
+    if (remove(path) != 0 && errno != ENOENT) return errno;
+    if (flash_initialised) memset(flash_slots[index], 0xFF, FLASH_SLOT_SIZE);
+    return kOk;
+}
 
 MmResult flash_init() {
     if (flash_initialised) return kOk;
@@ -75,6 +108,7 @@ MmResult flash_term() {
     if (!flash_initialised) return kOk;
     for (size_t i = 0; i < FLASH_NUM_SLOTS; ++i) {
         free(flash_slots[i]);
+        flash_slot_read[i] = false;
     }
     flash_initialised = false;
     return kOk;
@@ -83,12 +117,23 @@ MmResult flash_term() {
 MmResult flash_get_addr(unsigned index, char **addr) {
     if (!flash_initialised) return kFlashModuleNotInitialised;
     if (index >= FLASH_NUM_SLOTS) return kFlashInvalidIndex;
+    if (!flash_slot_read[index]) {
+        char path[STRINGSIZE];
+        ON_FAILURE_RETURN(flash_slot_path(index, path, sizeof(path)));
+        memset(flash_slots[index], 0xFF, FLASH_SLOT_SIZE);
+        FILE *f = fopen(path, "rb");
+        if (f) {
+            (void) fread(flash_slots[index], 1, FLASH_SLOT_SIZE, f);
+            fclose(f);
+        }
+        flash_slot_read[index] = true;
+    }
     *addr = flash_slots[index];
     return kOk;
 }
 
 MmResult flash_disk_load(unsigned index, const char *filename, bool overwrite) {
-    // TODO: overwrite / already programmed.
+    (void) overwrite;  // cmd_flash.c has looked
     if (!flash_initialised) return kFlashModuleNotInitialised;
     if (index >= FLASH_NUM_SLOTS) return kFlashInvalidIndex;
     int fnbr = streamio_find_free();
@@ -103,6 +148,14 @@ MmResult flash_disk_load(unsigned index, const char *filename, bool overwrite) {
         if (count == (size_t) size) {
             // Pad with 0xFF.
             for (size_t i = count; i < FLASH_SLOT_SIZE; ++i) flash_slots[index][i] = 0xFF;
+            flash_slot_read[index] = true;
+            char path[STRINGSIZE];
+            result = flash_slot_path(index, path, sizeof(path));
+            errno = 0;
+            FILE *f = SUCCEEDED(result) ? fopen(path, "wb") : NULL;
+            bool ok = f && fwrite(flash_slots[index], 1, count, f) == count;
+            if (f) ok = (fclose(f) == 0) && ok;
+            if (SUCCEEDED(result) && !ok) result = errno ? errno : kError;
         } else {
             result = INTERNAL_FAULT;
         }

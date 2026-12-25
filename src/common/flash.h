@@ -55,6 +55,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 MmResult flash_init();
 MmResult flash_term();
 MmResult flash_get_addr(unsigned index, char **addr);
+/** Forgets the data FLASH DISK LOAD put into a slot. */
+MmResult flash_erase(unsigned index);
+
+/** The bytes FLASH DISK LOAD put into a slot, 0 for none. */
+int flash_data_size(unsigned index);
+
+/** The data is kept in the file flash1.bin and so on in MMBasic's directory, where a board uses its flash. */
 MmResult flash_disk_load(unsigned index, const char *filename, bool overwrite);
 
 #endif // #if !defined(MMB4L_FLASH)
