@@ -96,8 +96,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define error error_throw_legacy
 
 // fixed in PicoMite f118978
-// An expression nested past the C stack is an error, not a crash: getvalue()
-// stops this far short of the end of the stack.
+// An expression nested past the C stack is an error, not a crash: evaluate(),
+// through which each bracket, index and argument goes, stops this far short of
+// the end of the stack.
 #define STACK_MARGIN (512 * 1024)
 static uintptr_t stack_floor = 0;
 static uintptr_t main_floor = 0;
@@ -1545,6 +1546,8 @@ const char *evaluate(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, int *
     int t = *ta;
     char *s = NULL;
 
+    if ((uintptr_t)__builtin_frame_address(0) < stack_floor) error("Stack overflow");
+
     p = getvalue(p, fa, ia, &s, &o, &t);                            // get the left hand side of the expression, the operator is returned in o
     while(o != E_END) p = doexpr(p, fa, ia, &s, &o, &t);            // get the right hand side of the expression and evaluate the operator in o
 
@@ -1804,8 +1807,6 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
     int t = T_NOTYPE;
     const char *tp;
     int i;
-
-    if ((uintptr_t)__builtin_frame_address(0) < stack_floor) error("Stack overflow");
 
     skipspace(p);
     if (*p >= C_BASETOKEN) { //don't waste time if not a built-in function
