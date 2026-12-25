@@ -50,19 +50,19 @@ A program written for version 8 should run, or say clearly why it cannot, instea
 
 Language features both machines have and a program may use anywhere.
 
-- [ ] User-defined types and structures.
-- [ ] Arrays with a single element, and functions that return arrays.
-- [ ] Regular expressions in string searches.
-- [ ] Starting another program with the variables kept, and saving variables to restore them later.
-- [ ] `ON ERROR RESTART`.
-- [ ] Libraries: a program loads its own library of subroutines before it starts, as Peter Mather's recent games do.
-- [ ] Copying and deleting several files at once.
+- [x] User-defined types and structures. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
+- [x] Arrays with a single element, and functions that return arrays. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
+- [x] Regular expressions in string searches. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
+- [x] Starting another program with the variables kept, and saving variables to restore them later. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
+- [x] `ON ERROR RESTART`. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
+- [x] Libraries: a program loads its own library of subroutines before it starts, as Peter Mather's recent games do. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
+- [x] Copying and deleting several files at once. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
 
 ## 0.5: the language, part two: threads, databases, program slots
 
-- [ ] Subroutines that run as threads alongside the main program.
-- [ ] SQL databases.
-- [ ] Program and memory slots, kept in files.
+- [x] Subroutines that run as threads alongside the main program. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
+- [x] SQL databases. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
+- [x] Program and memory slots, kept in files. ([0.5.0](https://github.com/TomSchimana/mmb4m/releases/tag/v0.5.0))
 
 ## 0.6: images and drawing
 
