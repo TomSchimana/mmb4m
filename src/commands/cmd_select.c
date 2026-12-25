@@ -51,7 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  * Note that 'SELECT CASE' is a single command token.
  */
 void cmd_select(void) {
-    const char *rp = NULL, *SaveCurrentLinePtr;
+    const char *SaveCurrentLinePtr;
     MMFLOAT f = 0.0;
     MMINTEGER i64 = 0;
     char s[STRINGSIZE] = { '\0' };
@@ -75,6 +75,10 @@ void cmd_select(void) {
     // Now search through the program looking for a matching END SELECT statement
     // i tracks the nesting level of any nested SELECT CASE commands
     SaveCurrentLinePtr = CurrentLinePtr;                            // save where we are because we will have to fake CurrentLinePtr to get errors reported correctly
+    // fixed in PicoMite e3298b9; here the statements of a CASE also keep its line
+    // The check for IS put its result, mostly NULL, into SaveCurrentLinePtr: an error on the line
+    // of the CASE that matched named no line.
+    const char *rp = CurrentLinePtr;                                // the line of 'p'
     int i = 1;
     const char *p = nextstmt;
     while(1) {
@@ -106,15 +110,16 @@ void cmd_select(void) {
                 // check for CASE IS,  eg  CASE IS > 5  -or-  CASE > 5  and process it if it is
                 // an operator can be >, <>, etc but it can also be a prefix + or - so we must not catch them
                 FunctionToken funtok = tokentbl_peek(p);
+                const char *is = checkstring(p, "IS");
                 if (
-                    (SaveCurrentLinePtr = checkstring(p, "IS")) ||
+                    is ||
                     (
                         (tokentype(funtok) & T_OPER) &&
                         funtok != tokenADD &&
                         funtok != tokenSUBTRACT
                     )
                 ) {
-                    if(SaveCurrentLinePtr) p += 2;                  // step over the IS keyword
+                    if(is) p += 2;                                  // step over the IS keyword
                     skipspace(p);
                     FunctionToken o = tokentbl_read(&p);            // get the operator
                     if (!(tokentype(o) & T_OPER)) ERROR_SYNTAX;
@@ -126,7 +131,7 @@ void cmd_select(void) {
                     if(i64t) {                                      // evaluates to true
                         skipelement(p);
                         nextstmt = p;
-                        CurrentLinePtr = SaveCurrentLinePtr;
+                        CurrentLinePtr = rp;
                         return;                                     // if we have a match just return to the interpreter and let it execute the code
                     } else {                                        // evaluates to false
                         skipspace(p);
@@ -145,7 +150,7 @@ void cmd_select(void) {
                     if(((type & T_NBR) && f >= ft && f <= ftt) || ((type & T_INT) && i64 >= i64t && i64 <= i64tt) || (((type & T_STR) && Mstrcmp(s, st) >= 0) && (Mstrcmp(s, stt) <= 0))) {
                         skipelement(p);
                         nextstmt = p;
-                        CurrentLinePtr = SaveCurrentLinePtr;
+                        CurrentLinePtr = rp;
                         return;                                     // if we have a match just return to the interpreter and let it execute the code
                     } else {
                         skipspace(p);
@@ -157,7 +162,7 @@ void cmd_select(void) {
                 if (((type & T_NBR) && f == ft) || ((type & T_INT) && i64 == i64t) || ((type & T_STR) && Mstrcmp(s, st) == 0)) {
                     skipelement(p);
                     nextstmt = p;
-                    CurrentLinePtr = SaveCurrentLinePtr;
+                    CurrentLinePtr = rp;
                     return;                                         // if we have a match just return to the interpreter and let it execute the code
                 }
                 skipspace(p);
@@ -173,7 +178,7 @@ void cmd_select(void) {
             checkend(p);
             skipelement(p);
             nextstmt = p;
-            CurrentLinePtr = SaveCurrentLinePtr;
+            CurrentLinePtr = rp;
             return;
         }
 
@@ -186,7 +191,7 @@ void cmd_select(void) {
             // found our matching END SELECT stmt. Continue with the statement after it
             skipelement(p);
             nextstmt = p;
-            CurrentLinePtr = SaveCurrentLinePtr;
+            CurrentLinePtr = rp;
             return;
         }
     }
