@@ -51,7 +51,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/structs.h"
 #include "../core/tokentbl.h"
 
-static const char *SetValue(const char *p, int t, void *v) {
+/** Evaluates an initial value into v; 'size' is the most characters a string there holds. */
+static const char *SetValue(const char *p, int t, void *v, int size) {
     MMFLOAT f = 0.0;
     MMINTEGER i64 = 0;
     char *s = NULL;
@@ -60,6 +61,8 @@ static const char *SetValue(const char *p, int t, void *v) {
     strcpy(TempCurrentSubFunName, CurrentSubFunName);               // save the current sub/fun name
     if(t & T_STR) {
         p = evaluate(p, &f, &i64, &s, &t, true);
+        // fixed in PicoMite 9749c83
+        if (*(unsigned char *) s > size) error_throw_legacy("String too long");
         Mstrcpy(v, s);
     }
     else if(t & T_NBR) {
@@ -202,7 +205,7 @@ void cmd_dim(void) {
                         }
                         do {
                             p++;                                    // step over the opening bracket or terminating comma
-                            p = (char *) SetValue(p, type, v);
+                            p = (char *) SetValue(p, type, v, vartbl[VIndexSave].size);
                             if(type & T_STR) v = (char *)v + vartbl[VIndexSave].size + 1;
                             if(type & T_NBR) v = (char *)v + sizeof(MMFLOAT);
                             if(type & T_INT) v = (char *)v + sizeof(MMINTEGER);
@@ -211,7 +214,7 @@ void cmd_dim(void) {
                         if(*p != ')') error_throw_legacy("Number of initialising values");
                         if(j != 0) error_throw_legacy("Number of initialising values");
                     } else
-                        SetValue(p, type, v);
+                        SetValue(p, type, v, vartbl[VIndexSave].size);
                 }
                 type = ImpliedType;
             } else {
