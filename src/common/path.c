@@ -376,7 +376,7 @@ try_again:
             }
 
             // Handle edge case of a symbolic link to root.
-            if (*psrc == '/' && *(safe_dst.pos - 1) == '/')
+            if (*psrc == '/' && safe_dst.pos > safe_dst.base && *(safe_dst.pos - 1) == '/')
                 safe_buffer_inc_pos(&safe_dst, -1);
         }
         safe_buffer_write_char(&safe_dst, *psrc);
