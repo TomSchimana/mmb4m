@@ -39,6 +39,8 @@ F12        indent the program
 
 F12 leaves the lines inside a `/* */` comment as they are.
 
+Text you paste from another program goes in at the cursor in one piece, with its indents and line breaks.
+
 You edit the real file, and F1 writes it. `SAVE "other.bas"` writes a copy of the program under another name.
 
 ## Using your own editor instead
@@ -53,7 +55,7 @@ OPTION EDITOR NANO
 OPTION EDITOR INTERNAL
 ```
 
-The names that matter on a Mac are `INTERNAL`, `VIM`, `NANO`, `VSCODE` and `SUBLIME`; `ATOM`, `CODE`, `GEANY`, `GEDIT`, `LEAFPAD`, `VI` and `XED` are known too, most of them Linux editors. `DEFAULT` means `INTERNAL`. An editor that is not in the list is given as a string, which is run as a shell command: `${file}` becomes the filename, already quoted, and `${line}` the line to put the cursor on.
+The names that matter on a Mac are `INTERNAL`, `VIM`, `NANO`, `VSCODE` and `SUBLIME`; `ATOM`, `CODE`, `GEANY`, `GEDIT`, `LEAFPAD`, `VI` and `XED` are known too, most of them Linux editors. `DEFAULT` means `INTERNAL`, on Linux too. An editor that is not in the list is given as a string, which is run as a shell command: `${file}` becomes the filename, already quoted, and `${line}` the line to put the cursor on.
 
 - **vim** ships with macOS: `OPTION EDITOR VIM`.
 - **nvim** from Homebrew, `brew install neovim`, then the string above.

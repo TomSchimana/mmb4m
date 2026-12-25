@@ -2,7 +2,9 @@
 
 # Building MMB4M
 
-Binaries come with each release; this is for building it yourself.
+Each release has the program ready for your Mac. This page is for building it yourself, on a Mac or on Linux.
+
+## On a Mac
 
 ```sh
 make                 # Apple Silicon
@@ -18,6 +20,17 @@ The binary lands in `bin/mmbasic`. Everything in between lands in `build/` and c
 - a network connection the first time, to fetch SDL2
 
 SDL2 is compiled in; the binary depends on nothing beyond macOS.
+
+## On Linux
+
+You need gcc, g++, make and the development files of SDL2. On Debian and Ubuntu:
+
+```sh
+sudo apt install gcc g++ make libsdl2-dev
+make
+```
+
+On Arch it is `sudo pacman -S gcc make sdl2-compat`, on Fedora `sudo dnf install gcc gcc-c++ make SDL2-devel`. The binary lands in `bin/mmbasic` here too, and uses the SDL2 of your system.
 
 ## Building for Intel
 

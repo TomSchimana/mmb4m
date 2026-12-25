@@ -6,8 +6,6 @@ Defects in the current version, and what has not been tested. What a Mac does di
 
 ## Defects
 
-- Text of several lines pasted into the editor (`EDIT`) loses characters: after Enter the editor draws the whole screen and drops what arrives meanwhile. A single line pastes whole, and typing by hand is not affected. Paste a whole program with `AUTOSAVE "name.bas"` instead, which takes it without loss; F1 ends it. Found in MMB4M 0.1.4; the defect is in MMB4L up to v0.8-alpha.2, commit b304db9, and every MMB4M version has it
-
 - `TAB()` counts a wide character, such as a Chinese, Japanese or Korean character or an emoji, as one column, while a terminal shows it in two, so what follows lands one column further right for each. Letters such as umlauts (ä, ö, ü) count right. Found in MMB4M 0.2.1
 
 - `DIM s AS STRING LENGTH 20` gives `s` the full 255 characters: a `LENGTH` after the type has no effect, as on the PicoMite, the Colour Maximite 2 and MMBasic for Windows, whose programs write it that way. Write `DIM s LENGTH 20 AS STRING` for the limit to apply

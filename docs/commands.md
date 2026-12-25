@@ -63,7 +63,7 @@ Untested on a Mac.
 
 ## What the interpreter knows about itself
 
-`MM.INFO(ARCH)` answers `macOS arm64` or `macOS x86_64`. `MM.INFO$(DEVICE)` answers `MMB4L`, or the simulated device when started with `-s`. `MM.INFO$(DEVICE X)` gives the real device even while simulating another one.
+`MM.INFO(ARCH)` answers `macOS arm64` or `macOS x86_64`. `MM.INFO$(DEVICE)` answers `MMB4M` on a Mac and `MMB4L` on Linux, or the simulated device when started with `-s`. `MM.INFO$(DEVICE X)` gives the real device even while simulating another one. A program written for MMBasic for Linux asks for `MMB4L`: if it has that name in a string and not `MMB4M`, it gets `MMB4L` on a Mac too.
 
 `MM.VER` is an integer here, not a float, so a comparison against a decimal fails. It carries MMB4M's own version, as `MM.INFO(VERSION)` does, not the version of the MMBasic for Linux release underneath; the changelog records that.
 

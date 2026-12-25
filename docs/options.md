@@ -20,6 +20,8 @@ Most of `OPTION` behaves as the PicoMite manual says. These are the ones that ma
 
 `OPTION AUTORUN ON` runs `AUTORUN.BAS` from MMBasic's directory (see [Running MMB4M](running.md)) whenever you start `mmbasic` without a program, as a Colour Maximite 2 does when it is switched on. `OPTION AUTORUN OFF` stops it. A flash slot's number, which a PicoMite takes in its place, answers `Not supported on this platform`.
 
+`OPTION ERROR CONTINUE` lets a program go on after a file error, see [Differences](differences.md). `OPTION ERROR ABORT` is the usual way.
+
 `OPTION AUDIO OFF` silences everything. Audio interrupts stop firing with it. `OPTION AUDIO` with pins answers `Not supported on this platform`. `MM.INFO(OPTION AUDIO)` answers `DAC` under `-s CMM2`, `PWM` under the PicoMite devices and 0 or 1 otherwise.
 
 `OPTION DEFAULT COLOURS fc [, bc]` sets the colours every program starts in, by name. `OPTION LOGGING ON` writes each error message to `log.txt` until the program ends. `OPTION CRLF CR`, `LF` or `CRLF` sets what Enter gives a program reading `INKEY$`, see [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).

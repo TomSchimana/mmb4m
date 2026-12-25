@@ -26,8 +26,16 @@ Sound and colour go through SDL, so they are close to the real devices but not i
 - A pixel has 32 bits here in every mode. `PEEK`, `POKE`, `MEMORY`, `LOAD DATA` and `SAVE DATA` translate at the addresses `MM.INFO(WRITEBUFF)` and `MM.INFO(PAGE ADDRESS n)` give, so a program sees the bits of its mode.
 - `GETSCANLINE`, `FRAMEBUFFER WAIT` and copies with `B` go by a clock of 60 frames a second, not by the display.
 - `RESOLUTION` and `OPTION PICOMITE` know 640 by 480 only.
-- `COPY A2B` and `COPY B2A` copy a file like `COPY`; there is one drive.
+- `COPY A2B` and `COPY B2A` copy a file like `COPY`. A name without a drive is one in the current folder.
 - `NN` runs models with 8-bit whole numbers, as on the Colour Maximite 2.
+
+## Drives and file names
+
+`A:/`, `B:/` and `C:/` are folders `A`, `B` and `C` in MMBasic's directory, see [Running MMB4M](running.md). `..` does not lead out of them. A drive in front of a full path in your own folder or in `/tmp`, such as `"A:" + CWD$`, still means that path, because programs for MMBasic for Linux write it that way. With `-s`, `CWD$`, `MM.INFO$(DIRECTORY)` and `FILES` name the drives as the machine does, `A:/games`. `DRIVE` does not change the folder you are in.
+
+A Mac's disk does not tell upper from lower case in a file name, and neither do the machines. Linux does. There, with `-s`, a file that is not found as written is looked for in the other case. If two names differ only in case, the one spelled as in your program comes first.
+
+After `OPTION ERROR CONTINUE`, as on the Colour Maximite 2, a program goes on after a file error and finds it in `MM.ERRNO` and `MM.ERRMSG$`. Every file command clears both first. Other errors still stop the program.
 
 ## Programs are files
 

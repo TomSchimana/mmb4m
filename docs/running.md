@@ -12,9 +12,11 @@ mmbasic -v                # version and copyright
 mmbasic -h                # all options
 ```
 
-`-s` takes one of these devices: `MMB4L`, the default, `MMB4W` for MMBasic for Windows, `CMM2` for the Colour Maximite 2, `PicoCalc`, `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB` and `GameMite`. `mmbasic -h` lists them too. What simulating a device brings back is on [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
+`-s` takes one of these devices: `MMB4M`, the default on a Mac, `MMB4L`, the default on Linux, `MMB4W` for MMBasic for Windows, `CMM2` for the Colour Maximite 2, `PicoCalc`, `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB` and `GameMite`. `mmbasic -h` lists them too. What simulating a device brings back is on [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
 
 Nothing is logged unless you ask. `-l Info` or `-l Debug` writes `mmb4l.log` into MMBasic's directory, described below. `MMDIR` in your environment does the same as `-d`.
+
+A program with a space in its name goes in quotes, `mmbasic "my game.bas"`. MMBasic for Windows' form `mmbasic prog.bas,text` works too.
 
 Programs open files by bare name, relative to the working directory.
 
@@ -48,7 +50,7 @@ ln -sfn "$PWD/bin/mmbasic" ~/bin/mmbasic
 
 ## Your settings
 
-MMBasic keeps its own things in one directory, `~/.config/mmbasic/`, or under `$XDG_CONFIG_HOME` if you set that: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration and an `AUTORUN.BAS` (see [Options](options.md)) live there too if you put them there. `LIBRARY SAVE` keeps the library there as `library.bas`, `VAR SAVE` the variables as `variables`, and the flash slots are `flash1.bas` to `flash3.bas`, with the data of `FLASH DISK LOAD` in `flash1.bin` to `flash3.bin`. The token for `GIT` is in `git-token`, see [Differences](differences.md). If you have a `~/.mmbasic/`, MMBasic uses that instead. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
+MMBasic keeps its own things in one directory, `~/.config/mmbasic/`, or under `$XDG_CONFIG_HOME` if you set that: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration and an `AUTORUN.BAS` (see [Options](options.md)) live there too if you put them there. `LIBRARY SAVE` keeps the library there as `library.bas`, `VAR SAVE` the variables as `variables`, and the flash slots are `flash1.bas` to `flash3.bas`, with the data of `FLASH DISK LOAD` in `flash1.bin` to `flash3.bin`. The folders `A`, `B` and `C` are the drives `A:/`, `B:/` and `C:/`, where a program written for a device keeps its files. The token for `GIT` is in `git-token`, see [Differences](differences.md). If you have a `~/.mmbasic/`, MMBasic uses that instead. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
 
 ## At the prompt
 
@@ -64,7 +66,7 @@ An expression typed at the prompt prints its result, as `CALC` does, and a line 
 
 ## Files
 
-`FM` opens the file manager, as on the PicoMite: two panels to open, run, edit, copy, move, rename and delete files, described in the [FM manual](https://github.com/UKTailwind/PicoMite/blob/main/docs/FM_User_Manual.md). It has no drives `A:`, `B:` and `C:`, no track lists and no MIDI. Before a file is replaced it asks: Y replaces it, N leaves it, A replaces all the rest, Esc stops.
+`FM` opens the file manager, as on the PicoMite: two panels to open, run, edit, copy, move, rename and delete files, described in the [FM manual](https://github.com/UKTailwind/PicoMite/blob/main/docs/FM_User_Manual.md). It shows folders, not the drives `A:`, `B:` and `C:`, and has no track lists and no MIDI. Before a file is replaced it asks: Y replaces it, N leaves it, A replaces all the rest, Esc stops.
 
 `ZMODEM SEND file$` and `ZMODEM RECEIVE` move files between MMBasic and a terminal program that speaks ZMODEM, such as Tera Term, and `XMODEM` does the same for one that speaks XMODEM.
 
