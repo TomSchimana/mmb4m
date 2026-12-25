@@ -745,7 +745,9 @@ void gui_set_state(int n, int state) {
 
 void gui_hide_all(void) {
     for (int n = 1; n <= gui_highest; ++n) {
-        if (gui_is_on_page(n)) gui_set_state(n, GUI_HIDDEN);
+        if (gui_is_on_page(n) && gui_surface(gui_controls[n]) == graphics_current) {
+            gui_set_state(n, GUI_HIDDEN);
+        }
     }
 }
 
@@ -1398,12 +1400,20 @@ static void gui_open(int n) {
     }
 }
 
-/** Whether the press is in the window of a control; only MMB4L has more than one. */
-static bool is_in_window(const GuiControl *c) {
+bool gui_is_mouse_on(const MmSurface *surface) {
     if (mmb_features.graphics_type != kGraphicsTypeMmb4l) return true;
     const MmSurface *screen = mouse_screen();
-    const MmSurface *surface = gui_surface(c);
     return surface && screen && (surface->type != kGraphicsWindow || surface == screen);
+}
+
+/** Whether the press is in the window of a control. */
+static bool is_in_window(const GuiControl *c) {
+    return gui_is_mouse_on(gui_surface(c));
+}
+
+/** A press in another window is beside the keypad or the list. */
+static void touch_open_control(void) {
+    if (!is_in_window(gui_controls[gui_open_ref])) touch_x = touch_y = -1;
 }
 
 static bool can_be_touched(int n) {
@@ -1471,6 +1481,7 @@ static void gui_press(bool again) {
     const bool sliding = again && slider_ref && can_be_touched(slider_ref);
     gui_ref = gui_last_ref = 0;
     if (gui_open_ref) {
+        touch_open_control();
         const GuiType type = gui_controls[gui_open_ref]->type;
         if (type == kGuiListbox) {
             list_touch(gui_open_ref);
@@ -1498,6 +1509,7 @@ static void gui_release(void) {
     slider_ref = 0;
     touch_repeat_ms = 0;
     if (gui_open_ref) {
+        touch_open_control();
         const GuiType type = gui_controls[gui_open_ref]->type;
         if (type == kGuiListbox) {
             list_release(gui_open_ref);
@@ -1538,6 +1550,11 @@ static void gui_task(void) {
     if (now != leds_ms) gui_leds_off(now);
     leds_ms = now;
 
+    // Its window has been destroyed, and no key could be pressed any more.
+    if (gui_open_ref && mmb_features.graphics_type == kGraphicsTypeMmb4l
+            && !gui_surface(gui_controls[gui_open_ref])) {
+        gui_cancel();
+    }
     if (gui_open_waits) {
         if (interrupt_running() || interrupt_pending(kInterruptGuiDown)) return;
         open_now();

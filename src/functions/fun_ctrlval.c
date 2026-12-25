@@ -149,9 +149,14 @@ void fun_msgbox(void) {
     int button = -1;
     while (button < 0) {
         run_interrupts();
-        if (!graphics_surface_exists(surface)) error_throw(kGraphicsInvalidWriteSurface);
+        if (!graphics_surface_exists(surface)) {
+            gui_cover_all(false);
+            error_throw(kGraphicsInvalidWriteSurface);
+        }
         int x, y;
-        if (pointer_touch_position(&x, &y)) button = message_button_at(m, x, y);
+        if (pointer_touch_position(&x, &y) && gui_is_mouse_on(&graphics_surfaces[surface])) {
+            button = message_button_at(m, x, y);
+        }
     }
     gui_message_press(m, button);
     while (pointer_is_down()) run_interrupts();

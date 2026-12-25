@@ -205,7 +205,7 @@ void gui_redraw(int n);
  */
 void gui_cursor_behind(int n);
 
-/** CLS on the PicoMite: those on the pages shown are hidden, until GUI SHOW. */
+/** CLS on the PicoMite: those on the pages shown and on what is cleared are hidden, until GUI SHOW. */
 void gui_hide_all(void);
 
 /** All others show as disabled while something lies over them. */
@@ -222,6 +222,9 @@ typedef struct {
     int button_x[4];
     int button_y1, button_y2;
 } GuiMessage;
+
+/** Whether the mouse is in the window that is drawn on; only MMB4L has more than one. */
+bool gui_is_mouse_on(const MmSurface *surface);
 
 MmResult gui_message_draw(GuiMessage *message);
 void gui_message_press(const GuiMessage *message, int button);

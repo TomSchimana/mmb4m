@@ -352,7 +352,7 @@ static void gui_action(GuiAction action, const char *p) {
     }
     for (int i = 0; i < argc; i += 2) {
         const int n = control_number(argv[i]);
-        (void) existing_control(n);
+        if (action != kGuiRedraw) (void) existing_control(n);
         gui_act(action, n);
     }
 }
@@ -462,6 +462,13 @@ bool cmd_gui_control(const char *cmd) {
     return true;
 }
 
+/** Control n after an expression, in which a function of the program can have deleted it. */
+static GuiControl *still_there(int n, GuiType type) {
+    GuiControl *c = existing_control(n);
+    if (c->type != type) error_throw_ex(kError, "Control #% does not exist", n);
+    return c;
+}
+
 /** CTRLVAL(#ref) = value */
 void cmd_ctrlval(void) {
     getargs(&cmdline, 1, DELIM_COMMA);
@@ -472,18 +479,21 @@ void cmd_ctrlval(void) {
     skipspace(cmdline);
     gui_start();
 
+    const GuiType type = c->type;
     MMFLOAT value = c->value;
-    switch (c->type) {
+    switch (type) {
         case kGuiButton:
         case kGuiSwitch:
         case kGuiCheckbox:
         case kGuiRadio:
             value = getnumber(cmdline) != 0;
+            c = still_there(n, type);
             if (value == c->value) return;
             break;
         case kGuiLed:
             // Above 1 it is on for so many milliseconds.
             value = getnumber(cmdline);
+            c = still_there(n, type);
             c->flashing = value > 1;
             if (c->flashing) {
                 c->off_ms = SDL_GetTicks() + (uint32_t) (value < 1e9 ? value : 1e9);
@@ -496,12 +506,14 @@ void cmd_ctrlval(void) {
         case kGuiBargauge:
         case kGuiSlider:
             value = getnumber(cmdline);
+            c = still_there(n, type);
             if (value < c->min) value = c->min;
             if (value > c->max) value = c->max;
             if (value == c->value) return;
             break;
         case kGuiListbox:
             value = getinteger(cmdline);
+            c = still_there(n, type);
             if (value < 0) value = 0;
             if (value > c->list.count - 1) value = c->list.count - 1;
             if (value == c->value) return;
@@ -510,35 +522,44 @@ void cmd_ctrlval(void) {
             MMFLOAT f;
             MMINTEGER i;
             char *s;
-            int type = T_NOTYPE;
-            evaluate(cmdline, &f, &i, &s, &type, false);
+            int value_type = T_NOTYPE;
+            evaluate(cmdline, &f, &i, &s, &value_type, false);
+            c = still_there(n, type);
             char *text = n == gui_open_ref ? gui_open_text : c->text;
-            if (type & T_STR) {
+            if (value_type & T_STR) {
                 // "##..." is shown dim until there is a number.
-                MtoC(s);
-                if (strncmp(s, "##", 2) != 0) error_throw_ex(kError, "Expected a number");
+                if ((uint8_t) *s < 2 || strncmp(s + 1, "##", 2) != 0) {
+                    error_throw_ex(kError, "Expected a number");
+                }
                 value = 0;
-                strcpy(text, s);
+                Mstrcpy(text, s);  // not in place, 's' can be a variable's own string
+                MtoC(text);
             } else {
-                value = type & T_INT ? (MMFLOAT) i : f;
+                value = value_type & T_INT ? (MMFLOAT) i : f;
                 memset(text, 0, STRINGSIZE);
                 FloatToStr(text, value, 0, STR_AUTO_PRECISION, ' ');
             }
             break;
         }
         case kGuiFrame:
-        case kGuiCaption:
+        case kGuiCaption: {
             // The old text goes first, it may be the longer one.
-            strcpy(c->format, getCstring(cmdline));
+            const char *text = getCstring(cmdline);
+            c = still_there(n, type);
+            strcpy(c->format, text);
             memset(c->text, ' ', strlen(c->text));
             gui_update(n);
             strcpy(c->text, c->format);
             break;
+        }
         case kGuiDisplaybox:
         case kGuiTextbox:
-        case kGuiFormatbox:
-            strcpy(n == gui_open_ref ? gui_open_text : c->text, getCstring(cmdline));
+        case kGuiFormatbox: {
+            const char *text = getCstring(cmdline);
+            c = still_there(n, type);
+            strcpy(n == gui_open_ref ? gui_open_text : c->text, text);
             break;
+        }
         case kGuiArea:
         case kGuiNone:
             break;

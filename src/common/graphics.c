@@ -2457,7 +2457,7 @@ MmResult graphics_draw_char(MmSurface *surface,  int *x, int *y, uint32_t font,
     const uint32_t font_id = font >> 4;
     if (FontTable[font_id] == NULL) return kInvalidFont;
 
-    unsigned char *p, *fp, *np = NULL;
+    unsigned char *p, *fp, *np = NULL, *rotated = NULL;
     int BitNumber, BitPos, newx, newy, modx, mody, scale = font & 0b1111;
     MmResult result = kOk;
 
@@ -2492,7 +2492,7 @@ MmResult graphics_draw_char(MmSurface *surface,  int *x, int *y, uint32_t font,
     int width = fp[0];
     modx = mody = 0;
     if (orientation > kOrientVert) {
-        np = (unsigned char *)GetTempMemory(width * height);
+        np = rotated = (unsigned char *)GetTempMemory(width * height);
         if (orientation == kOrientInverted) {
             modx -= width * scale - 1;
             mody -= height * scale - 1;
@@ -2568,6 +2568,9 @@ MmResult graphics_draw_char(MmSurface *surface,  int *x, int *y, uint32_t font,
                                              *y + mody + (width * scale), bcolour);
         }
     }
+
+    // One statement can draw many characters: GUI REDRAW ALL.
+    if (orientation > kOrientVert) ClearSpecificTempMemory(rotated);
 
     if (FAILED(result)) return result;
 

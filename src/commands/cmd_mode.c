@@ -45,6 +45,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/graphics.h"
 #include "../common/error.h"
+#include "../common/gui.h"
+#include "../common/interrupt.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
 #include "../core/thread.h"
@@ -129,5 +131,11 @@ void cmd_mode(void) {
             break;
     }
     ON_FAILURE_ERROR(result);
+    if (mmb_features.graphics_type != kGraphicsTypeCmm2) {
+        // The PicoMite's GUI starts anew; the CMM2 keeps its controls.
+        gui_reset();
+        interrupt_disable(kInterruptGuiDown);
+        interrupt_disable(kInterruptGuiUp);
+    }
     thread_screen_reset();
 }
