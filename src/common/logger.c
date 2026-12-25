@@ -251,7 +251,7 @@ void logger_write(LoggerLevel level, const char *file, unsigned line, const char
     if (!logger_will_log(level)) return;
 
     // Get a timestamp for the log entry.
-    time_t now = (time_t) NANOSECONDS_TO_SECONDS(mmtime_now_ns());
+    time_t now = (time_t) NANOSECONDS_TO_SECONDS(mmtime_wall_ns());
     struct tm *tm_info = localtime(&now);
     char time_buffer[26];
     strftime(time_buffer, sizeof(time_buffer), "%Y-%m-%d %H:%M:%S", tm_info);

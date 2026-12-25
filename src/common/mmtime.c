@@ -69,7 +69,7 @@ static int64_t mmtime_start_ns;
 static int64_t mmtime_clock_offset_ns;
 
 int64_t mmtime_clock_ns(void) {
-    return mmtime_now_ns() + mmtime_clock_offset_ns;
+    return mmtime_wall_ns() + mmtime_clock_offset_ns;
 }
 
 void mmtime_move_clock_ns(int64_t delta_ns) {

@@ -2275,7 +2275,7 @@ void cmd_math(void){
 			if(argc==1)i = getint(argv[0], 0, 0xFFFFFFFFLL);
 			// fixed in PicoMite 9749c83
 			// The microseconds cut into an int were negative half of the time.
-			else i = (mmtime_now_ns() / 1000) & 0x7FFFFFFF;
+			else i = (mmtime_wall_ns() / 1000) & 0x7FFFFFFF;
 			if(g_myrand==NULL)g_myrand=(struct tagMTRand *)GetMemory(sizeof(struct tagMTRand));
 			seedRand(i);
 			return;
@@ -3326,7 +3326,7 @@ void fun_math(void){
 		if(tp) {
 			if(g_myrand==NULL){
 				g_myrand=(struct tagMTRand *)GetMemory(sizeof(struct tagMTRand));
-				seedRand(mmtime_now_ns() / 1000);
+				seedRand(mmtime_wall_ns() / 1000);
 			}
 			fret=genRand(g_myrand);
 			targ = T_NBR;

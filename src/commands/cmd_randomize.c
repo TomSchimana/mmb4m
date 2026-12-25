@@ -54,6 +54,6 @@ void cmd_randomize(void) {
     if (argc == 1)
         i = getint(argv[0], 0, INT_MAX);
     else
-        i = (mmtime_now_ns() / 1000) & 0x7FFFFFFF;
+        i = (mmtime_wall_ns() / 1000) & 0x7FFFFFFF;
     srand(i);
 }

@@ -47,10 +47,23 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "mmtime.h"
 
-int64_t mmtime_now_ns() {
+static int64_t read_clock_ns(clockid_t clock) {
     struct timespec now;
-    clock_gettime(CLOCK_REALTIME, &now);
+    clock_gettime(clock, &now);
     return SECONDS_TO_NANOSECONDS(now.tv_sec) + (int64_t) now.tv_nsec;
+}
+
+// Not the time of day: that jumps when the system's clock is set, and PAUSE, SETTICK and TIMER with it.
+int64_t mmtime_now_ns() {
+#if defined(__APPLE__)
+    return read_clock_ns(CLOCK_MONOTONIC_RAW);  // goes on while the Mac sleeps, as the time of day does
+#else
+    return read_clock_ns(CLOCK_BOOTTIME);
+#endif
+}
+
+int64_t mmtime_wall_ns(void) {
+    return read_clock_ns(CLOCK_REALTIME);
 }
 
 void mmtime_sleep_ns(int64_t duration_ns) {

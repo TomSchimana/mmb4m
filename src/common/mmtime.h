@@ -74,6 +74,9 @@ MmResult mmtime_init(void);
  * Gets the number of nanoseconds elapsed since the epoch
  * (00:00:00 on January 1, 1970, Coordinated Universal Time.)
  */
+int64_t mmtime_wall_ns(void);
+
+/** Nanoseconds since some point in the past, to measure with: setting the system's clock does not move it. */
 int64_t mmtime_now_ns();
 
 /**
