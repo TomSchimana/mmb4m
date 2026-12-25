@@ -1,5 +1,75 @@
 # Changelog
 
+## 0.9.0
+
+Your programs can use the mouse, put buttons and sliders in the window and play MIDI files. A compiler makes loops and calculations about twice as fast.
+
+A window with two buttons, one of them plays a note:
+
+```basic
+GRAPHICS WINDOW 0, 640, 480
+GRAPHICS WRITE 0
+PLAY MIDI
+GUI INTERRUPT pressed
+GUI BUTTON #1, "Play", 20, 20, 120, 40
+GUI BUTTON #2, "End", 160, 20, 120, 40
+DO : PAUSE 10 : LOOP UNTIL done
+END
+
+SUB pressed
+  IF CLICK(REF) = 1 THEN PLAY NOTE ON 0, 60, 100
+  IF CLICK(REF) = 2 THEN done = 1
+END SUB
+```
+
+### New
+
+**Mouse and controls.** `MOUSE()`, `CLICK()` and `TOUCH()` read the mouse and a touch screen. `GUI BUTTON`, `SWITCH`, `SLIDER`, `LISTBOX`, `TEXTBOX`, `GAUGE` and the other GUI controls work in the window, `CTRLVAL()` reads and sets them, and `MSGBOX()` asks a question. `KEYBOARD ON` shows a keyboard at the bottom of the window.
+
+**Sound.** `PLAY MIDIFILE` plays a MIDI file, `PLAY NOTE` a single note and `PLAY OPL` the music of old PC games. `PLAY ARRAY` and `PLAY SAMPLE` play sound from an array. `PLAY MODSAMPLE` can loop a sample and change its pitch while it plays, for an engine that follows its revs. `PLAY BBC SOUND` and `PLAY BBC ENVELOPE` work as on the BBC Micro.
+
+**Game controllers.** `NUNCHUK()`, `WII` and `DEVICE(NUNCHUCK ...)` read a controller as a Wii Nunchuk. `DEVICE(GAMEPAD ...)` also gives its d-pad and motion sensors.
+
+**Faster programs.** Type `OPTION COMPILE ON` once, and from the next `RUN` your programs are compiled while they run.
+
+**GitHub.** `GIT CLONE`, `PULL`, `PUSH`, `STATUS` and `LOG` keep a folder in step with a repository.
+
+**At the prompt.** Type `3 * 4` and you get the result. `+ 5` goes on from there.
+
+**Graphics.** `LINE AA` draws a smooth line, and `FRAMEBUFFER WAIT` waits for the next frame. `LOAD PNG` also reads files with a palette or in grey. With `-s CMM2`, `OPTION PICOMITE` runs a PicoMite's program.
+
+**Neural networks.** `NN` runs a small one on an array, a picture or a part of the screen.
+
+Also new are `PLAY LOAD SOUND`, `SETTICK FAST`, `GETSCANLINE`, `REFRESH`, `BLIT MEMORY332`, `AUTOSAVE APPEND`, `OPTION LEGACY`, `OPTION EDIT FONT` and `OPTION ESCAPE OFF`. A program can have 2048 subroutines, functions and labels.
+
+### Changes that can affect your programs
+
+- `CLASSIC(LX)` and the other axes and triggers give 0 to 255. They gave -32768 to 32767.
+- `CONTROLLER NUNCHUK OPEN` opens a Nunchuk. It opened a Classic controller.
+- The end of a program closes its files, at the prompt too.
+- With `-s`, `FRAMEBUFFER COPY ..., B`, `FRAMEBUFFER MERGE ..., B` and `MAP SET` wait for the next frame. A game that ran too fast now runs at the right speed.
+- With `-s`, a sprite reports a collision once, when it begins. `SPRITE(C, n)` is -1 when there is none.
+- With `-s`, a `DEFINEFONT` that begins below character 32 is an error.
+- `ARC` and `LINE PLOT` draw as on the PicoMite.
+- `SAVE IMAGE` writes a picture of up to 256 colours with a palette.
+- `YMODEM` is gone.
+
+### Fixed
+
+- `PLAY STOP` ends a sound without a click.
+- `PRINT` after `TEXT` goes on where the text ended.
+- `PRINT @(x)` and `PRINT @(x, y, mode)` work.
+- `DATA` takes up to 75 items, and every line can have 255 characters.
+- `DIM typename a` works without `AS`.
+- `DIM s$ LENGTH 5 = "a longer text"` gives the error `String too long`.
+- `EXECUTE` inside a subroutine that `EXECUTE` called goes on in the right place.
+- `CIRCLE` with an aspect over 1 has no gaps, so `FILL` stays inside.
+- Setting the Mac's clock no longer moves `PAUSE`, `SETTICK` and `TIMER`.
+- The lines you typed at the prompt are still there after `mmbasic prog.bas`.
+- Several rare crashes are gone.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.7.0
 
 This version brings turtle graphics, 3D, tile maps and text panels, and a file manager to go with them.
