@@ -737,6 +737,9 @@ void cmd_option(void) {
         } else {
             ERROR_SYNTAX;
         }
+    } else if (checkstring(cmdline, "TRACECACHE") || checkstring(cmdline, "CACHE SUB")
+            || checkstring(cmdline, "CACHE DEBUG")) {
+        // The PicoMite's statement cache of old, which programs still switch on (Elite). As on the CMM2: nothing.
     } else if ((p = checkstring(cmdline, "LIST"))) {
         cmd_option_list(p);
     } else if ((p = checkstring(cmdline, "LOAD"))) {

@@ -340,10 +340,13 @@ MmResult cmd_blit_resize(const char *p) {
     const int sy = getint(argv[6], 0, src_surface->height - 1);
     const int sw = getint(argv[8], 1, src_surface->width - sx);
     const int sh = getint(argv[10], 1, src_surface->height - sy);
-    const int dx = getint(argv[12], INT32_MIN, dst_surface->width - 1);
-    const int dy = getint(argv[14], INT32_MIN, dst_surface->height - 1);
-    const int dw = getint(argv[16], 1, dst_surface->width - dx);
-    const int dh = getint(argv[18], 1, dst_surface->height - dy);
+    // As on the PicoMite the picture may reach past the edges, and one without a size is none.
+    const int far = 1 << 24;
+    const int dx = getint(argv[12], -far, far);
+    const int dy = getint(argv[14], -far, far);
+    const int dw = getint(argv[16], -far, far);
+    const int dh = getint(argv[18], -far, far);
+    if (dw < 1 || dh < 1) return kOk;
     MmGraphicsColour transparent = NO_TRANSPARENCY;
     if (has_arg(20)) {
         if (mmb_features.uses_4bit_colour) {

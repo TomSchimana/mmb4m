@@ -126,7 +126,13 @@ static void mminfo_compile(const char *p) {
 static void mminfo_cpuspeed(const char *p) {
     if (!mmb_features.has_mminfo_cpuspeed) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
 
+    if (*p == '$') ++p;  // the PicoMite takes MM.INFO$(CPUSPEED$)
     if (!parse_is_end(p)) ERROR_SYNTAX;
+    if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
+        g_rtn_type = T_INT;
+        g_integer_rtn = 480000000;  // of the generation 2
+        return;
+    }
     g_rtn_type = T_STR;
     g_string_rtn = GetTempStrMemory();
     strcpy(g_string_rtn, "378000000");

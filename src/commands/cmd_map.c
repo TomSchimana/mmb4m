@@ -128,6 +128,7 @@ void cmd_map(void) {
     ON_FAILURE_ERROR(get_palette(&kind));
     const char *p;
     if ((p = checkstring(cmdline, "SET"))) {
+        frame_wait();
         screen_colours_commit();
     } else if ((p = checkstring(cmdline, "RESET"))) {
         screen_colours_map_reset();

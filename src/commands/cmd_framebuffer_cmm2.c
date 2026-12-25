@@ -187,8 +187,9 @@ static MmResult framebuffer_window(const char *p) {
     }
     const int x = getint(argv[0], 0, world->width - page->width);
     const int y = getint(argv[2], 0, world->height - page->height);
-    // I and B say when; here the copy is always at once.
+    // B waits for the frame blanking; I copies in the background there, here at once.
     if (argc == 7 && !checkstring(argv[6], "I") && !checkstring(argv[6], "B")) return kSyntax;
+    if (argc == 7 && checkstring(argv[6], "B")) frame_wait();
     copy_rect(world, x, graphics_top_row(world, y, page->height), page, 0, 0, page->width,
               page->height);
     return kOk;
@@ -211,7 +212,11 @@ void cmd_framebuffer_cmm2(void) {
         result = framebuffer_window(p);
     } else if ((p = checkstring(cmdline, "WAIT"))) {
         skipspace(p);
-        if (!parse_is_end(p)) result = kUnexpectedText;
+        if (parse_is_end(p)) {
+            frame_wait();
+        } else {
+            result = kUnexpectedText;
+        }
     } else if ((p = checkstring(cmdline, "WARPH"))) {
         result = framebuffer_warp(p, false, false);
     } else if ((p = checkstring(cmdline, "WARPV"))) {

@@ -208,7 +208,7 @@ const NameOrdinalPair options_simulate_map[] = {
 // keeps: RESOLUTION, PIN and STATUS. A word covers the longer forms that
 // start with it (RTC AUTO, VGA PINS ...).
 const char *const options_hardware[] = {
-    "AUTOREFRESH", "BACKLIGHT", "BASELINE", "BAUDRATE", "BLUETOOTH", "CACHE",
+    "AUTOREFRESH", "BACKLIGHT", "BASELINE", "BAUDRATE", "BLUETOOTH",
     "CDC POLL RATE", "CONSOLE PORT", "COUNT", "CPUSPEED", "CYW43 PINS",
     "DS3231", "DVI", "FLASH", "GPS", "HDMI PINS", "HEARTBEAT",
     "HORIZONTAL", "KEYBOARD PINS", "KEYBOARD REPEAT", "LCD SPI", "LCD320",

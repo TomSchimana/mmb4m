@@ -99,6 +99,33 @@ static MmResult cmd_mode_picomite_vga(void) {
     return graphics_set_mode(mode, 32, RGB_BLACK);
 }
 
+/** What a new mode or resolution of the PicoMite takes with it. */
+static void mode_changed(void) {
+    if (!mmb_features.has_cmd_page) {
+        // The PicoMite's GUI starts anew; the CMM2 keeps its controls.
+        gui_reset();
+        interrupt_disable(kInterruptGuiDown);
+        interrupt_disable(kInterruptGuiUp);
+    }
+    thread_screen_reset();
+}
+
+/** RESOLUTION 640[x480] [, speed], the PicoMite's with HDMI: MODE 1, as there. The others are not here. */
+void cmd_resolution(void) {
+    if (mmb_features.graphics_type != kGraphicsTypePicomiteHdmi || mmb_features.has_cmd_page) {
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
+    getargs(&cmdline, 3, DELIM_COMMA);
+    if (argc != 1 && argc != 3) ERROR_SYNTAX;
+    if (!checkstring(argv[0], "640") && !checkstring(argv[0], "640x480")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    if (argc == 3) {
+        const int speed = getint(argv[2], 252000, 378000);
+        if (speed != 252000 && speed != 315000 && speed != 378000) error_throw_ex(kError, "Invalid speed");
+    }
+    ON_FAILURE_ERROR(graphics_set_mode(MIN_PICOMITE_HDMI_MODE, 32, RGB_BLACK));
+    mode_changed();
+}
+
 void cmd_mode(void) {
     // The PicoMite's SSD1963 panel, buffered or not.
     if (checkstring(cmdline, "400") || checkstring(cmdline, "800")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
@@ -129,11 +156,5 @@ void cmd_mode(void) {
             break;
     }
     ON_FAILURE_ERROR(result);
-    if (!mmb_features.has_cmd_page) {
-        // The PicoMite's GUI starts anew; the CMM2 keeps its controls.
-        gui_reset();
-        interrupt_disable(kInterruptGuiDown);
-        interrupt_disable(kInterruptGuiUp);
-    }
-    thread_screen_reset();
+    mode_changed();
 }

@@ -162,6 +162,7 @@ void cmd_mkdir(void);
 void cmd_mkfile(void);
 void cmd_mmdebug(void);
 void cmd_mode(void);
+void cmd_resolution(void);
 void cmd_new(void);
 void cmd_next(void);
 void cmd_null(void);

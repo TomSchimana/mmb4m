@@ -375,7 +375,7 @@ static MmResult fun_sprite_count(int argc, char **argv) {
  *   SPRITE(C ...) function should be used to find out how many and which sprites collided.
  */
 static MmResult fun_sprite_last_collision(int argc, char **argv) {
-    if (argc != 1) return kArgumentCount;
+    if (argc != 1 && argc != 3) return kArgumentCount;  // SPRITE(S, n) gives the same: a program of Peter Mather's
     targ = T_INT;
     switch (sprite_last_collision) {
         case SPRITE_NO_COLLISION:

@@ -355,7 +355,8 @@ static MmResult cmd_play_note(const char *p) {
  * PLAY MODFILE file$ [, sample_rate] [, interrupt]
  *
  * PicoMite{VGA}: 'sample_rate' argument is unsupported.
- * CMM2/MMB4W:    'interrupt' argument is unsupported.
+ * MMB4W:         'interrupt' argument is unsupported.
+ * PLAY MODFILE file$, interrupt is the PicoMite's form, which all others know too.
  */
 static MmResult cmd_play_modfile(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
@@ -368,6 +369,10 @@ static MmResult cmd_play_modfile(const char *p) {
     const char *interrupt = NULL;
     switch (mmb_features.play_modfile_params) {
         case kPlayModfileTypeWithBoth:
+            if (argc == 3 && isnamestart(*argv[2]) && FindSubFun(argv[2], kSub) >= 0) {
+                interrupt = GetIntAddress(argv[2]);
+                break;
+            }
             sample_rate = has_arg(2) ? getint(argv[2], 0, 48000) : 44100;
             interrupt = has_arg(4) ? GetIntAddress(argv[4]) : NULL;
             break;

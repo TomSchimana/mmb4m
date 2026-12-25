@@ -234,7 +234,7 @@ const struct s_tokentbl commandtbl[] = {
     { "PIO",            T_CMD,              0, cmd_unsupported, T_DEV_PICOMITE },
     { "Port(",          T_CMD | T_FUN,      0, cmd_unsupported },
     { "PWM",            T_CMD,              0, cmd_unsupported },
-    { "Resolution",     T_CMD,              0, cmd_unsupported },
+    { "Resolution",     T_CMD,              0, cmd_resolution },
     { "RTC",            T_CMD,              0, cmd_unsupported, T_DEV_PICOMITE },
     { "Servo",          T_CMD,              0, cmd_unsupported },
     { "SPI",            T_CMD,              0, cmd_unsupported },
