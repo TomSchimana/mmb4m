@@ -219,8 +219,7 @@ const char *const options_hardware[] = {
 // CMM2 V8 8ef0bc3 Src/MM_Misc.c and MiscSTM32.c): OPTION and MM.INFO(OPTION)
 // stop with "Unimplemented: OPTION NAME" until each is built.
 const char *const options_unimplemented[] = {
-    "EDIT FONT", "GUI CONTROLS", "LEGACY", "MAXCTRLS", "PICOMITE",
-    "SCREEN KEYBOARD",
+    "EDIT FONT", "LEGACY", "PICOMITE", "SCREEN KEYBOARD",
     NULL
 };
 

@@ -111,6 +111,18 @@ static SDL_atomic_t interrupt_printscreen_on;       // Accessed by main + keybuf
 static SDL_atomic_t interrupt_printscreen_pending;  // Accessed by main + keybuf threads
 static bool interrupt_line_input = false;
 
+static void (*interrupt_gui_task)(void) = NULL;
+
+void interrupt_set_gui_task(void (*task)(void)) {
+    if (task && !interrupt_gui_task) interrupt_count++;
+    if (!task && interrupt_gui_task) interrupt_count--;
+    interrupt_gui_task = task;
+}
+
+void interrupt_run_gui_task(void) {
+    if (interrupt_gui_task) interrupt_gui_task();
+}
+
 void interrupt_set_printscreen(bool on) {
     if (on == (SDL_AtomicGet(&interrupt_printscreen_on) != 0)) return;
     interrupt_count += on ? 1 : -1;  // interrupt_check() looks after each statement
@@ -152,7 +164,7 @@ MmResult interrupt_init() {
 }
 
 void interrupt_clear(void) {
-    interrupt_count = 0;
+    interrupt_count = interrupt_gui_task ? 1 : 0;
     SDL_AtomicSet(&interrupt_printscreen_on, 0);
     SDL_AtomicSet(&interrupt_printscreen_pending, 0);
     interrupt_return_stmt = NULL;
@@ -319,6 +331,7 @@ bool interrupt_check(void) {
     if (interrupt_count < 1) return false;
 
     interrupt_printscreen_run();
+    interrupt_run_gui_task();
 
     // An interrupt that another thread found for this one.
     const char *handed_over = thread_active ? thread_interrupt_take() : NULL;
@@ -600,4 +613,8 @@ void interrupt_disable(InterruptType type) {
 
 void interrupt_fire(InterruptType type) {
     interrupt_list[type].fired = true;
+}
+
+bool interrupt_pending(InterruptType type) {
+    return interrupt_list[type].fn && interrupt_list[type].fired;
 }

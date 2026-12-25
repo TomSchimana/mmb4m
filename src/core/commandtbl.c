@@ -257,7 +257,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Calc",           T_CMD,              0, cmd_unimplemented },
     { "Chain",          T_CMD,              0, cmd_chain },
     { "Colour Map",     T_CMD,              0, cmd_colour_map, T_DEV_PICOMITE },
-    { "CtrlVal(",       T_CMD | T_FUN,      0, cmd_unimplemented },
+    { "CtrlVal(",       T_CMD | T_FUN,      0, cmd_ctrlval },
     { "Draw3D",         T_CMD,              0, cmd_draw3d },
     { "End Type",       T_CMD,              0, cmd_end_type },
     { "Fill",           T_CMD,              0, cmd_fill },

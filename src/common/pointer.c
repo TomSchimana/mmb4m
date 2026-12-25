@@ -170,6 +170,20 @@ static struct {
     MouseFinger start[2];
 } pointer_pinch = { 0 };
 
+/** What the GUI controls have not seen yet, the oldest first. */
+#define MAX_TOUCHES  32
+static PointerTouch pointer_touches[MAX_TOUCHES];
+static int pointer_num_touches = 0;
+
+static void pointer_add_touch(bool down, int x, int y) {
+    if (pointer_num_touches == MAX_TOUCHES) {
+        // Nobody takes them: a press goes with its release.
+        pointer_num_touches -= 2;
+        memmove(pointer_touches, pointer_touches + 2, pointer_num_touches * sizeof(PointerTouch));
+    }
+    pointer_touches[pointer_num_touches++] = (PointerTouch) { down, x, y };
+}
+
 void pointer_reset(void) {
     pointer_off();
     pointer.shape = POINTER_ARROW;
@@ -179,6 +193,7 @@ void pointer_reset(void) {
     free(pointer_pixels);
     pointer_pixels = NULL;
     pointer_clicked = false;
+    pointer_num_touches = 0;
     memset(&pointer_press, 0, sizeof(pointer_press));
     // A button held since the program before is not a press of this one.
     pointer_press.down = pointer_is_down();
@@ -209,6 +224,10 @@ int pointer_shape(void) {
 
 bool pointer_is_loaded(void) {
     return pointer_pixels != NULL;
+}
+
+bool pointer_is_on(void) {
+    return pointer.on;
 }
 
 void pointer_on(int shape, int x, int y) {
@@ -242,7 +261,9 @@ void pointer_colour(MmGraphicsColour colour) {
 void pointer_link(bool link) {
     pointer_position(&pointer.x, &pointer.y);
     pointer.linked = link;
-    if (link) mouse_move_to(pointer.x, pointer.y);
+    if (link && (mouse_state.x != pointer.x || mouse_state.y != pointer.y)) {
+        mouse_move_to(pointer.x, pointer.y);
+    }
 }
 
 void pointer_move_to(int x, int y) {
@@ -326,7 +347,7 @@ bool pointer_is_down(void) {
 }
 
 bool pointer_is_emulated(void) {
-    return pointer_press.down && pointer_press.emulated;
+    return pointer_press.emulated;
 }
 
 /** Where the press is: the mouse, or GUI CLICK at the pointer's active point. */
@@ -337,6 +358,23 @@ static void pointer_press_position(int *x, int *y) {
         *x = mouse_state.x;
         *y = mouse_state.y;
     }
+}
+
+bool pointer_touch_position(int *x, int *y) {
+    pointer_press_position(x, y);
+    return pointer_press.down;
+}
+
+bool pointer_next_touch(PointerTouch *touch) {
+    if (!pointer_num_touches) return false;
+    *touch = pointer_touches[0];
+    pointer_num_touches--;
+    memmove(pointer_touches, pointer_touches + 1, pointer_num_touches * sizeof(PointerTouch));
+    return true;
+}
+
+void pointer_forget_touches(void) {
+    pointer_num_touches = 0;
 }
 
 static bool is_still(int dx, int dy, int limit) {
@@ -387,6 +425,7 @@ void pointer_update(void) {
         pointer_press.held = false;
         pointer_press.ms = now;
         pointer_press_position(&pointer_press.x, &pointer_press.y);
+        pointer_add_touch(true, pointer_press.x, pointer_press.y);
         pointer_events.swipe = 0;
     } else if (down) {
         pointer_press_position(&x, &y);
@@ -398,6 +437,7 @@ void pointer_update(void) {
     } else {
         pointer_press_position(&x, &y);
         pointer_press.down = false;
+        pointer_add_touch(false, x, y);
         pointer_released(x, y, now);
     }
 }

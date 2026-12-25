@@ -64,6 +64,8 @@ typedef enum {
   kInterruptMouseLeftDown,
   kInterruptMouseRightDown,
   kInterruptMouseLeftUp,
+  kInterruptGuiDown,
+  kInterruptGuiUp,
   kInterruptSpriteCollision,
   kInterruptSpriteStatic,
   kInterruptLast
@@ -157,6 +159,13 @@ void interrupt_set_pause_flag(bool flag);
 
 /** After interrupt_check() found one: the routine returns to 'return_stmt'. */
 void interrupt_return_to(const char *return_stmt);
+
+/** Whether a routine is still to be called for what was fired. */
+bool interrupt_pending(InterruptType type);
+
+/** What the GUI controls do after each statement and while a line is typed, NULL for nothing. */
+void interrupt_set_gui_task(void (*task)(void));
+void interrupt_run_gui_task(void);
 
 /**
  * Enables the interrupt of a serial port.

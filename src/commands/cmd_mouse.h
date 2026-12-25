@@ -45,6 +45,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(CMD_MOUSE_H)
 #define CMD_MOUSE_H
 
+#include <stdbool.h>
+
 #include "../common/mmresult.h"
 
 /** DEVICE MOUSE and CONTROLLER MOUSE */
@@ -55,5 +57,8 @@ MmResult cmd_gui_cursor(const char *cmd);
 
 /** GUI CLICK */
 MmResult cmd_gui_click(const char *cmd);
+
+/** What GUI does with the controls; false if it is none of that. */
+bool cmd_gui_control(const char *cmd);
 
 #endif

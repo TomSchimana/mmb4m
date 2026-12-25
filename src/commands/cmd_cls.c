@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/console.h"
 #include "../common/error.h"
 #include "../common/graphics.h"
+#include "../common/gui.h"
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
@@ -68,6 +69,7 @@ static MmResult cmd_cls_default(const char *p) {
     const MmGraphicsColour colour = has_arg(0)
             ? getint(argv[0], RGB_BLACK, RGB_WHITE)
             : graphics_cls_colour(graphics_current);
+    if (mmb_features.graphics_type != kGraphicsTypeCmm2) gui_hide_all();  // the CMM2 keeps them
     return graphics_cls(graphics_current, colour);
 }
 

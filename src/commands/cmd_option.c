@@ -55,6 +55,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/flash.h"
 #include "../common/graphics.h"
+#include "../common/gui.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
 #include "../core/Commands.h"
@@ -518,6 +519,11 @@ void cmd_option(void) {
     if ((p = checkstring(cmdline, "RESOLUTION PIXEL")) && parse_is_end(p)) return;
     for (const char *const *h = options_hardware; *h; h++) {
         if (checkstring(cmdline, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
+    // The memory a board keeps for GUI controls: here there is always enough.
+    if ((p = checkstring(cmdline, "MAXCTRLS")) || (p = checkstring(cmdline, "GUI CONTROLS"))) {
+        (void) getint(p, 0, GUI_MAX_CONTROLS);
+        return;
     }
     for (const char *const *u = options_unimplemented; *u; u++) {
         if (checkstring(cmdline, (char *) *u)) {

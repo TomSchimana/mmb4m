@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/error.h"
+#include "../common/gui.h"
 #include "../common/mmb4l.h"
 #include "../common/mouse.h"
 #include "../common/pointer.h"
@@ -154,8 +155,10 @@ bool pointer_value(const char *what) {
         iret = pointer_events.last_x;
     } else if (checkstring(what, "LASTY")) {
         iret = pointer_events.last_y;
-    } else if (checkstring(what, "REF") || checkstring(what, "LASTREF")) {
-        iret = 0;
+    } else if (checkstring(what, "REF")) {
+        iret = gui_ref;
+    } else if (checkstring(what, "LASTREF")) {
+        iret = gui_last_ref;
     } else {
         return false;
     }

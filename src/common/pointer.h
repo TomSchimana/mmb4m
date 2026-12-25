@@ -86,6 +86,7 @@ void pointer_mode_changed(int width, int height);
 /** The pointer's shape, POINTER_LOADED only after pointer_load(). */
 int pointer_shape(void);
 bool pointer_is_loaded(void);
+bool pointer_is_on(void);
 
 void pointer_on(int shape, int x, int y);
 void pointer_off(void);
@@ -106,8 +107,22 @@ void pointer_click(bool down);
 /** Whether the mouse's left button or GUI CLICK's is down. */
 bool pointer_is_down(void);
 
-/** Whether the press is GUI CLICK's and not the mouse's. */
+/** Whether the last press was GUI CLICK's and not the mouse's. */
 bool pointer_is_emulated(void);
+
+/** A press or a release, for the GUI controls. */
+typedef struct {
+    bool down;
+    int x;
+    int y;
+} PointerTouch;
+
+/** The next one since pointer_forget_touches(), false if there is none. */
+bool pointer_next_touch(PointerTouch *touch);
+void pointer_forget_touches(void);
+
+/** Where the press is now, false without one. */
+bool pointer_touch_position(int *x, int *y);
 
 /** Looks at the button and how long it has been held. */
 void pointer_update(void);

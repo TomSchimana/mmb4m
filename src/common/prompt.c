@@ -81,6 +81,7 @@ MmResult prompt_getc(int *ch) {
         perform_background_tasks();
         interrupt_set_line_input(false);
         interrupt_printscreen_run();
+        interrupt_run_gui_task();
         result = display_update_cursor();
         ON_FAILURE_GOTO(result, cleanup);
         *ch = keybuf_get();

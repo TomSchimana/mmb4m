@@ -47,8 +47,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "cmd_text.h"
 
-static bool GetJustification(char* p, TextHAlign* jh, TextVAlign* jv, TextOrientation* jo) {
+bool GetJustification(char* p, TextHAlign* jh, TextVAlign* jv, TextOrientation* jo) {
     switch (toupper(*p++)) {
         case 'L':
             *jh = kAlignLeft;
