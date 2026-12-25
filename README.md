@@ -6,7 +6,7 @@ MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams broug
 
 ## Where it stands
 
-This is version 0.9.0, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.9.1, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
@@ -21,8 +21,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.9.0-intel.zip` for an Intel Mac
+- `mmb4m-0.9.1-silicon.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.9.1-intel.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -74,11 +74,12 @@ A program that calculates, prints or works with files needs nothing special. One
 | Screen | There are no screen modes. A program opens a window with `GRAPHICS WINDOW` and [draws into it](docs/graphics.md). `MODE` and `PAGE` need `-s` |
 | `PRINT` | Always writes to the terminal, even with a window open or with `-s`. `TEXT` writes into the window |
 | Editor | `OPTION EDITOR VIM`, `VSCODE` or `NANO` makes `EDIT` open [your own editor](docs/editor.md). |
+| Drives | `A:/`, `B:/` and `C:/` are folders in [MMBasic's directory](docs/running.md) |
 | Saving | Your program is a file, and the editor saves straight into it. `SAVE "copy.bas"` writes a copy |
 | Hardware | There are no pins and no buses. `SETPIN`, `I2C`, `SPI` and the like stop with `Not supported on this platform`, which `ON ERROR SKIP` [can catch](docs/compatibility.md) |
 | `CSUB`, `CFUNCTION` | The program loads, but calling one stops it. The machine code is for another processor |
 | Game controllers | `DEVICE GAMEPAD` reads a controller connected to your Mac. It [takes the place](docs/commands.md) of the PicoMite's `GAMEPAD` |
-| Which machine | `MM.INFO$(DEVICE)` answers `MMB4L`, and with `-s` the machine you chose |
+| Which machine | `MM.INFO$(DEVICE)` answers `MMB4M`, and with `-s` the machine you chose |
 | Box characters | A Colour Maximite 2 program that prints them needs [`OPTION CODEPAGE CMM2`](docs/options.md) |
 | Timing | `PAUSE` and `SETTICK` are less exact than on a microcontroller |
 | Serial ports | They're named `/dev/cu.*` and go up to 230400 baud |
@@ -102,7 +103,7 @@ All pages are in the [documentation](docs/README.md).
 
 ## On Linux
 
-The same source builds on Linux with `make`, and it's tested there as on the Mac. You need gcc, the SDL2 development files and glibc 2.36, so Debian 12, Ubuntu 24.04 or newer. The official MMBasic for Linux is [MMB4L](https://github.com/thwill1000/mmb4l).
+The same source builds on Linux with `make`, and it's tested there as on the Mac. [Building MMB4M](docs/building.md) names the packages you need. The official MMBasic for Linux is [MMB4L](https://github.com/thwill1000/mmb4l).
 
 ## Credit and licence
 
