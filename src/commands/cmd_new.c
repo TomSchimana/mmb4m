@@ -50,6 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/options.h"
 #include "../common/program.h"
 #include "../common/utility.h"
+#include "../core/compile.h"
 #include "../core/thread.h"
 
 void cmd_new(void) {
@@ -60,6 +61,7 @@ void cmd_new(void) {
     ProgMemory[0] = '\0';
     ProgMemory[1] = '\0';
     ProgMemory[2] = '\0';
+    compile_stop();
     CurrentFile[0] = '\0';
     program_line_count = 0;
     ON_FAILURE_ERROR(ClearRuntime());

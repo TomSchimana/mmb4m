@@ -127,13 +127,12 @@ typedef struct {            // of a SUB or FUNCTION
     Parameter result, parameter[COMPILE_MAX_PARAMETERS];
 } Definition;
 
-enum { kNoArgument, kVariableArgument, kArrayArgument, kValueArgument };
+enum { kNoArgument, kVariableArgument, kValueArgument };
 
 typedef struct {
     uint8_t kind;
     bool copy;              // a string: what follows may change it
     const Expr *expression;
-    const Node *array;
     const char *text;
 } Argument;
 
@@ -605,14 +604,19 @@ static inline char *data_of(const Node *n, int *type) {
     for (int i = 0; i < count; i++) {
         Value index;
         const int t = value_of(n->index[i], &index);
-        if (t == T_STR) error_throw_legacy("Array dimensions");
+        if (t == T_STR) {  // as text it counts as 0
+            if (base > 0) ON_FAILURE_ERROR_EX(kInvalidArrayDimensions, NULL);
+            error_throw_legacy("Array dimensions");
+        }
         const MMINTEGER in = t == T_NBR ? FloatToInt32(index.f) : index.i;
         if (in > DIMTYPE_MAX) error_throw_legacy("Array bound exceeds maximum: %", DIMTYPE_MAX);
         at[i] = (DIMTYPE) in;
         if (at[i] < base) ON_FAILURE_ERROR_EX(kInvalidArrayDimensions, NULL);
     }
     v = variable_of(n);  // a FUNCTION in an index may have changed the table
-    if (!v) ON_FAILURE_ERROR_EX(kVariableNotFound, NULL);
+    int now = 0;
+    while (v && now < MAXDIM && v->dims[now] != 0) now++;
+    if (!v || now != count || !fits(n, v)) error_throw_legacy("Array dimensions");
     size_t offset = 0, step = 1;
     for (int i = 0; i < count; i++) {
         const int upper = DimUpper(v->dims[i]);
@@ -1030,30 +1034,17 @@ static Call *parse_call(const char **pp, bool is_function) {
             skipspace(p);
             if (*p != ',') {
                 if (at_end(p) || *p == ')') return NULL;
+                if (to->array) return NULL;  // a whole array is passed as text
                 const Expr *e = expression(p, false);
-                if (e) {
-                    a->expression = e;
-                    a->text = pool_text(p, e->last - p);
-                    if (!a->text) return NULL;
-                    const bool variable = isnamestart(*p) && (e->root->op == kVariable || e->root->op == kArray);
-                    if (to->array || (to->by_reference && !variable)) return NULL;
-                    a->kind = variable && !to->by_value ? kVariableArgument : kValueArgument;
-                    if (!e->pure) for (int j = 0; j < i; j++) c->argument[j].copy = true;
-                    p = e->end;
-                } else {
-                    Node *n = new_node(kVariable);
-                    char array[MAXVARLEN + 1] = { 0 };
-                    if (!to->array || !isnamestart(*p) || FAILED(parse_name(&p, array))) return NULL;
-                    n->type = parse_suffix(&p);
-                    if (*p++ != '(') return NULL;
-                    skipspace(p);
-                    if (*p++ != ')') return NULL;
-                    skipspace(p);
-                    n->symbol = (int16_t) vartbl_symbol(array);
-                    if (n->symbol < 0) return NULL;
-                    a->array = n;
-                    a->kind = kArrayArgument;
-                }
+                if (!e) return NULL;
+                a->expression = e;
+                a->text = pool_text(p, e->last - p);
+                if (!a->text) return NULL;
+                const bool variable = isnamestart(*p) && (e->root->op == kVariable || e->root->op == kArray);
+                if (to->by_reference && !variable) return NULL;
+                a->kind = variable && !to->by_value ? kVariableArgument : kValueArgument;
+                if (!e->pure) for (int j = 0; j < i; j++) c->argument[j].copy = true;
+                p = e->end;
             }
             if (*p != ',') break;
             p++;
@@ -1100,12 +1091,7 @@ static bool run_call(const Call *c, bool is_function, Value *v, int *type) {
     if (mmb_profiling || gosubindex >= MAXGOSUB || (LocalIndex == 0 && CurrentLinePtr == NULL)
             || (mmb_options.default_type == T_NOTYPE)) return false;
     for (int i = 0; i < d->count; i++) {
-        if (d->parameter[i].array) {
-            if (c->argument[i].kind != kArrayArgument) return false;
-            const struct s_vartbl *from = variable_of(c->argument[i].array);
-            if (!from || !fits(c->argument[i].array, from) || from->dims[0] <= 0 || (from->type & T_CONST)
-                    || TypeMask(from->type) != TypeMask(declared_type(d->parameter[i].type))) return false;
-        }
+        if (d->parameter[i].array) return false;
     }
     mmbasic_check_stack();
     fun_array_count = 0;
@@ -1118,20 +1104,13 @@ static bool run_call(const Call *c, bool is_function, Value *v, int *type) {
 
     struct {
         Value value;
-        const struct s_vartbl *from;
         uint8_t type, flags, size;
     } got[COMPILE_MAX_PARAMETERS];
     for (int i = 0; i < d->count; i++) {
         const Argument *a = &c->argument[i];
         got[i].type = 0;
         got[i].flags = 0;
-        if (a->kind == kArrayArgument) {
-            got[i].from = variable_of(a->array);
-            got[i].type = got[i].from->type;
-            got[i].size = got[i].from->size;
-            got[i].value.s = got[i].from->val.s;
-            got[i].flags = T_PTR;
-        } else if (a->kind == kVariableArgument) {
+        if (a->kind == kVariableArgument) {
             const Node *n = a->expression->root;
             int t;
             char *data = data_of(n, &t);
@@ -1159,16 +1138,11 @@ static bool run_call(const Call *c, bool is_function, Value *v, int *type) {
     LocalIndex++;
     for (int i = 0; i < d->count; i++) {
         const Parameter *to = &d->parameter[i];
+        CurrentLinePtr = funtbl[c->index].addr;  // an error of the declaration is the definition's
         struct s_vartbl *local = add_local(to);
+        CurrentLinePtr = state.line_ptr;
         const int want = TypeMask(local->type);
         int have = got[i].type;
-        if (to->array) {
-            local->type |= T_PTR;
-            local->size = got[i].size;
-            local->val.s = got[i].value.s;
-            memcpy(local->dims, got[i].from->dims, sizeof(local->dims));
-            continue;
-        }
         if (want & T_STR) local->size = MAXSTRLEN;
         if (got[i].flags & T_PTR) {
             if (have == want) {
@@ -1186,6 +1160,7 @@ static bool run_call(const Call *c, bool is_function, Value *v, int *type) {
             if (have) {
                 if (!(have & T_STR)) error_throw_legacy("Incompatible type: $", c->argument[i].text);
                 Mstrcpy(local->val.s, got[i].value.s);
+                if (c->argument[i].copy) ClearSpecificTempMemory(got[i].value.s);
             }
         } else if (have) {
             if (have & T_STR) error_throw_legacy("Incompatible type: $", c->argument[i].text);
