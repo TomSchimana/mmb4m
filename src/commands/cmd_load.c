@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../core/context.h"
 #include "../common/error.h"
+#include "../common/gif.h"
 #include "../common/graphics.h"
 #include "../common/image.h"
 #include "../common/parse.h"
@@ -109,10 +110,22 @@ static MmResult cmd_load_font(const char *p) {
     return kUnimplemented;
 }
 
-/** LOAD GIF file$ [, x] [, y] */
+/**
+ * LOAD GIF file$ [, x] [, y]: one with several frames goes on in the background until the program
+ * ends or the next LOAD GIF; without a file that is all it does.
+ */
 static MmResult cmd_load_gif(const char *p) {
-    ERROR_UNIMPLEMENTED("LOAD GIF");
-    return kUnimplemented;
+    getargs(&p, 5, DELIM_COMMA);
+    gif_stop();
+    if (argc == 0) return kOk;
+    if (argc % 2 == 0) return kArgumentCount;
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+
+    char *filename = GetTempStrMemory();
+    ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
+    const int x = has_arg(2) ? getinteger(argv[2]) : 0;
+    const int y = load_top(has_arg(4) ? argv[4] : NULL);
+    return gif_load(graphics_current->id, filename, x, y);
 }
 
 /** LOAD JPG file$ [, x] [, y] [, mode] [, ximage] [, yimage] */

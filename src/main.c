@@ -65,6 +65,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/exit_codes.h"
 #include "common/features.h"
 #include "common/file.h"
+#include "common/gif.h"
 #include "common/interrupt.h"
 #include "common/keyboard.h"
 #include "common/keybuf.h"
@@ -272,6 +273,7 @@ static bool restart_flag = false;
 void longjmp_handler(int jmp_state) {
     display_redirect = NULL;  // a break in LIST ALL #n
     graphics_merge_stop();
+    gif_stop();
     if (jmp_state != JMP_BREAK) graphics_y_up = false;  // CONTINUE goes on with it
     const bool had_threads = thread_active;
     if (jmp_state == JMP_ERROR || jmp_state == JMP_BREAK) thread_note_state();

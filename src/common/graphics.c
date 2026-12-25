@@ -180,6 +180,7 @@ MmGraphicsColour graphics_bcolour = RGB_BLACK;
 uint32_t graphics_font = 0x11; // Font 1, scale 1.
 unsigned graphics_mode = 0;
 bool graphics_y_up = false;
+void (*graphics_frame_task)(uint32_t now_ms) = NULL;
 static uint64_t graphics_frame_end = 0;
 
 /**
@@ -493,6 +494,7 @@ void graphics_refresh_windows() {
     graphics_frame_end += FRAME_MS;
     if (graphics_frame_end < now) graphics_frame_end = now + FRAME_MS;  // too far behind, reset
     graphics_merge_when_due(now);
+    if (graphics_frame_task) graphics_frame_task(now);
 
     for (uint32_t id = 0; id <= GRAPHICS_MAX_ID; ++id) {
 
