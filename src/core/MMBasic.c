@@ -2666,6 +2666,7 @@ void makeargs(const char **p, int maxargs, char *argbuf, char *argv[], int *argc
                 while(op > argbuf && *(op - 1) == ' ') op--;        // trim trailing spaces
                 *op++ = 0;                                          // terminate it
             } else if(*argc) {                                      // otherwise we have two delimiters in a row (except for the first argument)
+                if (*argc >= maxargs) ON_FAILURE_ERROR(kSyntax);
                 argv[(*argc)++] = op;                               // create a null argument to go between the two delimiters
                 *op++ = 0;                                          // and terminate it
             }
@@ -2740,6 +2741,7 @@ void makeargs(const char **p, int maxargs, char *argbuf, char *argv[], int *argc
     if (expect_bracket && *tp != ')') ON_FAILURE_ERROR(kSyntax);
     while(op - 1 > argbuf && *(op-1) == ' ') --op;                  // trim any trailing spaces on the last argument
     *op = 0;                                                        // terminate the last argument
+    if (*argc == 0) argv[0] = op;                                   // no arguments: the first reads as empty
 }
 
 

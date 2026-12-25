@@ -307,6 +307,7 @@ static void longstring_print(const char *tp) {
         i = 0;
     }
 
+    if (argc <= i) ERROR_ARGUMENT_COUNT;
     if (argc >= 1) {
         ptr1 = findvar(argv[i], V_FIND | V_EMPTY_OK);
         ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
