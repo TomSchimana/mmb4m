@@ -84,7 +84,7 @@ static void memory_copy_internal(const char *p, size_t element_size) {
     size_t num = (size_t) getint64(argv[4], 0, UINT32_MAX);
     if (screen_memory_has(src) && screen_memory_has(dst)) {
         // Aside, as the two may overlap.
-        void *bytes = GetTempMemory(max(num * element_size, 1));
+        void *bytes = GetTempMemory(max(num * element_size, (size_t) 1));
         memory_read(bytes, src, num * element_size);
         memory_write(dst, bytes, num * element_size);
     } else if (screen_memory_has(src)) {
