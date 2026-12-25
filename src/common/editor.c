@@ -2528,7 +2528,8 @@ static MmResult editor_cmd_exit(Editor *self) {
     // This must be an ordinary escape (not part of an escape code)
     if (self->text_changed) {
         ON_FAILURE_RETURN(editor_get_input(self, "Exit and discard all changes (Y/N): "));
-        if (toupper(*inpbuf) != 'Y') return kOk;
+        // The prompt has moved the cursor to the status line.
+        if (toupper(*inpbuf) != 'Y') return editor_sync_cursor_to_buffer(self, self->txtp);
     }
 
     self->mode = kExitMode;
