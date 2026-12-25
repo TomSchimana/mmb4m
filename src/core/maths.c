@@ -44,6 +44,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <stdlib.h>
 #include <string.h>
+#if !defined(__APPLE__)
+#include <sys/random.h>
+#endif
 
 #include "../common/complex_compat.h"
 #include "../common/display.h"
@@ -1119,7 +1122,12 @@ static void cmd_math_pid(const char *tp) {
 
 /** Sixteen random bytes for an initialisation vector, from the system's generator. */
 void aes_random_iv(uint8_t *iv) {
+#if defined(__APPLE__)
 	arc4random_buf(iv, 16);
+#else
+	// glibc has arc4random_buf() only from 2.36 on. Up to 256 bytes come whole.
+	if(getrandom(iv, 16, 0) != 16) error_throw_legacy("No random numbers from the system");
+#endif
 }
 
 /** A key or initialisation vector: a string, or an integer or float array of 16 bytes. */
