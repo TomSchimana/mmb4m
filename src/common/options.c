@@ -247,11 +247,7 @@ OptionsDefinition options_definitions[] = {
     { "Default Mode", kOptionDefaultMode, kOptionTypeString,  true,  "",                        NULL },
     { "Default",     kOptionDefaultType,  kOptionTypeString,  false, "Float",                   options_default_type_map },
     { "Edit Font",   kOptionEditFont,     kOptionTypeString,  true,  "Normal",                  options_edit_font_map },
-#if defined(__ANDROID__) || defined(_WIN32) || defined(__APPLE__)
     { "Editor",      kOptionEditor,       kOptionTypeString,  true,  "Internal",                options_editor_map },
-#else
-    { "Editor",      kOptionEditor,       kOptionTypeString,  true,  "Nano",                    options_editor_map },
-#endif
     { "Explicit",    kOptionExplicitType, kOptionTypeString,  false, "Off",                     NULL },
     { "F1",          kOptionF1,           kOptionTypeString,  true,  "FILES\r\n",               NULL },
     { "F2",          kOptionF2,           kOptionTypeString,  true,  "RUN\r\n",                 NULL },
@@ -1167,11 +1163,7 @@ static MmResult options_set_editor(Options *options, const char *svalue) {
     if (cstring_casecmp(svalue, "code") == 0) {
         strcpy(options->editor, "VSCode");
     } else if (cstring_casecmp(svalue, "default") == 0) {
-#if defined(__ANDROID__) || defined(_WIN32) || defined(__APPLE__)
         strcpy(options->editor, "Internal");
-#else
-        strcpy(options->editor, "Nano");
-#endif
     } else {
         // Convert to standard capitalisation for standard editor names.
         options->editor[0] = '\0';
