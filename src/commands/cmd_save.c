@@ -51,6 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/image.h"
 #include "../common/cstring.h"
 #include "../common/parse.h"
+#include "../common/png_save.h"
 #include "../common/path.h"
 #include "../common/program.h"
 
@@ -100,6 +101,28 @@ static MmResult cmd_save_jpg(const char *p) {
 
     return image_save_jpg(graphics_current, filename, x,
                           graphics_top_row(graphics_current, y, h), w, h, 100);
+}
+
+/**
+ * SAVE PNG file$ [, x, y, w, h]
+ */
+static MmResult cmd_save_png(const char *p) {
+    if (!graphics_current) return kGraphicsInvalidReadSurface;
+
+    getargs(&p, 9, DELIM_COMMA);
+    if (argc != 1 && argc != 9) return kArgumentCount;
+
+    char *filename = GetTempStrMemory();
+    ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
+
+    const int width = graphics_current->width;
+    const int height = graphics_current->height;
+    const int x = argc == 9 ? getint(argv[2], 0, width - 1) : 0;
+    const int y = argc == 9 ? getint(argv[4], 0, height - 1) : 0;
+    const int w = argc == 9 ? getint(argv[6], 1, width - x) : width;
+    const int h = argc == 9 ? getint(argv[8], 1, height - y) : height;
+
+    return png_save(graphics_current, filename, x, graphics_top_row(graphics_current, y, h), w, h);
 }
 
 /** SAVE DATA file$, address, nbytes: nbytes of memory from address on written to the file, as on the PicoMite. */
@@ -216,8 +239,8 @@ void cmd_save(void) {
             mmb_options.base = 0;
             DimUsed = false;
         }
-    } else if (checkstring(cmdline, "PNG")) {
-        ERROR_UNIMPLEMENTED("SAVE PNG");  // Version 8's, not built yet.
+    } else if ((p = checkstring(cmdline, "PNG"))) {
+        result = cmd_save_png(p);
     } else {
         result = cmd_save_program(cmdline);
     }
