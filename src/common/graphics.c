@@ -1584,6 +1584,7 @@ MmResult graphics_draw_circle(MmSurface *surface, int x, int y, int radius, int 
             }
         }
         if (colour != fill) {
+            const int y0 = y;
             y = graphics_row(surface, y);  // Its upper and lower halves are alike.
             w = w1;
             radius = r1;
@@ -1592,10 +1593,21 @@ MmResult graphics_draw_circle(MmSurface *surface, int x, int y, int radius, int 
                 b = radius;
                 P = 1 - radius;
                 asp = aspect * (MMFLOAT)(1 << 10);
+                // fixed in CMM2 263fa2c
+                // With an aspect over 1 the points are more than a pixel apart: short rows join them.
+                const bool stretched = asp > 1024;
+                int last_a = 0, last_b = (b * asp) >> 10, last_row = b;
                 do {
                     A = (a * asp) >> 10;
                     B = (b * asp) >> 10;
-                    if (w) {
+                    if (w && stretched) {
+                        for (int side = -1; side <= 1; side += 2) {
+                            graphics_draw_rectangle(surface, x + last_a, y0 + side * b, x + A, y0 + side * b, colour);
+                            graphics_draw_rectangle(surface, x - A, y0 + side * b, x - last_a, y0 + side * b, colour);
+                            graphics_draw_rectangle(surface, x + B, y0 + side * a, x + last_b, y0 + side * a, colour);
+                            graphics_draw_rectangle(surface, x - last_b, y0 + side * a, x - B, y0 + side * a, colour);
+                        }
+                    } else if (w) {
                         graphics_set_row_pixel(surface, A + x, b + y, colour);
                         graphics_set_row_pixel(surface, B + x, a + y, colour);
                         graphics_set_row_pixel(surface, x - A, b + y, colour);
@@ -1605,12 +1617,20 @@ MmResult graphics_draw_circle(MmSurface *surface, int x, int y, int radius, int 
                         graphics_set_row_pixel(surface, x - A, y - b, colour);
                         graphics_set_row_pixel(surface, x - B, y - a, colour);
                     }
+                    last_a = A;
+                    last_b = B;
+                    last_row = b;
                     if (P < 0)
                         P += 3 + 2 * a++;
                     else
                         P += 5 + 2 * (a++ - b--);
 
                 } while (a <= b);
+                // The two arcs stop short of each other at 45 degrees.
+                for (int side = -1; w && stretched && side <= 1; side += 2) {
+                    graphics_draw_rectangle(surface, x + last_a, y0 + side * last_row, x + last_b, y0 + side * last_row, colour);
+                    graphics_draw_rectangle(surface, x - last_b, y0 + side * last_row, x - last_a, y0 + side * last_row, colour);
+                }
                 if (w == 0) break;
                 w--;
                 radius--;
