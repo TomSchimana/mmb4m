@@ -1702,8 +1702,7 @@ static char editor_canonical_key(Editor *self, char key) {
  * - Tracking multiline comment state across lines
  * - Rendering each line with appropriate syntax highlighting
  * - Rendering empty lines when beyond end of buffer (handled by editor_print_line_p)
- * - Consuming accumulated keystrokes to prevent input buffer overflow during
- *   slow rendering
+ * - Consuming accumulated keystrokes after a redraw of the whole viewport
  * - Preserving and restoring the cursor position
  *
  * IMPORTANT: Only call this function via the editor_print_lines() wrapper
@@ -1757,8 +1756,9 @@ MmResult editor_print_lines_impl(Editor *self, int start, int end) {
         }
     }
 
-    // Consume any keystrokes accumulated while drawing
-    keybuf_clear();
+    // Keys typed meanwhile are dropped only after the whole screen was drawn,
+    // as the PicoMite does; a redraw of single lines keeps them.
+    if (start == self->py && end == self->py + self->height - 1) keybuf_clear();
 
     // Restore cursor position
     return editor_set_cursor_pos(self, self->cx, self->cy);
