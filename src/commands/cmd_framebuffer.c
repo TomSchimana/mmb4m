@@ -48,6 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmtime.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "cmd_framebuffer_warp.h"
 
 /** Is this one of the PicoMites whose screen is an LCD panel? */
 static inline bool is_lcd(void) {
@@ -145,7 +146,7 @@ static MmResult cmd_framebuffer_create(const char *p) {
  * The transparent colour of a layer or of MERGE: 0 to 15 in the modes of 16 colours; in the
  * HDMI modes 4 an RGB colour and 5 an RGB332 one, 0 to 255.
  */
-static MmGraphicsColour get_transparent(const char *p) {
+MmGraphicsColour framebuffer_transparent(const char *p) {
     if (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi) {
         if (graphics_mode == 4) return getint(p, RGB_BLACK, RGB_WHITE);
         if (graphics_mode == 5) {
@@ -164,7 +165,7 @@ static MmResult cmd_framebuffer_layer(const char *p, MmSurfaceId id) {
         if (graphics_mode == 1) return mmresult_ex(kInvalidMode, "Invalid for this screen mode");
     }
     skipspace(p);
-    const MmGraphicsColour transparent = parse_is_end(p) ? RGB_BLACK : get_transparent(p);
+    const MmGraphicsColour transparent = parse_is_end(p) ? RGB_BLACK : framebuffer_transparent(p);
 
     ON_FAILURE_RETURN(graphics_buffer_create(
         id,
@@ -219,7 +220,7 @@ static MmResult cmd_framebuffer_merge(const char *p) {
     const int h = graphics_surfaces[GRAPHICS_SURFACE_N].height;
 
     if (is_lcd()) {
-        return framebuffer_merge_lcd(0, 0, w, h, has_arg(0) ? get_transparent(argv[0]) : RGB_BLACK,
+        return framebuffer_merge_lcd(0, 0, w, h, has_arg(0) ? framebuffer_transparent(argv[0]) : RGB_BLACK,
                                      has_arg(2) ? argv[2] : NULL, has_arg(4) ? argv[4] : NULL);
     }
 
@@ -227,7 +228,7 @@ static MmResult cmd_framebuffer_merge(const char *p) {
     if (has_arg(2) && !checkstring(argv[2], "B")) return kSyntax;
     // Mode 1 has two colours and no transparent one: what is set in either buffer is set.
     const MmGraphicsColour transparent =
-            has_arg(0) && graphics_mode != 1 ? get_transparent(argv[0]) : RGB_BLACK;
+            has_arg(0) && graphics_mode != 1 ? framebuffer_transparent(argv[0]) : RGB_BLACK;
     return graphics_merge(GRAPHICS_SURFACE_F2, 0, 0, w, h, transparent);
 }
 
@@ -272,15 +273,11 @@ static MmResult cmd_framebuffer_write(const char *p) {
 void cmd_framebuffer(void) {
     if (!mmb_features.has_cmd_framebuffer) ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
 
-    // Version 8's forms not built yet.
-    static const char *const unimplemented[] = {
-        "AFFINE", "SPAN", "WARPH", "WARPV", NULL
-    };
-    error_if_unimplemented(cmdline, "FRAMEBUFFER", unimplemented);
-
     MmResult result = kOk;
     const char *p;
-    if ((p = checkstring(cmdline, "CLOSE"))) {
+    if ((p = checkstring(cmdline, "AFFINE"))) {
+        result = framebuffer_affine(p);
+    } else if ((p = checkstring(cmdline, "CLOSE"))) {
         result = cmd_framebuffer_close(p);
     } else if ((p = checkstring(cmdline, "COPY"))) {
         result = cmd_framebuffer_copy(p);
@@ -292,10 +289,16 @@ void cmd_framebuffer(void) {
         result = cmd_framebuffer_layer(p, GRAPHICS_SURFACE_L);
     } else if ((p = checkstring(cmdline, "MERGE"))) {
         result = cmd_framebuffer_merge(p);
+    } else if ((p = checkstring(cmdline, "SPAN"))) {
+        result = framebuffer_span(p);
     } else if ((p = checkstring(cmdline, "SYNC"))) {
         result = cmd_framebuffer_sync(p);
     } else if ((p = checkstring(cmdline, "WAIT"))) {
         result = cmd_framebuffer_wait(p);
+    } else if ((p = checkstring(cmdline, "WARPH"))) {
+        result = framebuffer_warp(p, false);
+    } else if ((p = checkstring(cmdline, "WARPV"))) {
+        result = framebuffer_warp(p, true);
     } else if ((p = checkstring(cmdline, "WRITE"))) {
         result = cmd_framebuffer_write(p);
     } else {
