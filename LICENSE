@@ -35,6 +35,7 @@ define, the default editor, and that banner line.
 Compiled into the released binaries, each under its own licence:
 
   SDL2, https://libsdl.org                            zlib
+  Tera Term, parts of ZMODEM                          BSD, 3 clauses
   Georges Menie, parts of XMODEM                      as said in src/common/xmodem.c
   cJSON by Dave Gamble                                MIT
   spBMP by Thomas Hugo Williams                       MIT
