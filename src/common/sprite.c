@@ -549,7 +549,7 @@ static inline void sprite_translate(MmSurface *sprite, int dx, int dy) {
     sprite->x = xs - (sprite->width >> 1);
 
     int ys = sprite->y + (sprite->height >> 1); // Add half the height.
-    ys += dy;
+    ys -= dy; // Up, as the background.
     if (ys >= graphics_current->height) {
         ys -= graphics_current->height;
     } else if (ys < 0) {
