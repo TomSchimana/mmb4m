@@ -48,6 +48,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
 
+/** On the CMM2 a BLIT buffer is a sprite, read with one command and shown with the other. */
+static inline bool blit_is_sprite(void) {
+    return mmb_options.simulate == kSimulateCmm2;
+}
+
 /** BLIT CLOSE [#]id */
 static MmResult cmd_blit_close(const char *p) {
     getargs(&p, 1, DELIM_COMMA);
@@ -163,6 +168,7 @@ MmResult cmd_blit_memory(const char *p) {
  * @param  sprite  If true then parse as SPRITE READ instead of BLIT READ.
  */
 MmResult cmd_blit_read(const char *p, bool sprite) {
+    sprite |= blit_is_sprite();
     getargs(&p, 11, DELIM_COMMA);
     if (argc != 9 && argc != 11) return kArgumentCount;
 
@@ -293,6 +299,8 @@ MmResult cmd_blit_resize(const char *p) {
  *                 in which case the default for flags is 0x04.
  */
 MmResult cmd_blit_write(const char *p, bool sprite) {
+    const unsigned default_flags = sprite ? 0x04 : 0x0;
+    sprite |= blit_is_sprite();
     getargs(&p, 7, DELIM_COMMA);
     if (argc != 5 && argc != 7) return kArgumentCount;
 
@@ -312,7 +320,7 @@ MmResult cmd_blit_write(const char *p, bool sprite) {
 
     const unsigned flags = has_arg(6)
             ? getint(argv[6], 0, 7)
-            : sprite ? 0x04 : 0x0;
+            : default_flags;
 
     MmSurface *dst_surface = graphics_current;
     const MmGraphicsColour transparent_colour = sprite ? sprite_transparent_colour : RGB_BLACK;
@@ -359,7 +367,7 @@ static const char *const blit_unimplemented[] = { "FLASH", "MEMORY332", "MERGE",
 
 // On the CMM2 BLIT is another name of SPRITE; these are SPRITE's own.
 static const char *const blit_sprite_forms[] = {
-    "COPY", "HIDE", "INTERRUPT", "LOADARRAY", "LOADPNG", "MOVE", "NEXT", "NOINTERRUPT",
+    "CLOSE ALL", "CLOSE", "COPY", "HIDE", "INTERRUPT", "LOADARRAY", "LOADPNG", "MOVE", "NEXT", "NOINTERRUPT",
     "NOSTINTERRUPT", "RESTORE", "SCROLLR", "SCROLL", "SET TRANSPARENT", "SHOW", "STATIC",
     "STINTERRUPT", "SWAP", "TRANSPARENCY", NULL
 };
@@ -368,7 +376,7 @@ void cmd_blit(void) {
     MmResult result = kOk;
     const char *p;
     error_if_unimplemented(cmdline, "BLIT", blit_unimplemented);
-    if (mmb_options.simulate == kSimulateCmm2) {
+    if (blit_is_sprite()) {
         for (const char *const *name = blit_sprite_forms; *name; ++name) {
             if (checkstring(cmdline, *name)) {
                 cmd_sprite();
@@ -377,7 +385,7 @@ void cmd_blit(void) {
         }
     }
     if ((p = checkstring(cmdline, "LOADBMP")) || (p = checkstring(cmdline, "LOAD"))) {
-        ON_FAILURE_ERROR(cmd_sprite_load_image(p, false, false));
+        ON_FAILURE_ERROR(cmd_sprite_load_image(p, blit_is_sprite(), false));
         return;
     }
     if ((p = checkstring(cmdline, "CLOSE ALL"))) {
