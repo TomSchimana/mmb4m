@@ -6,7 +6,7 @@ MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams broug
 
 ## Where it stands
 
-This is version 0.6.0, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.7.0, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
@@ -21,8 +21,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.6.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.6.0-intel.zip` for an Intel Mac
+- `mmb4m-0.7.0-silicon.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.7.0-intel.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -60,7 +60,7 @@ A program that calculates, prints or works with files needs nothing special. One
 
 | Written for | Start it with | What comes back |
 | --- | --- | --- |
-| Colour Maximite 2 | `mmbasic -s CMM2 prog.bas` | `MODE`, `PAGE`, the controllers. See [Colour Maximite 2 programs](docs/cmm2.md) |
+| Colour Maximite 2 | `mmbasic -s CMM2 prog.bas` | `MODE`, `PAGE`, `FRAMEBUFFER`, the controllers. See [Colour Maximite 2 programs](docs/cmm2.md) |
 | PicoMite with a VGA screen | `mmbasic -s PicoMiteVGA prog.bas`, with USB `-s PicoMiteVGAUSB` | `MODE`, `FRAMEBUFFER`. See [PicoMite programs](docs/picomite.md) |
 | PicoMite with an HDMI screen | `mmbasic -s PicoMiteHDMI prog.bas` | the same, in its modes and colours |
 | PicoCalc | `mmbasic -s PicoCalc prog.bas` | its screen, `FRAMEBUFFER` |
