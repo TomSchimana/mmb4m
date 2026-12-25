@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/mmb4l.h"
+#include "../core/MMBasic.h"
 #include "../core/context.h"
 #include "../common/error.h"
 #include "../common/fonttbl.h"
@@ -86,7 +87,9 @@ static MmResult cmd_load_bmp(const char *p) {
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
     const int y = load_top(has_arg(4) ? argv[4] : NULL);
 
-    return image_load_bmp(graphics_current, filename, x, y);
+    const MmResult result = image_load_bmp(graphics_current, filename, x, y);
+    if (FAILED(result)) perform_background_tasks();  // a break, now that the file is closed
+    return result;
 }
 
 /** LOAD DATA file$, address: the file's bytes written to memory from address on, as on the PicoMite. */

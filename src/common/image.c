@@ -90,9 +90,10 @@ static void spbmp_set_pixel_cb(int x, int y, SpColourArgb colour, void *userdata
     graphics_set_pixel_safe((MmSurface *) userdata, x, y, (MmGraphicsColour) colour);
 }
 
+// A break stops the read; it jumps to the prompt once nothing is held.
 static int spbmp_abort_check_cb(void *userdata) {
-    perform_background_tasks();
-    return 0;
+    if (!SDL_AtomicGet(&MMAbort)) perform_background_tasks();
+    return SDL_AtomicGet(&MMAbort);
 }
 
 MmResult image_load_bmp(MmSurface *surface, char *filename, int x, int y) {
@@ -868,7 +869,10 @@ MmResult image_load_part(MmSurfaceId id, bool sprite, char *filename, bool png,
             surface->pixels[i] = colour ? (colour | 0xFF000000) : RGB_BLACK;
         }
     }
-    if (FAILED(result)) (void) graphics_surface_destroy(surface);
+    if (FAILED(result)) {
+        (void) graphics_surface_destroy(surface);
+        perform_background_tasks();
+    }
     return result;
 }
 
@@ -908,6 +912,7 @@ MmResult image_load_rgb121(char *filename, size_t max_size, uint8_t **data, size
         free(out);
     }
     free(image.pixels);
+    if (FAILED(result)) perform_background_tasks();
     return result;
 }
 

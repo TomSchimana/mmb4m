@@ -321,6 +321,7 @@ static MmGraphicsColour get_scroll_colour(const char *p, int lowest) {
 MmResult cmd_sprite_scroll(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc != 3 && argc != 5) return kArgumentCount;
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
     const int maxW = graphics_current->width;
     const int maxH = graphics_current->height;
     const int x = getint(argv[0], -maxW / 2 - 1, maxW);
