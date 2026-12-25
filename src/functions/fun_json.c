@@ -159,7 +159,7 @@ static void fun_json_internal(void *varptr, int64_t capacity, char *key, int64_t
 void fun_json(void) {
     getargs(&ep, 5, DELIM_COMMA);
 
-    if (argc != 3 && argc != 5) ERROR_SYNTAX;
+    if (argc != 3 && argc != 5) ERROR_ARGUMENT_COUNT;
 
     // First argument should be a LONGSTRING, aka. a 1D integer array.
     void *varptr = findvar(argv[0], V_FIND | V_EMPTY_OK);

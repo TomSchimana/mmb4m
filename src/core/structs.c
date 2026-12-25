@@ -560,7 +560,7 @@ char *struct_value(const char *p, int *type) {
 void struct_let(char *dst, int type, const char *p) {
     int src_type = -1;
     const char *src = struct_value(p, &src_type);
-    if (src_type != type) error_throw_ex(kError, "Structure type mismatch");
+    if (src_type != type) error_throw_ex(kError, "Structure types must match");
     memmove(dst, src, struct_type(type)->size);
 }
 
@@ -629,7 +629,7 @@ void struct_initialise(char *dst, int type, int count, const char *p) {
         p = struct_set_members(p, type, dst + (size_t) i * struct_type(type)->size, &first);
     }
     skipspace(p);
-    if (*p != ')') error_throw_ex(kError, "Number of initialising values");
+    if (*p != ')') error_throw_ex(kError, "Too many initialisation values");
 }
 
 void struct_list(const char *p) {

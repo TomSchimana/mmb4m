@@ -99,14 +99,15 @@ static void let_array(const char *lhs, const char *rhs) {
     } else {
         const char *end = rhs;
         while (*end && *end != '\'') end++;
-        if (!let_is_whole_array(rhs, end)) ERROR_SYNTAX;
+        if (!isnamestart(*rhs) || !let_is_whole_array(rhs, end)) error_throw_legacy("Expected an array");
         src = let_whole_array(rhs, &stype, &ssize, &sbytes);
     }
     // Found only now: a FUNCTION may have changed the array.
     char *dst = let_whole_array(lhs, &dtype, &dsize, &dbytes);
     if (vartbl[VarIndex].type & T_CONST) error_throw_legacy("Cannot change a constant");
-    if (fun_idx >= 0 && dtype != stype) error_throw_legacy("Incompatible type");
-    if (dtype != stype || ((dtype & (T_STR | T_STRUCT)) && dsize != ssize)) error_throw_legacy("Arrays must be the same type");
+    if (dtype != stype) error_throw_legacy("Incompatible type");
+    if ((dtype & T_STR) && dsize != ssize) error_throw(kStringLength);
+    if ((dtype & T_STRUCT) && dsize != ssize) error_throw_legacy("Structure types must match");
     if (dbytes != sbytes) error_throw_legacy("Array size mismatch");
     memmove(dst, src, dbytes);
 }

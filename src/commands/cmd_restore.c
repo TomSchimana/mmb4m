@@ -46,6 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string.h>
 
 #include "../common/mmb4l.h"
+#include "../common/program.h"
 #include "../core/tokentbl.h"
 #include "../common/error.h"
 
@@ -65,7 +66,9 @@ static const char *restore_label_or_null(const char *p) {
  */
 void cmd_restore(void) {
     if (*cmdline == 0 || *cmdline == '\'') {
-        NextDataLine = ProgMemory;
+        // As in version 8: in the library's code its own DATA, which is behind the program's.
+        const bool in_library = program_library_start && CurrentLinePtr >= program_library_start;
+        NextDataLine = in_library ? program_library_start : ProgMemory;
         NextData = 0;
     }
     else {

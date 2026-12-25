@@ -46,6 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "console.h"
 #include "cstring.h"
@@ -190,7 +191,7 @@ static MmResult program_apply_replacement(char *target, const char *needle,
     const char *ip = target;
     while (*ip) {
         if (*ip == '"') in_quotes = !in_quotes;
-        if (!in_quotes && strncmp(ip, needle, needle_len) == 0
+        if (!in_quotes && strncasecmp(ip, needle, needle_len) == 0  // DATA keeps its lower case
                 && !(isnamechar((unsigned char) needle[0]) && ip > target
                      && isnamechar((unsigned char) ip[-1]))
                 && !(isnameend((unsigned char) needle[needle_len - 1])
