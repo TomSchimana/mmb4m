@@ -105,7 +105,7 @@ void dump_token_table(const struct s_tokentbl* tbl);
  */
 static bool run_flag;
 
-static MmResult get_name_and_version(char *buf, size_t buf_sz) {
+MmResult get_name_and_version(char *buf, size_t buf_sz) {
     // Upstream reads a micro below 100 as an alpha and spells the version
     // '0.8-alpha.1'. That is MMB4L's release scheme. MMB4M numbers its own
     // releases plainly, so the three parts are printed as they are.

@@ -76,6 +76,11 @@ void cmd_option_list(const char *p) {
     char buf[STRINGSIZE];
     size_t count = 0;
 
+    // As on the PicoMite.
+    ON_FAILURE_ERROR(get_name_and_version(buf, sizeof(buf)));
+    display_puts(buf);
+    display_puts("\r\n");
+
     for (OptionsDefinition *def = options_definitions; def->name; def++) {
         if (!all && options_has_default_value(&mmb_options, def->id)) continue;
         result = options_get_display_value(&mmb_options, def->id, buf);

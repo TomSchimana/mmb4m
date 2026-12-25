@@ -84,6 +84,9 @@ void op_equal(void);
 extern Options mmb_options;
 extern Features mmb_features;
 
+/** "MMBasic for <platform> v<version>", as at the start. */
+MmResult get_name_and_version(char *buf, size_t buf_sz);
+
 extern char *CFunctionFlash;
 extern bool DimUsed;
 extern const char *errorstack[MAXGOSUB];
