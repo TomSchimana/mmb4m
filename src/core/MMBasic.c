@@ -72,6 +72,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vartbl.h"
 #include "../commands/cmd_frame.h"
 #include "../commands/cmd_draw3d.h"
+#include "../commands/cmd_nn.h"
 #include "../commands/cmd_ray.h"
 #include "../commands/cmd_tilemap.h"
 #include "../common/audio.h"
@@ -1158,7 +1159,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
 // as IF (a) = b THEN does.
 static bool command_name_is_variable(int command, const char *after) {
     static const char *const own[] = { "Flags", "Case", "Rem", "Run", "Data" };
-    static const char *const arrays[] = { "Tile", "Type" };
+    static const char *const arrays[] = { "NN", "Tile", "Type" };
     const char *name = commandtbl[command].name;
     if (*after == '$' || *after == '%' || *after == '!') after++;
     skipspace(after);
@@ -3092,6 +3093,7 @@ MmResult ClearRuntime(void) {
     screen_keyboard_run_start();
     draw3d_reset();
     ray_reset();
+    nn_reset();
     tilemap_reset();
 
     // LOG_DEBUG("mmb_options.console=%d", mmb_options.console);

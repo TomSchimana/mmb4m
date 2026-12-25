@@ -229,6 +229,7 @@ void cmd_thread(void);
 void cmd_frame(void);
 void cmd_fm(void);
 void cmd_draw3d(void);
+void cmd_nn(void);
 void cmd_ray(void);
 void cmd_tilemap(void);
 void cmd_map(void);

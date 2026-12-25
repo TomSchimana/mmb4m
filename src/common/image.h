@@ -135,6 +135,14 @@ typedef struct {
 MmResult image_load_png(MmSurface *surface, char *filename, int x, int y,
                         const ImagePngOptions *options);
 
+/**
+ * Reads the whole of a JPEG or PNG file, whichever it is, without its alpha.
+ *
+ * @param  picture  Gets the size and the pixels, for the caller to free().
+ * @return          kImageInvalidFormat if it is neither.
+ */
+MmResult image_load_picture(char *filename, MmSurface *picture);
+
 /** Which part of an image file to load, and what becomes of the transparent and the black pixels. */
 typedef struct {
     int x, y;                      // Where the part starts.

@@ -856,6 +856,56 @@ static MmResult image_read_png_part(MmSurface *surface, char *filename, int x, i
     return result;
 }
 
+/** The size of a JPEG file. */
+static MmResult image_get_jpg_size(const char *filename, int64_t *width, int64_t *height) {
+    FILE *file = fopen(filename, "rb");
+    if (!file) return errno;
+    MmResult result = picojpeg_alloc(image_alloc_mem, image_free_mem);
+    pjpeg_image_info_t info = { 0 };
+    if (SUCCEEDED(result)) {
+        const uint8_t status = pjpeg_decode_init(&info, pjpeg_file_read_cb, file, 0);
+        if (status == PJPG_UNSUPPORTED_MODE) {
+            result = mmresult_ex(kGraphicsLoadBitmapFailed, "Unsupported progressive JPEG");
+        } else if (status) {
+            result = kGraphicsLoadBitmapFailed;
+        }
+    }
+    picojpeg_free(image_free_mem);
+    (void) fclose(file);
+    *width = info.m_width;
+    *height = info.m_height;
+    return result;
+}
+
+MmResult image_load_picture(char *filename, MmSurface *picture) {
+    unsigned char h[4] = { 0 };
+    FILE *file = fopen(filename, "rb");
+    if (!file) return errno;
+    const bool read = fread(h, 1, sizeof(h), file) == sizeof(h);
+    (void) fclose(file);
+    const bool png = read && memcmp(h, "\x89PNG", 4) == 0;
+    if (!png && !(read && memcmp(h, "\xFF\xD8\xFF", 3) == 0)) return kImageInvalidFormat;
+
+    int64_t width = 0, height = 0;
+    ON_FAILURE_RETURN(png ? image_get_size(filename, png, &width, &height)
+                          : image_get_jpg_size(filename, &width, &height));
+    if (width > UINT16_MAX || height > UINT16_MAX) return kImageTooLarge;
+    memset(picture, 0, sizeof(MmSurface));
+    picture->type = kGraphicsBuffer;
+    picture->width = (int) width;
+    picture->height = (int) height;
+    picture->pixels = calloc((size_t) width * height, sizeof(uint32_t));
+    if (!picture->pixels) return kOutOfMemory;
+    const ImagePngOptions plain = { .cutoff = -1, .transparent = -1 };
+    const MmResult result = png ? image_load_png(picture, filename, 0, 0, &plain)
+                                : image_load_jpg(picture, filename, 0, 0, kImageDitherNone, 0, 0, 1);
+    if (FAILED(result)) {
+        free(picture->pixels);
+        picture->pixels = NULL;
+    }
+    return result;
+}
+
 MmResult image_load_part(MmSurfaceId id, bool sprite, char *filename, bool png,
                          const ImagePart *part) {
     char _filename[STRINGSIZE];
