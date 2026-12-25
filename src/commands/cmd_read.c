@@ -49,6 +49,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <assert.h>
 #include <string.h>
 
+#define MAX_DATA_ITEMS  75  // of one DATA, as on the PicoMite
+
 #define ERROR_NO_DATA             error_throw_ex(kError, "No DATA to read")
 #define ERROR_NOTHING_TO_RESTORE  error_throw_ex(kError, "Nothing to restore")
 #define ERROR_TOO_MANY_SAVES      error_throw_ex(kError, "Too many saves")
@@ -146,7 +148,7 @@ search_again:
 
         // we have a DATA statement, first split the line into arguments
         {                                                           // new block, the getargs macro must be the first executable stmt in a block
-        getargs(&p, (MAX_ARG_COUNT * 2) - 1, DELIM_COMMA);
+        getargs(&p, (MAX_DATA_ITEMS * 2) - 1, DELIM_COMMA);
         if((argc & 1) == 0) { CurrentLinePtr = lineptr; ERROR_SYNTAX; }
         // now step through the variables on the READ line and get their new values from the argument list
         // we set the line number to the number of the DATA stmt so that any errors are reported correctly

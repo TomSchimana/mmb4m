@@ -79,6 +79,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 static const char *BAS_FILE_EXTENSIONS[] = { ".bas", ".BAS", ".Bas", ".bas" };
 static const char *INC_FILE_EXTENSIONS[] = { ".inc", ".INC", ".Inc", ".inc" };
 
+// A line of a program with the note of its file and number behind it.
+#define NOTED_LINE_SIZE  (STRINGSIZE + 128)
+
 char CurrentFile[STRINGSIZE];
 int program_line_count = 0;
 
@@ -816,20 +819,26 @@ MmResult program_process_file() {
             continue; // Don't write to ProgMemory.
         }
 
+        if (strlen(inpbuf) > MAXSTRLEN) {
+            result = kLineTooLong;
+            break;
+        }
+
         if (*inpbuf) {
-            // Append file and line-number.
-            result = cstring_cat(inpbuf, "'|", STRINGSIZE);
+            // Append file and line-number. They do not count to the line, which may be as
+            // long as a string.
+            result = cstring_cat(inpbuf, "'|", NOTED_LINE_SIZE);
             if (program_library_index >= 0 || program_file_stack->size > 1) {
                 // A library's lines carry a mark: its path could be too long for the line.
                 char mark[16];
                 sprintf(mark, program_library_index > 0 ? "LIBRARY%d" : "LIBRARY", program_library_index + 1);
                 if (SUCCEEDED(result)) {
                     result = cstring_cat(inpbuf, program_library_index >= 0
-                            ? mark : program_file_stack->head->filename, STRINGSIZE);
+                            ? mark : program_file_stack->head->filename, NOTED_LINE_SIZE);
                 }
-                if (SUCCEEDED(result)) result = cstring_cat(inpbuf, ",", STRINGSIZE);
+                if (SUCCEEDED(result)) result = cstring_cat(inpbuf, ",", NOTED_LINE_SIZE);
             }
-            if (SUCCEEDED(result)) result = cstring_cat_int64(inpbuf, first_line, STRINGSIZE);
+            if (SUCCEEDED(result)) result = cstring_cat_int64(inpbuf, first_line, NOTED_LINE_SIZE);
             if (FAILED(result)) {
                 result = kLineTooLong;
                 break;

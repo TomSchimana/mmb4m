@@ -67,6 +67,7 @@ MmResult termgfx_flush();
 MmResult termgfx_get_cursor_pos(bool pixel, int *x, int *y);
 MmResult termgfx_get_size(bool pixel, int *width, int *height);
 MmResult termgfx_inverse(bool inverse);
+void termgfx_print_mode(int mode);  // see display_print_mode()
 MmResult termgfx_putc(char c);
 MmResult termgfx_puts(const char *s);
 MmResult termgfx_reset();

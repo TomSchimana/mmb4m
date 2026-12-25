@@ -93,13 +93,17 @@ void cmd_map_entry(void) {
 /** rgb% = MAP(n) */
 void fun_map(void) {
     PaletteKind kind;
-    // The CMM2 has MAP(n) = only.
     if (mmb_features.graphics_type == kGraphicsTypeCmm2) {
-        ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+        // Any colour depth but this one will do, unlike for MAP(n) =
+        const unsigned bits = graphics_cmm2_get_bits();
+        if (bits == 1) ON_FAILURE_ERROR(mmresult_ex(kInvalidMode, "Invalid for this screen mode"));
+        kind = bits == 4 ? kPalette16 : kPalette256;
+    } else {
+        ON_FAILURE_ERROR(get_palette(&kind));
     }
-    ON_FAILURE_ERROR(get_palette(&kind));
+    const int n = getint(ep, 0, kind == kPalette16 ? 15 : 255);  // sets targ too
     targ = T_INT;
-    iret = screen_colours_default(kind, getint(ep, 0, kind == kPalette16 ? 15 : 255));
+    iret = screen_colours_default(kind, n);
 }
 
 /** The first 'count' entries, or the CMM1's, shown at once. */

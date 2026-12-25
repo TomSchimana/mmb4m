@@ -1037,7 +1037,7 @@ static MmResult options_set_base(Options *options, int ivalue) {
 }
 
 static MmResult options_set_break_key(Options *options, int ivalue) {
-    if (ivalue > 0 && ivalue < 256) {
+    if (ivalue >= 0 && ivalue < 256) {  // 0: no key stops a program
         SDL_AtomicSet(&options->break_key, ivalue);
         return kOk;
     } else {

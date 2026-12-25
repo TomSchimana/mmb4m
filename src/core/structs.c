@@ -231,6 +231,8 @@ static MmResult struct_add_member(StructType *t, const char *p) {
             if (n < 1 || n > MAXSTRLEN) return mmresult_ex(kError, invalid);
             m.size = (uint8_t) n;
             q = end;
+        } else {
+            q += strlen(q);  // the PicoMite reads no further: STRING * 31 has 255 characters
         }
     } else {
         char name[MAXVARLEN + 1];

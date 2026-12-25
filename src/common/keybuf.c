@@ -302,7 +302,8 @@ void keybuf_put(char ch) {
 
     SDL_LockMutex(keybuf_mutex);
 
-    if (ch == (char) SDL_AtomicGet(&mmb_options.break_key)) {
+    const char break_key = (char) SDL_AtomicGet(&mmb_options.break_key);
+    if (break_key && ch == break_key) {
         // User wishes to stop the program.
         // Set the abort flag so the interpreter will halt and empty the keyboard buffer.
         SDL_AtomicSet(&MMAbort, true);

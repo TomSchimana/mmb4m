@@ -66,6 +66,7 @@ extern Features mmb_features;
 typedef struct {
     bool cursor_visible;
     bool inverse;
+    int print_mode;
     bool show_cursor;
     bool underline;
 } TermGfxState;
@@ -200,6 +201,10 @@ MmResult termgfx_inverse(bool inverse) {
     return kOk;
 }
 
+void termgfx_print_mode(int mode) {
+    self.print_mode = mode;
+}
+
 MmResult termgfx_putc(char c) {
     ASSERT_GFX();
 
@@ -257,8 +262,10 @@ MmResult termgfx_putc(char c) {
             break;
 
         default: {
-            const MmGraphicsColour fg = self.inverse ? graphics_bcolour : graphics_fcolour;
-            const MmGraphicsColour bg = self.inverse ? graphics_fcolour : graphics_bcolour;
+            const bool inverse = self.inverse != (self.print_mode == 2 || self.print_mode == 5);
+            const MmGraphicsColour fg = inverse ? graphics_bcolour : graphics_fcolour;
+            const MmGraphicsColour bg = self.print_mode == 1 || self.print_mode == 5
+                    ? -1 : inverse ? graphics_fcolour : graphics_bcolour;
             const bool y_up = graphics_y_up;
             graphics_y_up = false;  // See termgfx_erase().
             MmResult result = graphics_draw_char(s, &s->cursor_x, &s->cursor_y, graphics_font,

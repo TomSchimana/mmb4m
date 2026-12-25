@@ -123,7 +123,7 @@ static MmResult library_write(const char *text) {
 /** Adds the program in memory to 'text', malloc()ed or NULL, one line after the other; NULL if there is no memory. */
 char *program_add_text(char *text) {
     size_t size = text ? strlen(text) : 0;
-    char b[STRINGSIZE * 2];
+    char b[TKNBUF_SIZE];
     for (const char *q = ProgMemory; !(q[0] == 0 && q[1] == 0) && q != program_library_start; ) {
         if (*q != T_NEWLINE) {
             q++;

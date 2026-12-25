@@ -44,6 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/error.h"
 #include "../common/logger.h"
+#include "../common/display.h"
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/streamio.h"
@@ -122,6 +123,7 @@ void cmd_print(void) {
 
     if (docrlf) streamio_write(fnbr, "\r\n", 2);                    // print the terminating cr/lf unless it has been suppressed
     ON_FAILURE_ERROR(streamio_flush(fnbr));
+    display_print_mode(0);
     // A PRINT inside a FUNCTION called by another PRINT hands that one's target back.
     streamio_print_fnbr = outer_fnbr;
 

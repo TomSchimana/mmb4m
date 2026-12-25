@@ -95,6 +95,9 @@ void cmd_dim(void) {
     if (tokentbl_peek(cmdline) == tokenAS) {                    // this means that we can use DIM AS INTEGER a, b, etc
         cmdline += tokensize(tokenAS);
         pconst = struct_check_type(cmdline, &type);
+    } else if (struct_type_count) {
+        pconst = struct_check_type(cmdline, &type);             // DIM type a, b, not a variable of that name
+        if (pconst && !isnamestart(*pconst)) pconst = NULL;
     }
     if (!pconst) pconst = CheckIfTypeSpecified(cmdline, &type, true);  // check for DIM FLOAT A, B, ...
     ImpliedType = type;

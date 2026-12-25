@@ -458,6 +458,11 @@ static void mminfo_option(const char *p) {
         return;
     }
 
+    if (mmb_features.graphics_type == kGraphicsTypeCmm2 && checkstring(p, "MOUSE")) {
+        g_integer_rtn = -1;  // as on a CMM2 where OPTION MOUSE was never given; programs ask first
+        g_rtn_type = T_INT;
+        return;
+    }
     // The PicoMite's and the CMM2's hardware, and the PicoMite's WiFi network.
     for (const char *const *h = options_hardware; *h; h++) {
         if (checkstring(p, (char *) *h)) ERROR_NOT_SUPPORTED_ON_PLATFORM;

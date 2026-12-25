@@ -81,7 +81,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //#define MAXERRMSG           32                      // max error msg size (MM.ErrMsg$ is truncated to this)
 #define MAXERRMSG           256                     // max error msg size (MM.ErrMsg$ is truncated to this)
 #define INPBUF_SIZE         512                     // Size of the input buffer, inpbuf[].
-#define TKNBUF_SIZE         512                     // Size of the token buffer, tknbuf[].
+#define TKNBUF_SIZE         1280                    // Size of the token buffer, tknbuf[], and of a listed line: "?:" 127 times
+                                                    // lists as 890 characters, and the note of file and line follows.
 
 
 // define the maximum number of arguments to PRINT, INPUT, WRITE, ON, DIM, ERASE, DATA and READ

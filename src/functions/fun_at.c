@@ -49,18 +49,27 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/commandtbl.h"
 
 void fun_at_internal(bool pixel) {
-    getargs(&ep, 3, DELIM_COMMA);
+    getargs(&ep, pixel ? 5 : 3, DELIM_COMMA);
 
     if (commandfunction(cmdtoken) != cmd_print) ERROR_INVALID("function");
-    if (argc != 3) ERROR_ARGUMENT_COUNT;
+    if (pixel ? argc < 1 : argc != 3) ERROR_ARGUMENT_COUNT;
 
     int x = (int) getinteger(argv[0]);
-    int y = (int) getinteger(argv[2]);
+    int y = 0;
+    const bool has_y = argc >= 3 && (!pixel || *argv[2]);
+    if (has_y) {
+        y = (int) getinteger(argv[2]);
+    } else {
+        int old_x;
+        ON_FAILURE_ERROR(display_get_cursor_pos(true, &old_x, &y));  // it stays in its row
+        if (y < 0) y = 0;  // OPTION CONSOLE NONE has no cursor
+    }
+    if (pixel) display_print_mode(argc == 5 ? (int) getint(argv[4], 0, 7) : 0);
 
     if (x < 0) ERROR_INVALID("x-coordinate");
     if (y < 0) ERROR_INVALID("y-coordinate");
 
-    if (pixel && graphics_current) y = max(0, graphics_row(graphics_current, y));
+    if (pixel && has_y && graphics_current) y = max(0, graphics_row(graphics_current, y));
 
     ON_FAILURE_ERROR(display_set_cursor_pos(pixel, x, y));
 

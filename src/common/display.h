@@ -152,6 +152,16 @@ MmResult display_get_size(bool pixel, int *width, int *height);
 MmResult display_inverse(bool inverse);
 
 /**
+ * How PRINT @(x, y, mode) draws until the end of that PRINT.
+ *
+ * @param[in]  mode  1: without background, 2: reversed,
+ *                   5: in the background colour, without background,
+ *                   others: as usual.
+ * @return           the mode before.
+ */
+int display_print_mode(int mode);
+
+/**
  * Writes a character to the display without flushing.
  *
  * @param[in]  c  the character to write.

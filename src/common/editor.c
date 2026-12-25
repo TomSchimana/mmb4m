@@ -585,7 +585,7 @@ static MmResult editor_get_input(Editor *self, const char *prompt) {
     while (!exit_loop) {
         int ch = -1;
         ON_FAILURE_RETURN(prompt_getc(&ch));
-        if (ch == self->saved_break_key) ch = ESC;
+        if (ch && ch == self->saved_break_key) ch = ESC;
 
         switch (ch) {
             case '\r':
@@ -1659,7 +1659,7 @@ static MmResult editor_cmd_exit_mark(Editor *self) {
  * @return       The canonical command key.
  */
 static char editor_canonical_key(Editor *self, char key) {
-    if (key == self->saved_break_key) {
+    if (key && key == self->saved_break_key) {
         return ESC;
     }
 
@@ -2916,7 +2916,7 @@ static MmResult editor_cmd_beautify(Editor *self) {
                 break;
             }
             if (ch == 'n' || ch == 'N') break;
-            if (ch == ESC || ch == self->saved_break_key) {
+            if (ch == ESC || (ch && ch == self->saved_break_key)) {
                 return mmresult_ex(kEditorError, "NOT CHANGED");
             }
         }

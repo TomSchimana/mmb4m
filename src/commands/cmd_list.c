@@ -76,7 +76,7 @@ static void ListProgram(const char *p, int all) {
     int x = -1, y = -1;
     ON_FAILURE_ERROR(display_get_cursor_pos(false, &x, &y));
 
-    char b[STRINGSIZE];
+    char b[TKNBUF_SIZE];
     char *pp;
     int ListCnt = 1;
 
@@ -108,7 +108,7 @@ static MmResult cmd_list_profile(const char *p) {
     if (*q != T_NEWLINE || !profile_line_stats(q, &count, &ns)) {
         return mmresult_ex(kError, "Profiling not enabled");
     }
-    char b[STRINGSIZE];
+    char b[TKNBUF_SIZE];
     char buf[64];
     int ListCnt = 1;
     while (!(*q == 0 || *q == 0xff) && q != program_library_start) {
@@ -166,7 +166,7 @@ static MmResult cmd_list_profile_csv(const char *p) {
     }
     FILE *f = fopen(fn, "wb");
     if (!f) return errno;
-    char b[STRINGSIZE];
+    char b[TKNBUF_SIZE];
     q = llist(b, q);  // the loader's first line, the program's path, is not a source line
     while (!(*q == 0 || *q == 0xff)) {
         if (*q == T_NEWLINE) {

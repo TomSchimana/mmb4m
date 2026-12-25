@@ -64,15 +64,15 @@ int TraceLines(const char *target) {
         if (*p == T_NEWLINE) {
             p++;  // and step over the line number
             if (p >= target) {
-                char buf[STRINGSIZE], buff[10];
+                char buf[TKNBUF_SIZE], buff[10];
                 char *ename, *cpos = NULL;
-                memcpy(buf, p, STRINGSIZE);
+                memcpy(buf, p, sizeof(buf));
                 // fixed in PicoMite 6aa8870
                 // The loader's note "'|line" is the first '|' outside a string constant;
                 // one inside a string is not the note. A line number and a label are
                 // binary and stepped over, as a byte of them may be a '"'.
                 bool in_quotes = false;
-                for (i = 0; i < STRINGSIZE - 1 && !(buf[i] == 0 && buf[i + 1] == 0); i++) {
+                for (i = 0; i < (int) sizeof(buf) - 1 && !(buf[i] == 0 && buf[i + 1] == 0); i++) {
                     if (buf[i] == 0) {
                         in_quotes = false;                              // a string ends with its element
                     } else if (!in_quotes && buf[i] == T_LINENBR) {

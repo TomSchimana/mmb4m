@@ -151,7 +151,7 @@ typedef struct {
     DataReadState data_saves;
     char sub_name[MAXVARLEN + 2], interrupt_name[MAXVARLEN + 2];
     int16_t owner;
-    int var_index, array_count, print_fnbr;
+    int var_index, array_count, print_fnbr, print_mode;
     char input[INPBUF_SIZE], tokens[TKNBUF_SIZE];
     StructWriteBack write_back;
     ProfileThread profile;
@@ -374,6 +374,7 @@ static void context_out(Thread *t) {
     t->var_index = VarIndex;
     t->array_count = fun_array_count;
     t->print_fnbr = streamio_print_fnbr;
+    t->print_mode = display_print_mode(0);
     memcpy(t->input, inpbuf, sizeof(t->input));
     memcpy(t->tokens, tknbuf, sizeof(t->tokens));
     struct_write_back_exchange(&t->write_back);
@@ -414,6 +415,7 @@ static void context_in(Thread *t) {
     VarIndex = t->var_index;
     fun_array_count = t->array_count;
     streamio_print_fnbr = t->print_fnbr;
+    (void) display_print_mode(t->print_mode);
     memcpy(inpbuf, t->input, sizeof(t->input));
     memcpy(tknbuf, t->tokens, sizeof(t->tokens));
     struct_write_back_exchange(&t->write_back);

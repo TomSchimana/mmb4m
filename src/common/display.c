@@ -231,6 +231,16 @@ MmResult display_inverse(bool inverse) {
     return kOk;
 }
 
+int display_print_mode(int mode) {
+    static int current = 0;
+    const int old_mode = current;
+    if (mode == old_mode) return old_mode;
+    current = mode;
+    if (TTY_TERMINAL_ENABLED()) (void) console_inverse(mode == 2 || mode == 5);
+    termgfx_print_mode(mode);
+    return old_mode;
+}
+
 MmResult display_putc(char c) {
     // LOG_FN_ENTRY("c='%c'", c);
     if (display_redirect) {

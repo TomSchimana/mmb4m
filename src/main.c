@@ -277,6 +277,7 @@ static bool restart_flag = false;
 /** Handle return via longjmp(). */
 void longjmp_handler(int jmp_state) {
     display_redirect = NULL;  // a break in LIST ALL #n
+    (void) display_print_mode(0);  // an end inside PRINT @(x, y, 2) leaves it set
     graphics_merge_stop();
     gif_stop();
     if (jmp_state != JMP_BREAK) graphics_y_up = false;  // CONTINUE goes on with it

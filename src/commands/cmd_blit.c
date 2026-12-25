@@ -339,6 +339,13 @@ MmResult cmd_blit_resize(const char *p) {
         MmSurfaceId dst_id = -1;
         MmResult result = mmb_features.has_cmd_framebuffer ? parse_framebuffer(argv[2], &dst_id)
                                                           : parse_page(argv[2], &dst_id);
+        if (result == kGraphicsInvalidSurface && dst_id == GRAPHICS_SURFACE_F2
+                && (mmb_features.graphics_type == kGraphicsTypePicomiteVga
+                        || mmb_features.graphics_type == kGraphicsTypePicomiteHdmi)) {
+            // On the PicoMite 2 is the display until it is created, and only here no error.
+            dst_id = GRAPHICS_SURFACE_N;
+            result = kOk;
+        }
         if (result == kGraphicsInvalidSurface) result = kGraphicsInvalidWriteSurface;
         ON_FAILURE_RETURN(result);
         dst_surface = &graphics_surfaces[dst_id];

@@ -3130,7 +3130,7 @@ MmResult graphics_set_mode_cmm2_bits(unsigned mode, unsigned bits, MmGraphicsCol
     if (bits < 8 && !(bits == 4 ? CMM2_LAST_PAGE_4_BIT : CMM2_LAST_PAGE_1_BIT)[mode]) {
         return mmresult_ex(kGraphicsInvalidColourDepth, "Mode %d is not available in %d-bit colour", mode, bits);
     }
-    if (bits != 12 && bits >= 8 && background != RGB_BLACK) return kInvalidValue;
+    if (bits != 12 && bits >= 8) background = RGB_BLACK;  // only 12 bits have one, the CMM2 takes any
     const unsigned old_bits = graphics_cmm2_bits;
     graphics_cmm2_bits = bits;
     const MmResult result = graphics_set_mode(mode, bits == 8 || bits == 16 ? 32 : bits, background);
@@ -3279,6 +3279,9 @@ MmResult graphics_draw_filled_polygon(MmSurface *surface, int n, float *px, floa
         // And this is the triangle case.
         result = graphics_draw_triangle(graphics_current, px[0], py[0], px[1], py[1], px[2], py[2],
                                         c, f);
+    } else if (n == 3) {
+        // Three vertices of which the last is the first: a line.
+        result = graphics_draw_polyline(graphics_current, n, px, py, c);
     } else {
         result = INTERNAL_FAULT;
     }
