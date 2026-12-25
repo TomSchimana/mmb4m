@@ -85,7 +85,7 @@ static inline uint32_t image_pixel(const ImageSource *image, int x, int y) {
 }
 
 static inline void image_put(const ImageSource *image, int x, int y, uint32_t colour) {
-    if (colour == RGB_BLACK && image->skip_black) return;
+    if (image->skip_black && graphics_is_transparent(colour, RGB_BLACK)) return;
     (void) graphics_draw_pixel(graphics_current, x, y, colour);
 }
 
@@ -140,10 +140,13 @@ static MmResult cmd_image_resize_fast(const char *p) {
     getargs(&p, 19, DELIM_COMMA);
     if (argc < 15) RETURN_RESULT(kArgumentCount);
 
-    const MmSurfaceId src_id = has_arg(16)
-            ? getint(argv[16], 0, GRAPHICS_MAX_ID)
-            : -1;
-    if (src_id != -1 && !graphics_surface_exists(src_id)) return kGraphicsInvalidReadSurface;
+    MmSurfaceId src_id = -1;
+    if (has_arg(16) && mmb_features.has_cmd_page) {
+        ON_FAILURE_RETURN(parse_read_page(argv[16], &src_id));
+    } else if (has_arg(16)) {
+        src_id = getint(argv[16], 0, GRAPHICS_MAX_ID);
+        if (!graphics_surface_exists(src_id)) return kGraphicsInvalidReadSurface;
+    }
     MmSurface *src_surface = (src_id == -1) ? graphics_current : &graphics_surfaces[src_id];
     MmSurface *dst_surface = graphics_current;
 

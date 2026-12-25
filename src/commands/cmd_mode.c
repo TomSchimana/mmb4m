@@ -80,6 +80,7 @@ static MmResult cmd_mode_cmm2(void) {
             ? graphics_get_colour(argv[4], RGB_BLACK)
             : RGB_BLACK;
     // 'interrupt' parameter is ignored by MMB4L.
+    if (graphics_cmm2_is_mode(mode, bits)) return graphics_cmm2_mode_again(background);
     return graphics_set_mode_cmm2_bits(mode, bits, background);
 }
 

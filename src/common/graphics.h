@@ -737,8 +737,17 @@ void graphics_cmm2_set_features(void);
 /** The colour depth the CMM2's MODE was given: 1, 4, 8, 12, 16 or 32. */
 unsigned graphics_cmm2_get_bits(void);
 
+/** Whether a pixel is the transparent colour, which NO_TRANSPARENCY never is. */
+bool graphics_is_transparent(uint32_t pixel, MmGraphicsColour transparent);
+
 /** The CMM2's MODE: with 4 bits or 1 the display is a PicoMite's, until the next one. */
 MmResult graphics_set_mode_cmm2_bits(unsigned mode, unsigned bits, MmGraphicsColour background);
+
+/** Whether the program has the CMM2's display in this mode and colour depth, of 8 bits or more, already. */
+bool graphics_cmm2_is_mode(unsigned mode, unsigned bits);
+
+/** MODE to the mode the CMM2's display has: the pages keep what is on them. */
+MmResult graphics_cmm2_mode_again(MmGraphicsColour background);
 
 /** The number of the screen mode as MODE has it. */
 unsigned graphics_mode_number(void);

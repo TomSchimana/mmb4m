@@ -528,7 +528,6 @@ static void fun_tilemap_sprite(const char *p) {
 }
 
 void fun_tilemap(void) {
-    targ = T_INT;
     const char *p;
     if ((p = checkstring(ep, "TILE"))) {
         // The tile at a pixel of the map.
@@ -580,4 +579,5 @@ void fun_tilemap(void) {
     } else {
         ERROR_SYNTAX;
     }
+    targ = T_INT;  // the arguments have set it to their own
 }

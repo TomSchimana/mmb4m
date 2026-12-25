@@ -194,6 +194,7 @@ unsigned graphics_mode = 0;
 
 /** The colour depth the CMM2's MODE was given: 8, 16 and 32 are 32 bits here. */
 static unsigned graphics_cmm2_bits = 8;
+static bool graphics_cmm2_mode_is_ours = false;  // set since the program began, not left by the one before
 
 /**
  * The CMM2's mode while MODE n,4 or n,1 shows the PicoMite's display, else 0. Until the next MODE the
@@ -312,6 +313,7 @@ static void graphics_reset_display_pages(void) {
 
 MmResult graphics_reset() {
     graphics_frame_task = NULL;  // an animation of the program before
+    graphics_cmm2_mode_is_ours = false;
     mouse_reset();
     pointer_reset();
     screen_colours_reset();
@@ -2069,6 +2071,19 @@ static const char *graphics_blit_flags_to_string(unsigned flags) {
     return buf;
 }
 
+// A device without transparency of its own knows a pixel by its red, green and blue:
+// RGB(0, 0, 0) is as black as RGB(BLACK), which has no alpha here.
+static bool graphics_transparent_by_rgb(MmGraphicsColour transparent) {
+    return transparent != NO_TRANSPARENCY && graphics_colour_depth != 12
+            && mmb_features.graphics_type != kGraphicsTypeMmb4l;
+}
+
+bool graphics_is_transparent(uint32_t pixel, MmGraphicsColour transparent) {
+    if (transparent == NO_TRANSPARENCY) return false;
+    return pixel == (uint32_t) transparent
+            || (graphics_transparent_by_rgb(transparent) && (pixel & 0xFFFFFF) == (transparent & 0xFFFFFF));
+}
+
 MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
                        MmSurface *src_surface, MmSurface *dst_surface, unsigned flags,
                        MmGraphicsColour transparent) {
@@ -2237,10 +2252,7 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
     // printf("pdelta:              %d\n", pdelta);
     // printf("ldelta:              %d\n", ldelta);
 
-    // A device without transparency of its own knows a pixel by its red, green and blue:
-    // RGB(0, 0, 0) is as black as RGB(BLACK), which has no alpha here.
-    const bool by_rgb = transparent != NO_TRANSPARENCY && graphics_colour_depth != 12
-            && mmb_features.graphics_type != kGraphicsTypeMmb4l;
+    const bool by_rgb = graphics_transparent_by_rgb(transparent);
     for (int i = 0; i < h; ++i) {
         for (int j = 0; j < w; ++j) {
             if ((flags & kBlitWithTransparency)
@@ -2426,6 +2438,7 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
     t = ((int64_t)first_y - dst_top) * src_h;
     int sy = (int)(t / dst_h);
     int64_t y_part = t % dst_h;
+    const bool by_rgb = graphics_transparent_by_rgb(transparent);
 
     for (int y = first_y; y < last_y; y++, sy += y_whole, y_part += y_rem) {
         if (y_part >= dst_h) {
@@ -2444,7 +2457,9 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
             uint32_t pix = src_copy ? src_copy[sy * src_w + sx]
                                     : src->pixels[(src_top + sy) * src->width + (src_x + sx)];
 
-            if (transparent != NO_TRANSPARENCY && pix == (uint32_t)transparent) continue;
+            if (transparent != NO_TRANSPARENCY
+                    && (pix == (uint32_t)transparent
+                        || (by_rgb && (pix & 0xFFFFFF) == (transparent & 0xFFFFFF)))) continue;
 
             dst->pixels[y * dst->width + x] = pix;
         }
@@ -3006,6 +3021,7 @@ static MmResult graphics_set_mode_cmm2(unsigned mode, unsigned colour_depth,
         graphics_bcolour = mmb_features.background;
         graphics_colour_depth = colour_depth;
         graphics_cmm2_background = background;
+        graphics_cmm2_mode_is_ours = true;
         result = graphics_set_font(mode_def->font, 1);
     }
     return result;
@@ -3136,6 +3152,28 @@ MmResult graphics_set_mode_cmm2_bits(unsigned mode, unsigned bits, MmGraphicsCol
     const MmResult result = graphics_set_mode(mode, bits == 8 || bits == 16 ? 32 : bits, background);
     if (FAILED(result)) graphics_cmm2_bits = old_bits;
     return result;
+}
+
+bool graphics_cmm2_is_mode(unsigned mode, unsigned bits) {
+    return graphics_cmm2_mode_is_ours && mmb_features.graphics_type == kGraphicsTypeCmm2
+            && !graphics_cmm2_mode && bits >= 8
+            && graphics_mode == mode && graphics_cmm2_bits == bits && graphics_surface_exists(0);
+}
+
+MmResult graphics_cmm2_mode_again(MmGraphicsColour background) {
+    const ModeDefinition *mode_def = &CMM2_MODES[graphics_mode];
+    for (MmSurfaceId id = 1; id < (MmSurfaceId) mode_def->num_pages; ++id) {
+        if (graphics_surface_exists(id)) {
+            ON_FAILURE_RETURN(graphics_page_resize(id, mode_def->width, mode_def->height));
+        }
+    }
+    if (graphics_cmm2_bits == 12 && background != graphics_cmm2_background) {
+        graphics_cmm2_background = background;
+        graphics_surfaces[0].dirty = true;
+    }
+    graphics_fcolour = mmb_features.foreground;
+    graphics_bcolour = mmb_features.background;
+    return graphics_set_font(mode_def->font, 1);
 }
 
 MmResult graphics_set_mode(unsigned mode, unsigned colour_depth, MmGraphicsColour background) {
