@@ -106,7 +106,7 @@ void cmd_open(void) {
     const DelimType delim[] = { tokenFOR, tokenAS, ',', 0 };
     getargs(&cmdline, 7, delim);
 
-    const FunctionToken arg1 = tokentbl_peek(argv[1]);
+    const FunctionToken arg1 = (argc > 1) ? tokentbl_peek(argv[1]) : INVALID_TOKEN;
     const FunctionToken arg3 = (argc == 5) ? tokentbl_peek(argv[3]) : INVALID_TOKEN;
 
     if (argc == 5 && arg1 == tokenFOR && arg3 == tokenAS) {
