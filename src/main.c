@@ -75,6 +75,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/parse.h"
 #include "common/path.h"
 #include "common/program.h"
+#include "commands/cmd_fm.h"
 #include "commands/cmd_frame.h"
 #include "common/prompt.h"
 #include "common/streamio.h"
@@ -298,6 +299,7 @@ void longjmp_handler(int jmp_state) {
 
     switch (jmp_state) {
         case JMP_BREAK:
+            fm_cancel_return();
             thread_show_state();
             mmb_state.exit_code = EX_BREAK;
             mmb_state.exiting = !mmb_args.show_prompt;
@@ -305,7 +307,8 @@ void longjmp_handler(int jmp_state) {
 
         case JMP_END:
             // Without a prompt the program ends MMBasic, unless END cmd$ left a command.
-            mmb_state.exiting = !mmb_args.show_prompt && !*mmb_end_command;
+            mmb_state.exiting = !mmb_args.show_prompt && !*mmb_end_command
+                    && !fm_return_pending();
             break;
 
         case JMP_ERROR:
@@ -313,7 +316,8 @@ void longjmp_handler(int jmp_state) {
             display_puts("\r\n");
             thread_show_state();
             mmb_state.exit_code = error_to_exit_code(mmb_error_state_ptr->code);
-            mmb_state.exiting = !mmb_args.show_prompt;
+            fm_program_error(mmb_error_state_ptr->message);
+            mmb_state.exiting = !mmb_args.show_prompt && !fm_return_pending();
             if (mmb_normal_error_state.restart) {
                 // As a board that is reset: MMBasic starts afresh, and what
                 // happens then is OPTION AUTORUN's to say.
@@ -655,6 +659,8 @@ int main(int argc, char *argv[]) {
             strcpy(inpbuf, mmb_end_command);
             *mmb_end_command = '\0';
             end_command = true;
+        } else if (fm_take_return()) {
+            strcpy(inpbuf, "FM");  // the program FM launched has ended
         } else if (run_flag) {
             if (mmb_args.show_prompt && !autorun) {
                 display_puts(mmb_args.run_cmd);
@@ -674,7 +680,7 @@ int main(int argc, char *argv[]) {
         CurrentLinePtr = NULL;  // do not use the line number in error reporting
 
         ExecuteProgram(tknbuf);  // execute the line straight away
-        if (end_command) mmb_state.exiting = !mmb_args.show_prompt;
+        if (end_command) mmb_state.exiting = !mmb_args.show_prompt && !fm_return_pending();
     }
 
     ON_FAILURE_LOG(streamio_close_all());
