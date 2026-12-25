@@ -51,7 +51,7 @@ void fun_pin(void) {
     // The RP2040's BOOTSEL button and its temperature sensor.
     if (checkstring(ep, "BOOTSEL") || checkstring(ep, "TEMP")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
     if (mmb_features.gamepad_type != kGamepadTypePicomiteSnes) {
-        ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
 
     getargs(&ep, 1, DELIM_COMMA);

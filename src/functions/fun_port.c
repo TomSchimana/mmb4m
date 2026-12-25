@@ -49,7 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 /** PORT(start, nbr [, start, nbr] ...) */
 void fun_port(void) {
     if (mmb_features.gamepad_type != kGamepadTypeGamemite) {
-        ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
 
     getargs(&ep, GPIO_MAX_PIN_NUM * 4, DELIM_COMMA);

@@ -75,7 +75,7 @@ void cmd_setpin(void) {
 
     if (mmb_features.gamepad_type != kGamepadTypePicomiteSnes
             && mmb_features.gamepad_type != kGamepadTypeGamemite) {
-        ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
 
     if (argc != 3 && argc != 5) ON_FAILURE_ERROR(kArgumentCount);

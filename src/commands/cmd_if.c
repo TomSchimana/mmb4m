@@ -64,7 +64,7 @@ static void execute_one_command(char *p) {
         if(i >= 0)                                                  // >= 0 means it is a user defined command
             DefinedSubFun(false, p, i, NULL, NULL, NULL, NULL);
         else
-            error_throw_legacy("Unknown command");
+            error_unknown_command(p);
     }
     ClearTempMemory();                                              // at the end of each command we need to clear any temporary string vars
 }

@@ -87,6 +87,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #define error error_throw_legacy
 
+static bool is_other_hardware(const char *name, bool function);
+
 SDL_atomic_t MMAbort;  // Accessed by main + keybuf threads
 
 MmBasicState mmb_state = { .exiting = false, .exit_code = EX_OK };
@@ -322,7 +324,7 @@ void ExecuteProgram(const char *p) {
                             DefinedSubFun(false, p, i, NULL, NULL, NULL, NULL);
                         }
                         else
-                            error("Unknown command");
+                            error_unknown_command(p);
                     }
                 } else {
                     LocalIndex = SaveLocalIndex;                    // restore so that we can clean up any memory leaks
@@ -2479,6 +2481,7 @@ void *findvar(const char *p, int action) {
     }
     if (action & V_NOFIND_NULL) return NULL;
     if ((mmb_options.explicit_type || dnbr != 0) && !(action & V_DIM_VAR)) {
+        if (dnbr != 0 && is_other_hardware(name, true)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
         error("$ is not declared", name);
         return NULL;
     }
@@ -3051,6 +3054,34 @@ bool keyword_on_device(unsigned char devices) {
         default:
             return false;
     }
+}
+
+/**
+ * Is this the name of hardware that only another board than the current -s device has? It is no
+ * keyword then, so that a program can use it, and asked for only when nothing else has the name.
+ */
+static bool is_other_hardware(const char *name, bool function) {
+    size_t len = 0;
+    while (isnamechar(name[len])) len++;
+    if (function) {
+        for (int i = 0; *tokentbl[i].name; i++) {
+            if (tokentbl[i].devices && tokentbl[i].fptr == fun_unsupported
+                    && strncasecmp(tokentbl[i].name, name, len) == 0
+                    && strcmp(tokentbl[i].name + len, "(") == 0) return true;
+        }
+    } else {
+        for (int i = 0; *commandtbl[i].name; i++) {
+            if (commandtbl[i].devices && commandtbl[i].fptr == cmd_unsupported
+                    && strncasecmp(commandtbl[i].name, name, len) == 0
+                    && !commandtbl[i].name[len]) return true;
+        }
+    }
+    return false;
+}
+
+void error_unknown_command(const char *p) {
+    if (is_other_hardware(p, false)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    error("Unknown command");
 }
 
 /**

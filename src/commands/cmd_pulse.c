@@ -51,7 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 /** PULSE pin, width */
 void cmd_pulse(void) {
     if (mmb_features.gamepad_type != kGamepadTypePicomiteSnes) {
-        ON_FAILURE_ERROR(kUnsupportedOnCurrentDevice);
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
     }
 
     getargs(&cmdline, 3, DELIM_COMMA);

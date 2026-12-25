@@ -221,7 +221,7 @@ const struct s_tokentbl tokentbl[] = {
     { "MM.I2C",       T_FNA | T_INT, 0, fun_unsupported },
     { "MM.Message$",  T_FNA | T_STR, 0, fun_unsupported },
     { "MM.OneWire",   T_FNA | T_INT, 0, fun_unsupported },
-    { "MM.Supply",    T_FNA | T_NBR, 0, fun_unsupported, T_DEV_PICOMITE },
+    { "MM.Supply",    T_FNA | T_NBR, 0, fun_unsupported },
     { "MM.Topic$",    T_FNA | T_STR, 0, fun_unsupported },
     { "MM.USB",       T_FNA | T_INT, 0, fun_unsupported },
     { "MM.Watchdog",  T_FNA | T_INT, 0, fun_unsupported },
