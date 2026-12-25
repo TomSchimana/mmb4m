@@ -52,6 +52,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/sprite.h"
 #include "../common/utility.h"
 
+static inline bool sprite_is_loaded(const MmSurface *sprite) {
+    return sprite->type == kGraphicsSprite || sprite->type == kGraphicsInactiveSprite;
+}
+
 /** SPRITE(A, [#]id) */
 static MmResult fun_sprite_address(int argc, char **argv) {
     if (argc != 3) return kArgumentCount;
@@ -300,9 +304,9 @@ static MmResult fun_sprite_edges(int argc, char **argv) {
 /**
  * SPRITE(H, [#]id)
  *
- * Gets the height of a sprite.
+ * Gets the height of a sprite, shown or not.
  *
- * If not a sprite, or not active then returns -1.
+ * If not a sprite then returns -1.
  */
 static MmResult fun_sprite_height(int argc, char **argv) {
     if (argc != 3) return kArgumentCount;
@@ -312,7 +316,7 @@ static MmResult fun_sprite_height(int argc, char **argv) {
     MmSurface *sprite = &graphics_surfaces[sprite_id];
 
     targ = T_INT;
-    iret = (sprite->type == kGraphicsSprite) ? sprite->height : -1;
+    iret = sprite_is_loaded(sprite) ? (MMINTEGER) sprite->height : -1;
 
     return kOk;
 }
@@ -429,9 +433,9 @@ static MmResult fun_sprite_touching(int argc, char **argv) {
 /**
  * SPRITE(W, [#]id)
  *
- * Gets the width of a sprite.
+ * Gets the width of a sprite, shown or not.
  *
- * If not a sprite, or not active then returns -1.
+ * If not a sprite then returns -1.
  */
 static MmResult fun_sprite_width(int argc, char **argv) {
     if (argc != 3) return kArgumentCount;
@@ -441,7 +445,7 @@ static MmResult fun_sprite_width(int argc, char **argv) {
     MmSurface *sprite = &graphics_surfaces[sprite_id];
 
     targ = T_INT;
-    iret = (sprite->type == kGraphicsSprite) ? (MMINTEGER) sprite->width : -1;
+    iret = sprite_is_loaded(sprite) ? (MMINTEGER) sprite->width : -1;
 
     return kOk;
 }
