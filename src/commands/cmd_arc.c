@@ -69,9 +69,11 @@ void cmd_arc(void) {
         r1--;
     }
     if (r2 < r1) error_throw_ex(kInvalidArgument, "Inner radius < outer");
-    int arcrad1 = getinteger(argv[8]);
+    // With OPTION Y_AXIS UP 0 is still at the top, the angles go anticlockwise.
+    const int turn = graphics_y_up ? 180 : 0;
+    int arcrad1 = getinteger(argv[8]) + turn;
     while (arcrad1 < 0) arcrad1 += 360;
-    int arcrad2 = getinteger(argv[10]);
+    int arcrad2 = getinteger(argv[10]) + turn;
     while (arcrad2 < 0) arcrad2 += 360;
     while (arcrad2 < arcrad1) arcrad2 += 360;
     if (arcrad1 == arcrad2) error_throw_ex(kInvalidArgument, "Radials");

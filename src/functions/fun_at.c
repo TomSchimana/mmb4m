@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/display.h"
 #include "../common/error.h"
+#include "../common/graphics.h"
 #include "../core/commandtbl.h"
 
 void fun_at_internal(bool pixel) {
@@ -58,6 +59,8 @@ void fun_at_internal(bool pixel) {
 
     if (x < 0) ERROR_INVALID("x-coordinate");
     if (y < 0) ERROR_INVALID("y-coordinate");
+
+    if (pixel && graphics_current) y = max(0, graphics_row(graphics_current, y));
 
     ON_FAILURE_ERROR(display_set_cursor_pos(pixel, x, y));
 

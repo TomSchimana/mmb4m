@@ -70,10 +70,11 @@ static MmResult image_get_source(int argc, char **argv, int optional, ImageSourc
     image->w = getint(argv[4], 1, src->width - x);
     image->h = getint(argv[6], 1, src->height - y);
     image->skip_black = has_arg(optional + 2) && getint(argv[optional + 2], 0, 1) == 1;
+    const int top = graphics_top_row(src, y, image->h);
     uint32_t *pixels = GetTempMemory((size_t) image->w * image->h * sizeof(uint32_t));
     for (int row = 0; row < image->h; ++row) {
         memcpy(pixels + (size_t) row * image->w,
-               src->pixels + (size_t) (y + row) * src->width + x, image->w * sizeof(uint32_t));
+               src->pixels + (size_t) (top + row) * src->width + x, image->w * sizeof(uint32_t));
     }
     image->pixels = pixels;
     return kOk;
@@ -122,10 +123,11 @@ static MmResult cmd_image_resize(const char *p) {
 
     const float x_ratio = (float) image.w / dw, y_ratio = (float) image.h / dh;
     for (int y = max(0, -(int64_t) dy); y < dh; ++y) {
+        const int row = graphics_y_up ? dh - 1 - y : y;  // Of the new image, from its top.
         for (int x = max(0, -(int64_t) dx); x < dw; ++x) {
             image_put(&image, dx + x, dy + y,
                       image_between(&image, min(x * x_ratio, image.w - 1),
-                                    min(y * y_ratio, image.h - 1)));
+                                    min(row * y_ratio, image.h - 1)));
         }
     }
     return kOk;

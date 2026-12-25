@@ -179,6 +179,7 @@ MmGraphicsColour graphics_fcolour = RGB_WHITE;
 MmGraphicsColour graphics_bcolour = RGB_BLACK;
 uint32_t graphics_font = 0x11; // Font 1, scale 1.
 unsigned graphics_mode = 0;
+bool graphics_y_up = false;
 static uint64_t graphics_frame_end = 0;
 
 /**
@@ -861,10 +862,15 @@ static inline void graphics_set_pixel(MmSurface *surface, int x, int y, MmGraphi
     surface->pixels[y*surface->width + x] = colour;
 }
 
-static inline void graphics_set_pixel_safe(MmSurface *surface, int x, int y, MmGraphicsColour colour) {
-    if (x >= 0 && y >= 0 && x < surface->width && y < surface->height) {
-        surface->pixels[y*surface->width + x] = colour;
+/** Sets a pixel by its row, which is not turned round by OPTION Y_AXIS. */
+static inline void graphics_set_row_pixel(MmSurface *surface, int x, int row, MmGraphicsColour colour) {
+    if (x >= 0 && row >= 0 && x < surface->width && row < surface->height) {
+        surface->pixels[row * surface->width + x] = colour;
     }
+}
+
+static inline void graphics_set_pixel_safe(MmSurface *surface, int x, int y, MmGraphicsColour colour) {
+    graphics_set_row_pixel(surface, x, graphics_row(surface, y), colour);
 }
 
 MmResult graphics_draw_pixel(MmSurface *surface, int x, int y, MmGraphicsColour colour) {
@@ -874,6 +880,7 @@ MmResult graphics_draw_pixel(MmSurface *surface, int x, int y, MmGraphicsColour 
 }
 
 MmResult graphics_get_pixel(MmSurface *surface, int x, int y, MmGraphicsColour *colour) {
+    y = graphics_row(surface, y);
     if (x >= 0 && y >= 0 && x < surface->width && y < surface->height) {
         *colour = surface->pixels[y*surface->width + x];
     } else {
@@ -1142,6 +1149,7 @@ MmResult graphics_draw_bitmap(MmSurface *surface, int x1, int y1, int width, int
                               const unsigned char* bitmap) {
     const int hres = surface->width;
     const int vres = surface->height;
+    y1 = graphics_row(surface, y1);  // Of its top row: a bitmap is never upside down.
 
     if (x1 >= hres
             || y1 >= vres
@@ -1358,6 +1366,7 @@ MmResult graphics_draw_circle(MmSurface *surface, int x, int y, int radius, int 
             }
         }
         if (colour != fill) {
+            y = graphics_row(surface, y);  // Its upper and lower halves are alike.
             w = w1;
             radius = r1;
             while (radius > 0) {
@@ -1369,14 +1378,14 @@ MmResult graphics_draw_circle(MmSurface *surface, int x, int y, int radius, int 
                     A = (a * asp) >> 10;
                     B = (b * asp) >> 10;
                     if (w) {
-                        graphics_set_pixel_safe(surface, A + x, b + y, colour);
-                        graphics_set_pixel_safe(surface, B + x, a + y, colour);
-                        graphics_set_pixel_safe(surface, x - A, b + y, colour);
-                        graphics_set_pixel_safe(surface, x - B, a + y, colour);
-                        graphics_set_pixel_safe(surface, B + x, y - a, colour);
-                        graphics_set_pixel_safe(surface, A + x, y - b, colour);
-                        graphics_set_pixel_safe(surface, x - A, y - b, colour);
-                        graphics_set_pixel_safe(surface, x - B, y - a, colour);
+                        graphics_set_row_pixel(surface, A + x, b + y, colour);
+                        graphics_set_row_pixel(surface, B + x, a + y, colour);
+                        graphics_set_row_pixel(surface, x - A, b + y, colour);
+                        graphics_set_row_pixel(surface, x - B, a + y, colour);
+                        graphics_set_row_pixel(surface, B + x, y - a, colour);
+                        graphics_set_row_pixel(surface, A + x, y - b, colour);
+                        graphics_set_row_pixel(surface, x - A, y - b, colour);
+                        graphics_set_row_pixel(surface, x - B, y - a, colour);
                     }
                     if (P < 0)
                         P += 3 + 2 * a++;
@@ -1545,15 +1554,17 @@ MmResult graphics_combine_pixels(MmSurface *src, MmSurface *dst, int x, int y, i
     const int64_t bottom = min((int64_t) y + h, min(src->height, dst->height));
     const uint32_t with = (uint32_t) colour & 0xFFFFFF;
     for (int64_t yy = max(y, 0); yy < bottom; ++yy) {
+        const size_t src_row = (size_t) graphics_row(src, (int) yy) * src->width;
+        const size_t dst_row = (size_t) graphics_row(dst, (int) yy) * dst->width;
         for (int64_t xx = max(x, 0); xx < right; ++xx) {
-            uint32_t pixel = src->pixels[yy * src->width + xx] & 0xFFFFFF;
+            uint32_t pixel = src->pixels[src_row + xx] & 0xFFFFFF;
             switch (op) {
                 case kPixelAnd: pixel &= with; break;
                 case kPixelOr:  pixel |= with; break;
                 case kPixelXor: pixel ^= with; break;
             }
             // As RGB() makes it: black is 0, every other colour opaque.
-            dst->pixels[yy * dst->width + xx] = pixel ? (pixel | 0xFF000000) : RGB_BLACK;
+            dst->pixels[dst_row + xx] = pixel ? (pixel | 0xFF000000) : RGB_BLACK;
         }
     }
     dst->dirty = true;
@@ -1577,6 +1588,7 @@ MmResult graphics_fill(MmSurface *surface, int x, int y, MmGraphicsColour colour
     if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
     const int w = surface->width, h = surface->height;
     if (x < 0 || y < 0 || x >= w || y >= h) return kOk;
+    y = graphics_row(surface, y);
 
     // The alpha is left out, as there are two blacks: RGB(BLACK) and RGB(NOTBLACK).
     const uint32_t found = surface->pixels[(size_t) y * w + x] & 0xFFFFFF;
@@ -1688,7 +1700,7 @@ MmResult graphics_triangle_restore(MmSurface *surface, MmSurfaceId id) {
     }
     for (int y = 0; y < buffer->height; ++y) {
         for (int x = 0; x < buffer->width; ++x) {
-            const int i = y * buffer->width + x;
+            const int i = graphics_row(buffer, y) * buffer->width + x;
             if (!buffer->background[i]) continue;
             graphics_set_pixel_safe(surface, buffer->x + x, buffer->y + y, buffer->pixels[i]);
         }
@@ -1700,6 +1712,8 @@ MmResult graphics_triangle_restore(MmSurface *surface, MmSurfaceId id) {
 MmResult graphics_draw_rectangle(MmSurface *surface, int x1, int y1, int x2, int y2,
                                  MmGraphicsColour colour) {
     if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    y1 = graphics_row(surface, y1);
+    y2 = graphics_row(surface, y2);
 
     // Do not draw anything if entire rectangle is off the screen.
     if ((x1 < 0 && x2 < 0) || (y1 < 0 && y2 < 0) ||
@@ -1898,6 +1912,8 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
             && src_surface->height == h && dst_surface->height == h) {
         RETURN_RESULT(graphics_copy_internal(src_surface, dst_surface));
     }
+    src_y = graphics_top_row(src_surface, src_y, h);
+    dst_y = graphics_top_row(dst_surface, dst_y, h);
 
     // I'm not entirely convinced by this jiggery-pokery as it was arrived at
     // through trial, error and unit testing rather than real understanding.
@@ -2146,6 +2162,11 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
     // or height then this is a no-op.
     if (start_x >= end_x || start_y >= end_y) return kOk;
 
+    // The rows of the source from here on are counted from the top.
+    const int src_top = graphics_top_row(src, src_y, src_h);
+    const int dst_top = graphics_top_row(dst, dst_y, dst_h);
+    const int first_y = max(dst_top, 0), last_y = min(dst_top + dst_h, dst->height);
+
     // If src and dst are the same surfaces and the rectangles overlap then
     // create and use a temporary buffer to avoid conflict.
     uint32_t *src_copy = NULL;
@@ -2156,7 +2177,7 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
             src_copy = (uint32_t *)malloc(sizeof(uint32_t) * src_w * src_h);
             if (!src_copy) return kOutOfSystemMemory;
             for (int y = 0; y < src_h; y++) {
-                memcpy(&src_copy[y * src_w], &src->pixels[(src_y + y) * src->width + src_x],
+                memcpy(&src_copy[y * src_w], &src->pixels[(src_top + y) * src->width + src_x],
                        sizeof(uint32_t) * src_w);
             }
         }
@@ -2174,11 +2195,11 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
     int64_t t = ((int64_t)start_x - dst_x) * src_w;
     const int sx0 = (int)(t / dst_w);
     const int64_t x_part0 = t % dst_w;
-    t = ((int64_t)start_y - dst_y) * src_h;
+    t = ((int64_t)first_y - dst_top) * src_h;
     int sy = (int)(t / dst_h);
     int64_t y_part = t % dst_h;
 
-    for (int y = start_y; y < end_y; y++, sy += y_whole, y_part += y_rem) {
+    for (int y = first_y; y < last_y; y++, sy += y_whole, y_part += y_rem) {
         if (y_part >= dst_h) {
             y_part -= dst_h;
             sy++;
@@ -2193,7 +2214,7 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
             }
 
             uint32_t pix = src_copy ? src_copy[sy * src_w + sx]
-                                    : src->pixels[(src_y + sy) * src->width + (src_x + sx)];
+                                    : src->pixels[(src_top + sy) * src->width + (src_x + sx)];
 
             if (transparent != NO_TRANSPARENCY && pix == (uint32_t)transparent) continue;
 
@@ -2231,6 +2252,17 @@ MmResult graphics_copy(MmSurface *src, MmSurface *dst, MmGraphicsColour transpar
 MmResult graphics_draw_char(MmSurface *surface,  int *x, int *y, uint32_t font,
                             MmGraphicsColour fcolour, MmGraphicsColour bcolour, char c,
                             TextOrientation orientation) {
+    if (graphics_y_up) {
+        // Text looks the same whichever way y counts: only the point it hangs at is another.
+        *y = graphics_row(surface, *y);
+        graphics_y_up = false;
+        const MmResult result = graphics_draw_char(surface, x, y, font, fcolour, bcolour, c,
+                                                   orientation);
+        graphics_y_up = true;
+        *y = graphics_row(surface, *y);
+        return result;
+    }
+
     const uint32_t font_id = font >> 4;
     if (FontTable[font_id] == NULL) return kInvalidFont;
 
@@ -2422,6 +2454,16 @@ MmResult graphics_draw_char(MmSurface *surface,  int *x, int *y, uint32_t font,
 MmResult graphics_draw_string(MmSurface *surface, int x, int y, uint32_t font, TextHAlign jh,
                               TextVAlign jv, TextOrientation jo, MmGraphicsColour fcolour,
                               MmGraphicsColour bcolour, const char *s) {
+    if (graphics_y_up) {
+        // As in graphics_draw_char().
+        y = graphics_row(surface, y);
+        graphics_y_up = false;
+        const MmResult result = graphics_draw_string(surface, x, y, font, jh, jv, jo, fcolour,
+                                                     bcolour, s);
+        graphics_y_up = true;
+        return result;
+    }
+
     switch (jo) {
         case kOrientNormal:
             if (jh == kAlignCenter) x -= (strlen(s) * font_width(font)) / 2;

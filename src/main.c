@@ -272,6 +272,7 @@ static bool restart_flag = false;
 void longjmp_handler(int jmp_state) {
     display_redirect = NULL;  // a break in LIST ALL #n
     graphics_merge_stop();
+    if (jmp_state != JMP_BREAK) graphics_y_up = false;  // CONTINUE goes on with it
     const bool had_threads = thread_active;
     if (jmp_state == JMP_ERROR || jmp_state == JMP_BREAK) thread_note_state();
     thread_end_all();

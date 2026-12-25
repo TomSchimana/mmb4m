@@ -77,7 +77,8 @@ static MmResult cmd_save_image(const char *p, BmpFormat format) {
     const int w = has_arg(6) ? getinteger(argv[6]) : graphics_current->width;
     const int h = has_arg(8) ? getinteger(argv[8]) : graphics_current->height;
 
-    return image_save_bmp(graphics_current, filename, format, x, y, w, h);
+    return image_save_bmp(graphics_current, filename, format, x,
+                          graphics_top_row(graphics_current, y, h), w, h);
 }
 
 /**
@@ -97,7 +98,8 @@ static MmResult cmd_save_jpg(const char *p) {
     const int w = has_arg(6) ? getinteger(argv[6]) : graphics_current->width;
     const int h = has_arg(8) ? getinteger(argv[8]) : graphics_current->height;
 
-    return image_save_jpg(graphics_current, filename, x, y, w, h, 100);
+    return image_save_jpg(graphics_current, filename, x,
+                          graphics_top_row(graphics_current, y, h), w, h, 100);
 }
 
 /** SAVE DATA file$, address, nbytes: nbytes of memory from address on written to the file, as on the PicoMite. */

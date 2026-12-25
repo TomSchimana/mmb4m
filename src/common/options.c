@@ -213,7 +213,7 @@ const char *const options_hardware[] = {
 // stop with "Unimplemented: OPTION NAME" until each is built.
 const char *const options_unimplemented[] = {
     "EDIT FONT", "GUI CONTROLS", "LEGACY", "MAXCTRLS", "PICOMITE", "PRINTSCREEN",
-    "SCREEN KEYBOARD", "Y_AXIS",
+    "SCREEN KEYBOARD",
     NULL
 };
 

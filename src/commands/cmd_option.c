@@ -577,6 +577,15 @@ void cmd_option(void) {
             ERROR_SYNTAX;
         }
         if (!parse_is_end(q)) ERROR_SYNTAX;
+    } else if ((p = checkstring(cmdline, "Y_AXIS"))) {
+        // As on the CMM2 and in MMBasic for Windows: UP counts y from the
+        // bottom of a page, until the program ends.
+        const char *q;
+        if (!CurrentLinePtr) error_throw_legacy("Only valid in a program");
+        const bool up = (q = checkstring(p, "UP")) != NULL;
+        if (!up && !(q = checkstring(p, "DOWN"))) ERROR_SYNTAX;
+        if (!parse_is_end(q)) ERROR_SYNTAX;
+        graphics_y_up = up;
     } else if ((p = checkstring(cmdline, "NOCHECK"))) {
         // As on the CMM2 V8: the PicoMite's switch for skipping the Ctrl-C and
         // interrupt checks between statements, accepted and without effect;

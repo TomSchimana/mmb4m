@@ -65,6 +65,12 @@ static inline void graphics_set_pixel_safe(MmSurface *surface, int x, int y, MmG
     }
 }
 
+/** The rows of an image are counted from the top here, whatever OPTION Y_AXIS says. */
+static inline MmGraphicsColour image_get_pixel(const MmSurface *surface, int x, int y) {
+    const bool inside = x >= 0 && y >= 0 && x < surface->width && y < surface->height;
+    return inside ? (MmGraphicsColour) surface->pixels[y * surface->width + x] : -1;
+}
+
 static size_t spbmp_file_read_cb(void *file, void *buffer, size_t size, size_t count,
                                  void *userdata) {
     return fread(buffer, size, count, (FILE *) file);
@@ -76,9 +82,7 @@ static size_t spbmp_file_write_cb(void *file, const void *buffer, size_t size, s
 }
 
 static SpColourArgb spbmp_get_pixel_cb(int x, int y, void *userdata) {
-    MmGraphicsColour colour = RGB_BLACK;
-    // Not inside an assert(): a release build leaves out what is in one.
-    (void) graphics_get_pixel((MmSurface *) userdata, x, y, &colour);
+    const MmGraphicsColour colour = image_get_pixel((const MmSurface *) userdata, x, y);
     return colour >= 0 ? (SpColourArgb) colour : (SpColourArgb) RGB_BLACK;
 }
 
@@ -943,12 +947,8 @@ void image_jpg_get_row_cb(unsigned short row, unsigned char *row_buffer, void *u
     const int surface_y = src->y + row;
     unsigned char *dst = row_buffer;
     for (int col = 0; col < src->width; col++) {
-        MmGraphicsColour colour = RGB_BLACK;
-        (void) graphics_get_pixel(src->surface, src->x + col, surface_y, &colour);
-        // graphics_get_pixel() always returns kOk and instead signals an
-        // out-of-range (x, y) by writing -1 into *colour (see
-        // spbmp_get_pixel_cb() for the same convention) - map that back to
-        // RGB_BLACK rather than encoding 0xFFFFFFFF into the JPEG row.
+        MmGraphicsColour colour = image_get_pixel(src->surface, src->x + col, surface_y);
+        // An out-of-range (x, y) gives -1: RGB_BLACK rather than 0xFFFFFFFF in the JPEG row.
         if (colour < 0) colour = RGB_BLACK;
         *dst++ = (colour >> 16) & 0xFF;  // Red
         *dst++ = (colour >> 8) & 0xFF;   // Green

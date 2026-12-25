@@ -3018,6 +3018,7 @@ MmResult ClearRuntime(void) {
     if (mmb_profiling) profile_reset();
     mmb_flags = 0;
     mmb_option_escape = false;
+    graphics_y_up = false;
     mmb_option_milliseconds = false;
     mmb_option_logging = false;
     mmb_option_crlf = 0;

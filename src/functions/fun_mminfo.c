@@ -453,6 +453,14 @@ static void mminfo_option(const char *p) {
         }
     }
 
+    if (checkstring(p, "Y_AXIS")) {
+        g_rtn_type = T_STR;
+        g_string_rtn = GetTempStrMemory();
+        strcpy(g_string_rtn, graphics_y_up ? "UP" : "DOWN");
+        CtoM(g_string_rtn);
+        return;
+    }
+
     OptionsDefinition *def = NULL;
     for (def = options_definitions; def->name; def++) {
         if (checkstring(p, (char *) def->name)) break;
@@ -738,12 +746,12 @@ static void mminfo_vpos(const char *p) {
 
     int vpos = 0;
     if (graphics_current) {
-        vpos = graphics_current->cursor_y;
+        vpos = graphics_row(graphics_current, graphics_current->cursor_y);
     } else if (mmb_features.graphics_type == kGraphicsTypeMmb4l) {
         int hpos = 0;
         display_get_cursor_pos(true, &hpos, &vpos);
     } else {
-        vpos = graphics_surfaces[0].cursor_y;
+        vpos = graphics_row(&graphics_surfaces[0], graphics_surfaces[0].cursor_y);
     }
 
     if (!pixel) {

@@ -207,6 +207,19 @@ extern uint32_t graphics_font;
 extern unsigned graphics_mode;
 extern unsigned graphics_colour_depth;
 
+/** OPTION Y_AXIS UP: y counts from the bottom row of a surface up. */
+extern bool graphics_y_up;
+
+/** The row of a surface's pixels, counted from the top, that a y-coordinate is on. */
+static inline int graphics_row(const MmSurface *surface, int y) {
+    return graphics_y_up ? surface->height - 1 - y : y;
+}
+
+/** The topmost row of the 'height' rows of a surface from a y-coordinate on. */
+static inline int graphics_top_row(const MmSurface *surface, int y, int height) {
+    return graphics_y_up ? surface->height - y - height : y;
+}
+
 /** Initialises 'graphics' module. */
 MmResult graphics_init();
 

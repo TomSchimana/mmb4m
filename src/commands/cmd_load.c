@@ -58,6 +58,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string.h>
 
 /**
+ * The row of an image's top: 0, the top of the surface, without an argument, whichever way y
+ * counts. An image hangs below its y with OPTION Y_AXIS UP too, as on the CMM2.
+ */
+static int load_top(const char *arg) {
+    if (!arg) return 0;
+    const int y = getinteger(arg);
+    return graphics_current ? graphics_row(graphics_current, y) : y;
+}
+
+/**
  * LOAD BMP file$ [, x] [, y]
  * LOAD IMAGE file$ [, x] [, y]
  */
@@ -69,7 +79,7 @@ static MmResult cmd_load_bmp(const char *p) {
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
 
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
-    const int y = has_arg(4) ? getinteger(argv[4]) : 0;
+    const int y = load_top(has_arg(4) ? argv[4] : NULL);
 
     return image_load_bmp(graphics_current, filename, x, y);
 }
@@ -116,7 +126,7 @@ static MmResult cmd_load_jpg(const char *p) {
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
 
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
-    const int y = has_arg(4) ? getinteger(argv[4]) : 0;
+    const int y = load_top(has_arg(4) ? argv[4] : NULL);
     const int mode = has_arg(6) ? getinteger(argv[6]) : -1;
     if (mode < -1 || mode > 7) {
         return mmresult_ex(kInvalidArgument, "Invalid mode: %d; valid modes are -1 to 7", mode);
@@ -140,7 +150,7 @@ static MmResult cmd_load_png(const char *p) {
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
 
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
-    const int y = has_arg(4) ? getinteger(argv[4]) : 0;
+    const int y = load_top(has_arg(4) ? argv[4] : NULL);
     int transparent = has_arg(6) ? getint(argv[6], 0, 15) : 0;
     int force = 0;
     if (transparent > 4) {

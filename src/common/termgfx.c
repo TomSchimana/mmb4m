@@ -72,6 +72,16 @@ TermGfxState self = {
     .underline = false
 };
 
+/** The terminal counts its rows from the top, whatever OPTION Y_AXIS says. */
+static MmResult termgfx_erase(int x1, int y1, int x2, int y2) {
+    const bool y_up = graphics_y_up;
+    graphics_y_up = false;
+    const MmResult result =
+            graphics_draw_box(graphics_current, x1, y1, x2, y2, 0, 0, graphics_bcolour);
+    graphics_y_up = y_up;
+    return result;
+}
+
 MmResult termgfx_bell() {
     ASSERT_GFX();
     return kOk; // Currently a no-op.
@@ -84,7 +94,7 @@ MmResult termgfx_clear_to_end_of_line() {
     const int y1 = graphics_current->cursor_y;
     const int x2 = graphics_current->width - 1;
     const int y2 = y1 + font_height(graphics_font) - 1;
-    return graphics_draw_box(graphics_current, x1, y1, x2, y2, 0, 0, graphics_bcolour);
+    return termgfx_erase(x1, y1, x2, y2);
 }
 
 MmResult termgfx_clear_to_end_of_screen() {
@@ -94,7 +104,7 @@ MmResult termgfx_clear_to_end_of_screen() {
     const int y1 = graphics_current->cursor_y + font_height(graphics_font);
     const int x2 = graphics_current->width - 1;
     const int y2 = graphics_current->height - 1;
-    return graphics_draw_box(graphics_current, x1, y1, x2, y2, 0, 0, graphics_bcolour);
+    return termgfx_erase(x1, y1, x2, y2);
 }
 
 MmResult termgfx_cls() {
@@ -239,13 +249,17 @@ MmResult termgfx_putc(char c) {
         default: {
             const MmGraphicsColour fg = self.inverse ? graphics_bcolour : graphics_fcolour;
             const MmGraphicsColour bg = self.inverse ? graphics_fcolour : graphics_bcolour;
-            ON_FAILURE_RETURN(graphics_draw_char(s, &s->cursor_x, &s->cursor_y, graphics_font,
-                                                 fg, bg, c, kOrientNormal));
-            if (self.underline) {
+            const bool y_up = graphics_y_up;
+            graphics_y_up = false;  // See termgfx_erase().
+            MmResult result = graphics_draw_char(s, &s->cursor_x, &s->cursor_y, graphics_font,
+                                                 fg, bg, c, kOrientNormal);
+            if (self.underline && SUCCEEDED(result)) {
                 const int x = s->cursor_x - font_width(graphics_font);
                 const int y = s->cursor_y + font_height(graphics_font) - 2;
-                ON_FAILURE_RETURN(graphics_draw_line(s, x, y, s->cursor_x, y, 1, fg));
+                result = graphics_draw_line(s, x, y, s->cursor_x, y, 1, fg);
             }
+            graphics_y_up = y_up;
+            ON_FAILURE_RETURN(result);
         }
     }
 
@@ -353,8 +367,8 @@ draw_cursor:
     const int fh = (int) font_height(graphics_font);
     const int fw = (int) font_width(graphics_font);
     MmSurface *s = graphics_current;
-    return graphics_blit(s->cursor_x, s->cursor_y, s->cursor_x, s->cursor_y, fw, fh, s, s,
-                         kBlitInvert, -1);
+    const int y = graphics_top_row(s, s->cursor_y, fh);
+    return graphics_blit(s->cursor_x, y, s->cursor_x, y, fw, fh, s, s, kBlitInvert, -1);
 }
 
 MmResult termgfx_underline(bool underline) {

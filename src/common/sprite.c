@@ -623,7 +623,8 @@ static MmResult sprite_scroll_pixels(MmSurface *surface, const ScrollArea *area,
     const int w = area->width, h = area->height;
     uint32_t *copy = malloc((size_t) w * h * sizeof(uint32_t));
     if (!copy) return kOutOfMemory;
-    uint32_t *pixels = surface->pixels + (size_t) area->y * surface->width + area->x;
+    uint32_t *pixels = surface->pixels
+            + (size_t) graphics_top_row(surface, area->y, area->height) * surface->width + area->x;
     for (int y = 0; y < h; ++y) {
         memcpy(copy + (size_t) y * w, pixels + (size_t) y * surface->width, w * sizeof(uint32_t));
     }
@@ -659,6 +660,7 @@ static MmResult sprite_scroll_internal(const ScrollArea *area, bool whole, int d
     // Temporarily hide all sprites.
     ON_FAILURE_RETURN(sprite_tmp_hide(NULL));
 
+    const int up = graphics_y_up ? -dy : dy;  // What is drawn moves up the screen by dy.
     const MmSurfaceId *base = (MmSurfaceId *) sprite_z_stack.storage;
     const MmSurfaceId *top = (MmSurfaceId *) sprite_z_stack.top;
     for (const MmSurfaceId *pid = top - 1; pid >= base; --pid) {
@@ -668,7 +670,7 @@ static MmResult sprite_scroll_internal(const ScrollArea *area, bool whole, int d
             sprite_update_position(s);
         } else if (whole || sprite_is_centre_in(s->x, s->y, s->width, s->height, area)) {
             // Translate the layer 0 sprites.
-            sprite_translate(&s->x, &s->y, s->width, s->height, dx, dy, area);
+            sprite_translate(&s->x, &s->y, s->width, s->height, dx, up, area);
         }
     }
 
@@ -676,7 +678,7 @@ static MmResult sprite_scroll_internal(const ScrollArea *area, bool whole, int d
     for (int i = 1; i <= sprite_static_top; ++i) {
         SpriteStatic *s = &sprite_statics[i];
         if (s->active && (whole || sprite_is_centre_in(s->x, s->y, s->width, s->height, area))) {
-            sprite_translate(&s->x, &s->y, s->width, s->height, dx, dy, area);
+            sprite_translate(&s->x, &s->y, s->width, s->height, dx, up, area);
         }
     }
 
@@ -738,11 +740,12 @@ int sprite_background_hits(MmSurface *sprite) {
     }
 
     int result = 0;
+    const int first_row = graphics_top_row(graphics_current, sprite->y, h);
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             // What is off the surface was not saved.
             if (sprite->x + x < 0 || sprite->x + x >= graphics_current->width
-                    || sprite->y + y < 0 || sprite->y + y >= graphics_current->height
+                    || first_row + y < 0 || first_row + y >= graphics_current->height
                     || sprite_is_empty_pixel(sprite->background[(size_t) y * w + x])) continue;
             result = max(result, 1);
             hits[0] = max(hits[0], x + 1);
