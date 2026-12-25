@@ -761,7 +761,7 @@ static bool mminfo_is_hardware(const char *p) {
         "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "DEBUG", "FLASHTOP", "HARDWARE",
         "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "IP ADDRESS", "LCD320",
         "LCDPANEL", "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
-        "OVERRUN", "PIN", "PIO RX DMA", "PIO TX DMA", "PSRAM", "PSRAM SIZE",
+        "OVERRUN", "PIN", "PIO RX DMA", "PIO TX DMA", "PSRAM",
         "PWM COUNT", "PWM DUTY", "PWM SLICE", "RESET", "RTC", "SCREENBUFF", "SCROLL",
         "SERIAL", "SPEAKER", "SPI SPEED", "STACK", "STACKPEAK", "SYSTEM HEAP",
         "SYSTEM I2C", "SYSTICK", "TCP PORT", "TCP REQUEST", "TCPIP STATUS", "TELNET",
@@ -1083,6 +1083,11 @@ void fun_mminfo(void) {
         mminfo_usb_vid(p);
     } else if ((p = checkstring(ep, "USB"))) {
         mminfo_usb(p);
+    } else if ((p = checkstring(ep, "PSRAM SIZE"))) {
+        // As on a board without the extra memory: programs ask before they use it.
+        if (!parse_is_end(p)) ERROR_SYNTAX;
+        g_integer_rtn = 0;
+        g_rtn_type = T_INT;
     } else if ((p = checkstring(ep, "TIMEZONE"))) {
         mminfo_timezone(p);
     } else if ((p = checkstring(ep, "VERSION"))) {
