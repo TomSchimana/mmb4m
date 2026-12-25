@@ -311,6 +311,7 @@ static void gui_create(GuiType type, const char *p) {
     }
     if (args.next < argc) ERROR_ARGUMENT_COUNT;
     ON_FAILURE_ERROR(gui_add(n, c));
+    if (is_caption) gui_cursor_behind(n);
 }
 
 typedef enum {

@@ -466,6 +466,26 @@ static void draw_caption(const GuiControl *c) {
               c->state);
 }
 
+void gui_cursor_behind(int n) {
+    const GuiControl *c = gui_control(n);
+    MmSurface *surface = c ? &graphics_surfaces[c->surface] : NULL;
+    if (!surface || c->orientation != kOrientNormal || !gui_is_on_page(n)) return;
+    const char *line = c->text;
+    int lines = 1;
+    for (const char *p = strchr(line, '~'); p && lines < MAX_LINES; p = strchr(line, '~')) {
+        line = p + 1;
+        ++lines;
+    }
+    const int width = font_width(c->font) * strlen(line);
+    const int height = font_height(c->font);
+    int y = c->y1 - height / 2 * (lines - 1) + height * (lines - 1);
+    if (c->valign == kAlignMiddle) y -= height / 2;
+    if (c->valign == kAlignBottom) y -= height;
+    surface->cursor_x = c->x1 + (c->halign == kAlignLeft ? width
+            : c->halign == kAlignCenter ? width - width / 2 : 0);
+    surface->cursor_y = y;
+}
+
 /** Where a value of a gauge is between 0 and 'span'. */
 static int gauge_scale(const GuiControl *c, MMFLOAT value, int span) {
     if (c->max == c->min) return 0;

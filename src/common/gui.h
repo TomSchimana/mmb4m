@@ -199,6 +199,12 @@ bool gui_is_on_page(int n);
 /** GUI REDRAW: all of a gauge too. */
 void gui_redraw(int n);
 
+/**
+ * Puts the text cursor behind a caption, on its last line: programs place what comes next with
+ * MM.INFO(HPOS) and MM.INFO(VPOS).
+ */
+void gui_cursor_behind(int n);
+
 /** CLS on the PicoMite: those on the pages shown are hidden, until GUI SHOW. */
 void gui_hide_all(void);
 
