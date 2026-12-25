@@ -963,6 +963,16 @@ static void mminfo_mode(const char *p) {
     g_rtn_type = T_NBR;
 }
 
+/** MM.INFO(TIMEZONE): the hours from UTC in force now, daylight saving included; the host's. */
+static void mminfo_timezone(const char *p) {
+    if (!parse_is_end(p)) ERROR_SYNTAX;
+    const time_t t = NANOSECONDS_TO_SECONDS(mmtime_clock_ns());
+    struct tm local;
+    localtime_r(&t, &local);
+    g_float_rtn = (MMFLOAT) local.tm_gmtoff / 3600.0;
+    g_rtn_type = T_NBR;
+}
+
 /** MM.INFO(FAST TIME): a high-resolution clock in nanoseconds; on Windows the performance counter. */
 static void mminfo_fast_time(const char *p) {
     if (!parse_is_end(p)) ERROR_SYNTAX;
@@ -1070,6 +1080,8 @@ void fun_mminfo(void) {
         mminfo_usb_vid(p);
     } else if ((p = checkstring(ep, "USB"))) {
         mminfo_usb(p);
+    } else if ((p = checkstring(ep, "TIMEZONE"))) {
+        mminfo_timezone(p);
     } else if ((p = checkstring(ep, "VERSION"))) {
         mminfo_version(p);
     } else if ((p = checkstring(ep, "VRES"))) {

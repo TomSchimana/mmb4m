@@ -930,7 +930,8 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
             } else {
                 static const char *const quarter[4] = { "", ".25", ".5", ".75" };
                 const int q = options->timezone < 0 ? -options->timezone : options->timezone;
-                sprintf(svalue, "%s%d%s", options->timezone < 0 ? "-" : "", q / 4, quarter[q % 4]);
+                sprintf(svalue, "%s%d%s%s%s", options->timezone < 0 ? "-" : "", q / 4, quarter[q % 4],
+                        options->timezone_rule[0] ? ", " : "", options->timezone_rule);
             }
             break;
 
@@ -1264,17 +1265,51 @@ static MmResult options_set_platform(Options *options, const char *svalue) {
     return kOk;
 }
 
-// Off, or hours from UTC, -12 to 14, in whole quarters.
+// Checks one half of a daylight saving rule, Mm.w.d[/h]: month, week of it (5
+// the last), day of the week (0 Sunday), hour. Returns what follows, or NULL.
+static const char *options_timezone_rule_part(const char *p) {
+    int m = 0, w = 0, d = 0, h = 2, n = 0;
+    while (*p == ' ') p++;
+    if (toupper(*p) != 'M' || sscanf(p + 1, "%2d.%1d.%1d%n", &m, &w, &d, &n) != 3) return NULL;
+    p += n + 1;
+    if (*p == '/') {
+        if (sscanf(p + 1, "%2d%n", &h, &n) != 1) return NULL;
+        p += n + 1;
+    }
+    while (*p == ' ') p++;
+    return (m < 1 || m > 12 || w < 1 || w > 5 || d < 0 || d > 6 || h < 0 || h > 31) ? NULL : p;
+}
+
+// Off, or hours from UTC, -12 to 14, in whole quarters, and a daylight saving
+// rule: EU, US, AU, NZ or one written out, M3.5.0,M10.5.0.
 static MmResult options_set_timezone(Options *options, const char *svalue) {
     if (cstring_casecmp(svalue, "Off") == 0) {
         options->timezone = OPTIONS_TIMEZONE_OFF;
+        options->timezone_rule[0] = '\0';
         return kOk;
     }
     char *end = NULL;
     const double h = strtod(svalue, &end);
-    if (end == svalue || *end != '\0') return kInvalidValue;
+    if (end == svalue || (*end != '\0' && *end != ',')) return kInvalidValue;
     if (h < -12.0 || h > 14.0 || h * 4 != (double) (int) (h * 4)) return kInvalidValue;
+
+    char rule[sizeof(options->timezone_rule)] = { 0 };
+    if (*end == ',') {
+        static const char *const names[] = { "EU", "US", "AU", "NZ" };
+        const char *p = end + 1;
+        while (*p == ' ') p++;
+        for (int i = 0; i < 4; i++) {
+            if (cstring_casecmp(p, names[i]) == 0) strcpy(rule, names[i]);
+        }
+        if (!rule[0]) {
+            if (strlen(p) >= sizeof(rule)) return kInvalidValue;
+            const char *q = options_timezone_rule_part(p);
+            if (!q || *q != ',' || !(q = options_timezone_rule_part(q + 1)) || *q) return kInvalidValue;
+            strcpy(rule, p);
+        }
+    }
     options->timezone = (int) (h * 4);
+    strcpy(options->timezone_rule, rule);
     return kOk;
 }
 

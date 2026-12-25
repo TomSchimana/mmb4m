@@ -210,6 +210,7 @@ typedef struct {
     bool syntax_highlight;
     char tab;
     int timezone;             // OPTION TIMEZONE in quarter hours from UTC, or OPTIONS_TIMEZONE_OFF
+    char timezone_rule[32];   // its daylight saving rule: EU, US, AU, NZ, a quoted one, or ""
     bool continuation_lines;  // OPTION CONTINUATION LINES, as on the PicoMite
     bool default_colours;     // OPTION DEFAULT COLOURS set: default_fc and default_bc replace the device's
     uint32_t default_fc;      // One of the PicoMite's 16 colours (options_colour_map), as the drawing takes it

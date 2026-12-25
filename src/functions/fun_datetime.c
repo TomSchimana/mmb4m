@@ -49,14 +49,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmtime.h"
 
 void fun_datetime(void) {
-    const bool now = checkstring(ep, "NOW");
+    const bool utc = checkstring(ep, "UTC");  // version 8's DATETIME$(UTC): now, in UTC
+    const bool now = utc || checkstring(ep, "NOW");
     const time_t t = now
             ? NANOSECONDS_TO_SECONDS(mmtime_clock_ns())
             : getint(ep, INT32_MIN, INT32_MAX);
 
     // Note that we use the local timezone if NOW is explicitly specified,
     // otherwise we use UTC.
-    const struct tm *tmbuf = now ? localtime(&t) : gmtime(&t);
+    const struct tm *tmbuf = now && !utc ? localtime(&t) : gmtime(&t);
 
     targ = T_STR;
     sret = GetTempStrMemory();

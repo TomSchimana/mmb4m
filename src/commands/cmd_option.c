@@ -437,23 +437,37 @@ static void cmd_option_default_mode(const char *p) {
     ON_FAILURE_ERROR(graphics_set_mode(mode, 32, RGB_BLACK));
 }
 
-// OPTION TIMEZONE hours | OFF, as on the PicoMite: the offset from UTC, -12 to
-// 14 hours in whole quarters, saved. Its WiFi boards set their clock by NTP in
-// it; the clock here is the host's, in the host's own zone, so it is kept only.
+// OPTION TIMEZONE hours [, rule] | OFF, as in version 8: the offset of standard
+// time from UTC, -12 to 14 hours in whole quarters, and a daylight saving rule,
+// saved. The boards' clock holds UTC and is shown in it; the clock here is the
+// host's, already in the host's own zone, so it is kept only.
 static void cmd_option_timezone(const char *p) {
-    if (CurrentLinePtr) error_throw_legacy("Invalid in a program");
-    char svalue[16];
-    const char *q;
-    if ((q = checkstring(p, "OFF"))) {
-        if (!parse_is_end(q)) ERROR_SYNTAX;
+    char svalue[STRINGSIZE];
+    if (checkstring(p, "OFF")) {
         strcpy(svalue, "Off");
     } else {
-        const MMFLOAT h = getnumber(p);
+        getargs(&p, 3, DELIM_COMMA);
+        if (argc != 1 && argc != 3) ERROR_SYNTAX;
+        const MMFLOAT h = getnumber(argv[0]);
         if (h < -12.0 || h > 14.0) error_throw_legacy("Invalid Time Offset");
         if (h * 4 != floor(h * 4)) error_throw_legacy("Time offset must be in quarter hours");
-        sprintf(svalue, "%g", (double) h);
+        const char *rule = NULL;
+        if (argc == 3) {
+            rule = checkstring(argv[2], "EU") ? "EU" : checkstring(argv[2], "US") ? "US"
+                    : checkstring(argv[2], "AU") ? "AU" : checkstring(argv[2], "NZ") ? "NZ"
+                    : getCstring(argv[2]);
+        }
+        snprintf(svalue, sizeof(svalue), "%g%s%s", (double) h, rule ? "," : "", rule ? rule : "");
     }
-    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, kOptionTimezone, svalue));
+
+    char before[STRINGSIZE], after[STRINGSIZE];
+    ON_FAILURE_ERROR(options_get_string_value(&mmb_options, kOptionTimezone, before));
+    if (FAILED(options_set_string_value(&mmb_options, kOptionTimezone, svalue))) {
+        error_throw_legacy("Invalid daylight saving rule");
+    }
+    ON_FAILURE_ERROR(options_get_string_value(&mmb_options, kOptionTimezone, after));
+    if (strcmp(before, after) == 0) return;  // A program may set it at every start.
+
     MmResult result = options_save(&mmb_options, options_filename);
     if (FAILED(result)) {
         display_puts("Warning: failed to save options: ");

@@ -49,9 +49,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmtime.h"
 
 void fun_epoch(void) {
-    if (checkstring(ep, "NOW")) {
+    // As in version 8, EPOCH(UTC) is Unix time and EPOCH(NOW) the local date
+    // and time as DATETIME$(NOW) shows it, so EPOCH(DATETIME$(NOW)) agrees.
+    const bool utc = checkstring(ep, "UTC");
+    if (utc || checkstring(ep, "NOW")) {
+        const time_t t = NANOSECONDS_TO_SECONDS(mmtime_clock_ns());
         targ = T_INT;
-        iret = NANOSECONDS_TO_SECONDS(mmtime_clock_ns());
+        iret = t;
+        if (!utc) {
+            struct tm local;
+            localtime_r(&t, &local);
+            iret = mmtime_timegm(&local);
+        }
         return;
     }
 
