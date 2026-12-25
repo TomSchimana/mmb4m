@@ -2148,9 +2148,15 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
     // printf("pdelta:              %d\n", pdelta);
     // printf("ldelta:              %d\n", ldelta);
 
+    // A device without transparency of its own knows a pixel by its red, green and blue:
+    // RGB(0, 0, 0) is as black as RGB(BLACK), which has no alpha here.
+    const bool by_rgb = transparent != NO_TRANSPARENCY && graphics_colour_depth != 12
+            && mmb_features.graphics_type != kGraphicsTypeMmb4l;
     for (int i = 0; i < h; ++i) {
         for (int j = 0; j < w; ++j) {
-            if ((flags & kBlitWithTransparency) && *src == transparent) {
+            if ((flags & kBlitWithTransparency)
+                    && (*src == (uint32_t) transparent
+                        || (by_rgb && (*src & 0xFFFFFF) == (transparent & 0xFFFFFF)))) {
                 src++;
             } else {
                 if (flags & kBlitInvert) {

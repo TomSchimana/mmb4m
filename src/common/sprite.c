@@ -707,7 +707,10 @@ MmResult sprite_scroll_area(int x, int y, int width, int height, int dx, int dy,
 }
 
 static inline bool sprite_is_empty_pixel(uint32_t pixel) {
-    return pixel == (uint32_t) sprite_transparent_colour || pixel >> 24 == 0;
+    if (pixel == (uint32_t) sprite_transparent_colour || pixel >> 24 == 0) return true;
+    // As graphics_blit() knows it where there is no transparency of its own.
+    return graphics_colour_depth != 12 && mmb_features.graphics_type != kGraphicsTypeMmb4l
+            && (pixel & 0xFFFFFF) == ((uint32_t) sprite_transparent_colour & 0xFFFFFF);
 }
 
 /** Of two depths from opposite sides the smaller one counts, and neither if they are equal. */
