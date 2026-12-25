@@ -71,6 +71,11 @@ static MmResult events_api_error() {
     return mmresult_ex(kEventsApiError, "Events error: %s", emsg);
 }
 
+// When the last CLOSE of a window came. SDL sends an SDL_QUIT of its own right after that of the
+// last window, in the same call.
+static uint32_t events_close_time = 0;
+#define EVENTS_QUIT_AFTER_CLOSE_MS  20
+
 static void events_on_sigterm(int signo) {
     (void) signo;
     events_quit = 1;
@@ -94,6 +99,32 @@ static unsigned events_mouse_buttons(uint32_t state) {
             | ((state & SDL_BUTTON_RMASK) ? MOUSE_BUTTON_RIGHT : 0)
             | ((state & SDL_BUTTON_MMASK) ? MOUSE_BUTTON_MIDDLE : 0)
             | ((state & SDL_BUTTON_X1MASK) ? 0x08 : 0) | ((state & SDL_BUTTON_X2MASK) ? 0x10 : 0);
+}
+
+/** A window's close button, and Cmd-Q for each window. */
+static void events_window_close(const SDL_WindowEvent *event) {
+    events_close_time = event->timestamp;
+    if (CurrentLinePtr) {
+        interrupt_fire_window_event((SDL_WindowEvent *) event);
+        return;
+    }
+    const MmSurfaceId window_id = graphics_find_window(event->windowID);
+    if (window_id == -1) ON_FAILURE_ERROR(INTERNAL_FAULT);
+    ON_FAILURE_ERROR(graphics_surface_destroy(&graphics_surfaces[window_id]));
+}
+
+/** Cmd-Q, or Quit in the Dock: every window is closed as by its close button. */
+static void events_on_quit(const SDL_QuitEvent *quit) {
+    if (events_close_time && quit->timestamp - events_close_time < EVENTS_QUIT_AFTER_CLOSE_MS) return;
+    for (MmSurfaceId id = 0; id <= GRAPHICS_MAX_ID; ++id) {
+        if (graphics_surfaces[id].type != kGraphicsWindow) continue;
+        SDL_WindowEvent close = { 0 };
+        close.type = SDL_WINDOWEVENT;
+        close.timestamp = quit->timestamp;
+        close.windowID = SDL_GetWindowID(graphics_surfaces[id].window);
+        close.event = SDL_WINDOWEVENT_CLOSE;
+        events_window_close(&close);
+    }
 }
 
 /** A finger on a touch screen; SDL reports the first one as the mouse too. */
@@ -188,6 +219,10 @@ void events_pump() {
                 mouse_on_wheel(event.wheel.y);
                 break;
 
+            case SDL_QUIT:
+                events_on_quit(&event.quit);
+                break;
+
             case SDL_TEXTINPUT:
                 keyboard_text_input(event.text.text);
                 break;
@@ -195,21 +230,16 @@ void events_pump() {
             case SDL_WINDOWEVENT:
                 switch (event.window.event) {
                     case SDL_WINDOWEVENT_CLOSE:
+                        events_window_close(&event.window);
+                        break;
+
                     case SDL_WINDOWEVENT_FOCUS_GAINED:
                     case SDL_WINDOWEVENT_FOCUS_LOST:
                     case SDL_WINDOWEVENT_MINIMIZED:
                     case SDL_WINDOWEVENT_MAXIMIZED:
-                    case SDL_WINDOWEVENT_RESTORED: {
-                        if (CurrentLinePtr) {
-                            interrupt_fire_window_event(&event.window);
-                        } else if (event.window.event == SDL_WINDOWEVENT_CLOSE) {
-                            MmSurfaceId window_id = graphics_find_window(event.window.windowID);
-                            if (window_id == -1) ON_FAILURE_ERROR(INTERNAL_FAULT);
-                            ON_FAILURE_ERROR(
-                                graphics_surface_destroy(&graphics_surfaces[window_id]));
-                        }
+                    case SDL_WINDOWEVENT_RESTORED:
+                        if (CurrentLinePtr) interrupt_fire_window_event(&event.window);
                         break;
-                    }
 
                     case SDL_WINDOWEVENT_EXPOSED:
                     case SDL_WINDOWEVENT_SHOWN: {
