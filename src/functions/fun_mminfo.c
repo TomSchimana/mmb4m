@@ -797,11 +797,20 @@ static void mminfo_vpos(const char *p) {
     g_integer_rtn = vpos;
 }
 
+/** MM.INFO$(BOOT), why the PicoMite started: here MMBasic is always started afresh. */
+static void mminfo_boot(const char *p) {
+    if (!parse_is_end(p)) ON_FAILURE_ERROR(kUnexpectedText);
+    g_string_rtn = GetTempStrMemory();
+    strcpy(g_string_rtn, "Power On");
+    CtoM(g_string_rtn);
+    g_rtn_type = T_STR;
+}
+
 // The PicoMite's and the CMM2's hardware, firmware memory and network: their
 // MM.INFO selectors stop with "Not supported on this platform".
 static bool mminfo_is_hardware(const char *p) {
     static const char *const hardware[] = {
-        "ADC DMA", "ADC", "BATTERY", "BIOS", "BLUETOOTH", "BOOT COUNT", "BOOT",
+        "ADC DMA", "ADC", "BATTERY", "BIOS", "BLUETOOTH", "BOOT COUNT",
         "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "DEBUG", "FLASHTOP", "HARDWARE",
         "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "IP ADDRESS", "LCD320",
         "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
@@ -1210,6 +1219,8 @@ void fun_mminfo(void) {
         mminfo_vres(p, true);
     } else if ((p = checkstring(ep, "VPOS"))) {
         mminfo_vpos(p);
+    } else if (!checkstring(ep, "BOOT COUNT") && (p = checkstring(ep, "BOOT"))) {
+        mminfo_boot(p);
     } else if ((p = checkstring(ep, "UPTIME"))) {
         mminfo_uptime(p);
     } else if ((p = checkstring(ep, "VARCNT"))) {

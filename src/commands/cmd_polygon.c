@@ -128,7 +128,7 @@ static MmResult cmd_polygon_multiple(int argc, char **argv) {
     MMFLOAT *yfptr = NULL; // Pointer to y-coordinates (if FLOAT).
     int ny = 0; // Number of y-coordinates.
     getargaddress(argv[4], &yptr, &yfptr, &ny);
-    if (ny < total_n) return mmresult_ex(kInvalidArray, "Y Dimensions %d", nx);
+    if (ny < total_n) return mmresult_ex(kInvalidArray, "Y Dimensions %d", ny);
 
     // Read and validate the line colour.
     MmGraphicsColour c = graphics_fcolour;

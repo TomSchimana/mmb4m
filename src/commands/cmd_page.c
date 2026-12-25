@@ -227,7 +227,7 @@ void cmd_page(void) {
     if (!mmb_features.has_cmd_page) {
         // Name the devices that have PAGE instead of only refusing.
         error_throw_ex(kError, "Unsupported on current device/platform. "
-                       "PAGE needs mmbasic -s CMM2");
+                       "PAGE needs mmbasic -s CMM2 or -s MMB4W");
         return;
     }
 

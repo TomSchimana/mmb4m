@@ -91,22 +91,22 @@ static MmResult cmd_line_plot(const char *p) {
     if (nc > n) nc = n;
     if (argc >= 5 && *argv[4]) xs = getint(argv[4], 0, HRes - 1);
     if (argc >= 7 && *argv[6]) xinc = getint(argv[6], 1, HRes - 1);
-    if (argc >= 9 && *argv[8]) ys = getint(argv[8], 0, n - 1);
+    if (argc >= 9 && *argv[8]) ys = getint(argv[8], mmb_options.base, n - 2 + mmb_options.base) - mmb_options.base;
     if (argc >= 11 && *argv[10]) yinc = getint(argv[10], 1, n - 1);
     int w = 1;  // setup the defaults
     MmGraphicsColour colour = (argc == 13) ? graphics_get_colour(argv[12], RGB_BLACK) : graphics_fcolour;
 
     MmResult result = kOk;
-    for (int i = 0; SUCCEEDED(result) && i < nc - 1; i += xinc) {
-        int y = ys + yinc * (i / xinc);
+    for (int i = 0; SUCCEEDED(result) && i < nc - 1; ++i) {
+        int y = ys + yinc * i;
         // fixed in PicoMite 49ca0ac
         // y indexes the array: the point and the next one must lie inside it.
         if (y + yinc >= n) break;
-        int x1 = xs + i;
+        int x1 = xs + i * xinc;
         int y1 = (y1fptr == NULL ? y1ptr[y] : (int)y1fptr[y]);
         if (y1 < 0) y1 = 0;
         if (y1 >= VRes) y1 = VRes - 1;
-        int x2 = xs + (i + xinc);
+        int x2 = xs + (i + 1) * xinc;
         int y2 = (y1fptr == NULL ? y1ptr[y + yinc] : (int)y1fptr[y + yinc]);
         if (x1 >= HRes) break;  // can only get worse so stop now
         if (x2 >= HRes) x2 = HRes - 1;

@@ -60,7 +60,11 @@ MmResult fun_device_gamepad(const char *p) {
 
     if (mmb_features.gamepad_type == kGamepadTypePicomiteUsb) {
         gamepad_id -= 2;
-        ON_FAILURE_RETURN(gamepad_open(gamepad_id));
+        if (FAILED(gamepad_open(gamepad_id)) && !checkstring(funct, "RAW")) {
+            targ = T_INT;  // as on the PicoMite, where a gamepad that is not there reads as 0
+            iret = 0;
+            return kOk;
+        }
     }
 
     MmResult result = kOk;
