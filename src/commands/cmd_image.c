@@ -116,15 +116,15 @@ static MmResult cmd_image_resize(const char *p) {
     if (argc < 15) RETURN_RESULT(kArgumentCount);
     ImageSource image = { 0 };
     ON_FAILURE_RETURN(image_get_source(argc, argv, 16, &image));
-    const int dx = getint(argv[8], INT32_MIN, graphics_current->width - 1);
-    const int dy = getint(argv[10], INT32_MIN, graphics_current->height - 1);
+    const int dx = getint(argv[8], INT32_MIN / 2, graphics_current->width - 1);
+    const int dy = getint(argv[10], INT32_MIN / 2, graphics_current->height - 1);
     const int dw = getint(argv[12], 1, (int64_t) graphics_current->width - dx);
     const int dh = getint(argv[14], 1, (int64_t) graphics_current->height - dy);
 
     const float x_ratio = (float) image.w / dw, y_ratio = (float) image.h / dh;
-    for (int y = max(0, -(int64_t) dy); y < dh; ++y) {
+    for (int y = max(0, -dy); y < dh; ++y) {
         const int row = graphics_y_up ? dh - 1 - y : y;  // Of the new image, from its top.
-        for (int x = max(0, -(int64_t) dx); x < dw; ++x) {
+        for (int x = max(0, -dx); x < dw; ++x) {
             image_put(&image, dx + x, dy + y,
                       image_between(&image, min(x * x_ratio, image.w - 1),
                                     min(row * y_ratio, image.h - 1)));

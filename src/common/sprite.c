@@ -875,7 +875,7 @@ MmResult sprite_swap(MmSurface *shown, MmSurface *hidden, MmSurface *dst_surface
     if (shown->width != hidden->width || shown->height != hidden->height) {
         return kGraphicsSurfaceSizeMismatch;
     }
-    if (dst_surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (!dst_surface || dst_surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
 
     // The sprites above it are hidden meanwhile; the new one takes the place in the order.
     ON_FAILURE_RETURN(sprite_tmp_hide(shown));

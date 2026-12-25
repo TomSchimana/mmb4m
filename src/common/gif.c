@@ -271,7 +271,8 @@ static bool gif_next_frame() {
 }
 
 static void gif_draw(MmSurface *surface) {
-    const int left = max(0, -(int64_t) gif.x), top = max(0, -(int64_t) gif.row);
+    if (gif.x <= -gif.width || gif.row <= -gif.height) return;
+    const int left = max(0, -gif.x), top = max(0, -gif.row);
     const int right = (int) min((int64_t) surface->width - gif.x, gif.width);
     const int bottom = (int) min((int64_t) surface->height - gif.row, gif.height);
     if (left >= right) return;

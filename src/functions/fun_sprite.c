@@ -205,6 +205,7 @@ static MmResult fun_sprite_background(int argc, char **argv) {
     MmSurfaceId sprite_id = -1;
     ON_FAILURE_RETURN(parse_sprite_id(argv[2], 0x0, &sprite_id));
     MmSurface *sprite = &graphics_surfaces[sprite_id];
+    if (!graphics_current) return kGraphicsInvalidReadSurface;
 
     iret = argc == 5 ? sprite->background_hits[getint(argv[4], 0, 7)]
                      : sprite_background_hits(sprite);

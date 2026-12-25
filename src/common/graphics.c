@@ -232,6 +232,7 @@ MmResult graphics_term() {
 }
 
 MmResult graphics_reset() {
+    graphics_frame_task = NULL;  // an animation of the program before
     if (!graphics_initialised) return kOk;
 
     MmSurfaceId start_id = 0;
@@ -2146,8 +2147,9 @@ MmResult graphics_blit_memory_uncompressed(MmSurface *surface, char *data, int x
 MmResult graphics_draw_rgb121(MmSurface *surface, const uint8_t *image, int stride, int src_x,
                               int src_y, int x, int y, int w, int h, int transparent) {
     if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
-    const int first_x = max(0, -(int64_t) x), last_x = (int) min((int64_t) surface->width - x, w);
-    const int first_y = max(0, -(int64_t) y), last_y = (int) min((int64_t) surface->height - y, h);
+    if (x <= -w || y <= -h) return kOk;
+    const int first_x = max(0, -x), last_x = (int) min((int64_t) surface->width - x, w);
+    const int first_y = max(0, -y), last_y = (int) min((int64_t) surface->height - y, h);
     for (int yy = first_y; yy < last_y; ++yy) {
         const uint8_t *src = image + (size_t) (src_y + yy) * stride;
         uint32_t *dst = surface->pixels + (size_t) graphics_row(surface, y + yy) * surface->width;

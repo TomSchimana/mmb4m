@@ -42,7 +42,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
-#include <stdlib.h>
 
 #include "../common/error.h"
 #include "../common/graphics.h"
@@ -71,7 +70,7 @@ void cmd_bezier(void) {
         error_throw_ex(kError, "Too many points, maximum is %", BEZIER_MAX_POINTS);
     }
     for (int i = 0; i < n; ++i) {
-        const int64_t c = llabs(x[i]) > BEZIER_MAX_COORD ? x[i] : y[i];
+        const int64_t c = (x[i] < -BEZIER_MAX_COORD || x[i] > BEZIER_MAX_COORD) ? x[i] : y[i];
         if (c < -BEZIER_MAX_COORD || c > BEZIER_MAX_COORD) {
             ERROR_INVALID_INTEGER_RANGE(c, -BEZIER_MAX_COORD, BEZIER_MAX_COORD);
         }

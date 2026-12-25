@@ -337,6 +337,7 @@ MmResult cmd_sprite_scroll(const char *p) {
 static MmResult cmd_sprite_scroll_area(const char *p) {
     getargs(&p, 13, DELIM_COMMA);
     if (argc != 11 && argc != 13) return kArgumentCount;
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
     const int x = getint(argv[0], 0, graphics_current->width - 2);
     const int y = getint(argv[2], 0, graphics_current->height - 2);
     const int width = getint(argv[4], 1, graphics_current->width - x);
