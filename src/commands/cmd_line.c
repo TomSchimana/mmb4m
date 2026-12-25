@@ -162,7 +162,7 @@ static MmResult cmd_line_graph(const char *p) {
             pfx ? (int) pfx[i] : (int) px[i],
             pfy ? (int) pfy[i] : (int) py[i],
             pfx ? (int) pfx[i + 1] : (int) px[i + 1],
-            pfx ? (int) pfy[i + 1] : (int) py[i + 1], 1, c);
+            pfy ? (int) pfy[i + 1] : (int) py[i + 1], 1, c);
     }
     return result;
 }
