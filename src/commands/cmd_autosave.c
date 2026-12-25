@@ -118,10 +118,19 @@ cmd_autosave_read_exit:
     return ch;
 }
 
-/** Writes out the file. */
-static void cmd_autosave_write_file(char *filename, char *buf) {
+/** Writes out the file, or adds to its end, on a line of its own. */
+static void cmd_autosave_write_file(char *filename, char *buf, bool append) {
     int fnbr = streamio_find_free();
-    ON_FAILURE_ERROR(streamio_open(filename, "wb", fnbr));
+    bool new_line = false;
+    if (append && path_exists(filename)) {
+        ON_FAILURE_ERROR(streamio_open(filename, "rb", fnbr));
+        int last = '\n';
+        while (!streamio_eof(fnbr)) last = streamio_getc(fnbr);
+        ON_FAILURE_ERROR(streamio_close(fnbr));
+        new_line = last != '\n';
+    }
+    ON_FAILURE_ERROR(streamio_open(filename, append ? "ab" : "wb", fnbr));
+    if (new_line) streamio_putc(fnbr, '\n');
     char *p = buf;
     while (*p) {
         streamio_putc(fnbr, *p++);
@@ -132,10 +141,12 @@ static void cmd_autosave_write_file(char *filename, char *buf) {
 void cmd_autosave(void) {
     thread_main_only();
     if (CurrentLinePtr) ERROR_INVALID_IN_PROGRAM;
-    if (checkstring(cmdline, "APPEND")) ERROR_UNIMPLEMENTED("AUTOSAVE APPEND");  // Version 8's, not built yet.
 
     // AUTOSAVE N file$, as on the CMM2 V6: the same without echoing the input.
-    const char *p = cmdline;
+    // AUTOSAVE APPEND [N] file$, version 8's: the input is added to the file.
+    const char *p = checkstring(cmdline, "APPEND");
+    const bool append = p != NULL;
+    if (!append) p = cmdline;
     bool echo = true;
     if (toupper(p[0]) == 'N' && p[1] == ' ') {
         const char *q = p + 2;
@@ -158,7 +169,7 @@ void cmd_autosave(void) {
     ON_FAILURE_ERROR(ClearRuntime());
     char *buf = GetTempMemory(EDIT_BUFFER_SIZE);
     int exit_key = cmd_autosave_read(buf, echo);
-    cmd_autosave_write_file(filename, buf);
+    cmd_autosave_write_file(filename, buf, append);
 
     if (path_has_extension(filename, ".bas", true)) {
         ON_FAILURE_ERROR(program_load_file(filename));

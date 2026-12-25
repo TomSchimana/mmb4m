@@ -254,7 +254,7 @@ const struct s_tokentbl commandtbl[] = {
     // only under its -s.
     { "Astro",          T_CMD,              0, cmd_astro },
     { "Bezier",         T_CMD,              0, cmd_bezier },
-    { "Calc",           T_CMD,              0, cmd_unimplemented },
+    { "Calc",           T_CMD,              0, cmd_calc },
     { "Chain",          T_CMD,              0, cmd_chain },
     { "Colour Map",     T_CMD,              0, cmd_colour_map, T_DEV_PICOMITE },
     { "CtrlVal(",       T_CMD | T_FUN,      0, cmd_ctrlval },
@@ -274,7 +274,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Mouse",          T_CMD,              0, cmd_mouse },
     { "Ram",            T_CMD,              0, cmd_ram },
     { "Ray",            T_CMD,              0, cmd_ray },
-    { "Refresh",        T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
+    { "Refresh",        T_CMD,              0, cmd_refresh, T_DEV_PICOMITE },
     { "Slew",           T_CMD,              0, cmd_slew },
     { "SQL",            T_CMD,              0, cmd_sql },
     { "Struct",         T_CMD,              0, cmd_struct },
@@ -287,7 +287,6 @@ const struct s_tokentbl commandtbl[] = {
     { "Wii",            T_CMD,              0, cmd_wii,  T_DEV_PICOMITE | T_DEV_CMM2 },
     { "Wii Classic",    T_CMD,              0, cmd_wii,  T_DEV_PICOMITE },
     { "Wii Nunchuck",   T_CMD,              0, cmd_wii_nunchuck, T_DEV_PICOMITE },
-    { "YModem",         T_CMD,              0, cmd_unimplemented },
     { "ZModem",         T_CMD,              0, cmd_zmodem },
     { "",            0,                  0, cmd_null,    }  // This dummy entry is always at the end.
 };

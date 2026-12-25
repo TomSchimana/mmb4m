@@ -42,6 +42,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <ctype.h>
 #include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -372,6 +373,44 @@ void longjmp_handler(int jmp_state) {
     reset_console_title();
 }
 
+/**
+ * An expression typed on its own at the prompt is version 8's CALC, one that starts with an operator
+ * goes on from the last answer: "2 + 3", then "* 4". "*name" stays RUN, also for a file called "4".
+ */
+static MmResult prompt_implied_calc(char *input) {
+    const char *p = input;
+    while (isspace(*p)) p++;
+    const bool star = *p == '*' && (isdigit(p[1]) || strchr(".( ", p[1]) != NULL) && p[1] != '\0';
+    if (star && p[1] != '(') {
+        char name[STRINGSIZE] = { '\0' };
+        char path[STRINGSIZE] = { '\0' };
+        sscanf(p + 1, " %255[^ ]", name);
+        if (!isdigit(*name) && *name != '.' && *name != '(') return kOk;
+        if (SUCCEEDED(program_get_bas_file(name, path)) && path_exists(path)) return kOk;
+    }
+    bool number = isdigit(*p) || (*p == '.' && isdigit(p[1]));
+    if (number) {
+        // A number before a command is a line number, which the prompt drops.
+        const char *q = p;
+        while (isdigit(*q)) q++;
+        if (*q == ' ') {
+            while (*q == ' ') q++;
+            if ((isnamestart(*q) || *q == '?') && !checkstring(q, "MOD") && !checkstring(q, "AND")
+                    && !checkstring(q, "OR") && !checkstring(q, "XOR")) {
+                number = false;
+            }
+        }
+    }
+    const bool goes_on = star || (*p && strchr("+-/\\^<>", *p) != NULL && strncmp(p, "/*", 2) != 0);
+    if (!number && !goes_on && *p != '(') return kOk;
+
+    char line[INPBUF_SIZE];
+    const int length = snprintf(line, sizeof(line), "CALC %s%s", goes_on ? "MM.ANSWER" : "", p);
+    if (length >= (int) sizeof(line)) return kStringTooLong;
+    strcpy(input, line);
+    return kOk;
+}
+
 static MmResult init_prompt() {
     reset_console_title();
     console_reset();
@@ -672,6 +711,7 @@ int main(int argc, char *argv[]) {
             run_flag = false;
         } else {
             ON_FAILURE_ERROR_EX(prompt_get_input(), EXIT_FAILURE);
+            ON_FAILURE_ERROR_EX(prompt_implied_calc(inpbuf), EXIT_FAILURE);
             ON_FAILURE_ERROR_EX(parse_transform_input_buffer(inpbuf), EXIT_FAILURE);
         }
 

@@ -50,10 +50,28 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/interrupt.h"
 #include "../common/mmtime.h"
 
+/** SETTICK FAST frequency, target: a fifth tick, in ticks a second, 0 ends it. */
+static void cmd_settick_fast(const char *p) {
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc != 3) ERROR_ARGUMENT_COUNT;
+    const MMFLOAT frequency = getnumber(argv[0]);
+    // The CMM2's timer goes no higher than half of its 480 MHz clock.
+    if (!(frequency >= 0.0 && frequency <= 240e6)) ERROR_NUMBER_OUT_OF_BOUNDS;
+    if (frequency == 0.0) {
+        interrupt_disable_tick(NBRSETTICKS);
+    } else {
+        const int64_t period_ns = (int64_t) (1e9 / frequency);
+        interrupt_enable_tick(NBRSETTICKS, period_ns > 0 ? period_ns : 1, GetIntAddress(argv[2]));
+    }
+}
+
 /** SETTICK { period | PAUSE | RESUME }, target [, nbr] */
 void cmd_settick(void) {
     const char *p = checkstring(cmdline, "FAST");
-    if (p) ERROR_UNIMPLEMENTED("SETTICK FAST");
+    if (p && *p != ',') {  // else a variable of that name
+        cmd_settick_fast(p);
+        return;
+    }
 
     getargs(&cmdline, 5, DELIM_COMMA);
     if (argc != 3 && argc != 5) ERROR_ARGUMENT_COUNT;

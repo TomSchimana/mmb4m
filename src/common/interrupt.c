@@ -374,7 +374,7 @@ bool interrupt_check(void) {
 
     // Check for SETTICK interrupts.
     // printf("%ld\n", now_ns);
-    for (int i = 0; i < NBRSETTICKS; ++i) {
+    for (int i = 0; i <= NBRSETTICKS; ++i) {
         // printf("Interrupt %d, period = %ld, due = %ld, fn = %ld\n",
         //         i,
         //         interrupt_ticks[i].period_ns,
@@ -383,6 +383,10 @@ bool interrupt_check(void) {
         if (now_ns >= interrupt_ticks[i].due_ns
                 && (interrupt_ticks[i].paused || MAY(interrupt_ticks[i].interrupt_addr))) {
             interrupt_ticks[i].due_ns += interrupt_ticks[i].period_ns;
+            // SETTICK FAST may be faster than its routine: what was missed is not made up for.
+            if (i == NBRSETTICKS && interrupt_ticks[i].due_ns < now_ns) {
+                interrupt_ticks[i].due_ns = now_ns + interrupt_ticks[i].period_ns;
+            }
             if (!interrupt_ticks[i].paused) {
                 return handle_interrupt(interrupt_ticks[i].interrupt_addr);
             }
@@ -470,7 +474,7 @@ void interrupt_enable_specific_key(int key, const char *interrupt_addr) {
 }
 
 void interrupt_disable_tick(int irq) {
-    assert(irq >= 0 && irq < NBRSETTICKS);
+    assert(irq >= 0 && irq <= NBRSETTICKS);
     if (interrupt_ticks[irq].interrupt_addr) {
         interrupt_ticks[irq].due_ns         = 0;
         interrupt_ticks[irq].interrupt_addr = NULL;
@@ -481,7 +485,7 @@ void interrupt_disable_tick(int irq) {
 }
 
 void interrupt_enable_tick(int irq, int64_t period_ns, const char *interrupt_addr) {
-    assert(irq >= 0 && irq < NBRSETTICKS);
+    assert(irq >= 0 && irq <= NBRSETTICKS);
     assert(period_ns > 0);
     assert(interrupt_addr);
     if (!interrupt_ticks[irq].interrupt_addr) interrupt_count++;

@@ -51,5 +51,3 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // declared" or a variable of that name. Each is built in its release
 // (github/ROADMAP.md).
 #define UNIMPLEMENTED_FUNCTION(fn, name) void fn(void) { ERROR_UNIMPLEMENTED(name); }
-
-UNIMPLEMENTED_FUNCTION(fun_getscanline, "GETSCANLINE")
