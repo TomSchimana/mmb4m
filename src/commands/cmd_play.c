@@ -44,10 +44,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <limits.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "../common/audio.h"
 #include "../common/audio_tables.h"
 #include "../common/cstring.h"
+#include "../common/display.h"
 #include "../common/error.h"
 #include "../common/mmb4l.h"
 #include "../common/mmtime.h"
@@ -97,6 +100,71 @@ static MmResult cmd_play_flac(const char *p) {
     const char *interrupt = has_arg(2) ? GetIntAddress(argv[2]) : NULL;
 
     return audio_play_flac(filename, interrupt);
+}
+
+/** PLAY OPL file$ [, interrupt], PLAY MIDIFILE file$ [, interrupt] */
+static MmResult cmd_play_opl_file(const char *p, OplMode mode) {
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc != 1 && argc != 3) return kArgumentCount;
+
+    char *filename = GetTempStrMemory();
+    ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
+
+    const char *interrupt = has_arg(2) ? GetIntAddress(argv[2]) : NULL;
+
+    return audio_play_opl(mode, filename, interrupt);
+}
+
+/** PLAY OPL WRITE reg, value [, reg, value ...] */
+static MmResult cmd_play_opl_write(const char *p) {
+    getargs(&p, MAX_ARG_COUNT, DELIM_COMMA);
+    if (argc < 3 || (argc + 1) % 4 != 0) return kArgumentCount;
+    for (int i = 0; i < argc; i += 4) {
+        const int reg = getint(argv[i], 0, 0x1FF);
+        const int value = getint(argv[i + 2], 0, 255);
+        ON_FAILURE_RETURN(audio_write_opl(reg, value));
+    }
+    return kOk;
+}
+
+/** PLAY OPL TEST [seconds [, voices]] */
+static MmResult cmd_play_opl_test(const char *p) {
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc > 3) return kArgumentCount;
+    const int seconds = has_arg(0) ? getint(argv[0], 1, 60) : 1;
+    const int voices = has_arg(2) ? getint(argv[2], 0, 18) : 18;
+    if (strcmp(audio_state_name(), "OFF") != 0) return kAudioInUse;
+
+    int64_t ns = 0;
+    for (int i = 0; i < seconds; ++i) {
+        const int64_t elapsed = audio_opl_time(44100, voices);
+        if (elapsed < 0) return kOutOfMemory;
+        ns += elapsed;
+        perform_background_tasks();
+    }
+    char buf[STRINGSIZE];
+    snprintf(buf, sizeof(buf),
+             "OPL3 (ymfm), %d voice%s, %d s of 44100 Hz stereo: %.3f ms, %.1f%% of a CPU core\r\n",
+             voices, voices == 1 ? "" : "s", seconds, ns / 1e6, ns / 1e7 / seconds);
+    return display_puts(buf);
+}
+
+/**
+ * PLAY OPL
+ * PLAY OPL file$ [, interrupt]
+ * PLAY OPL WRITE | RESET | TEST ...
+ */
+static MmResult cmd_play_opl(const char *p) {
+    const char *q;
+    if ((q = checkstring(p, "WRITE"))) return cmd_play_opl_write(q);
+    if ((q = checkstring(p, "TEST"))) return cmd_play_opl_test(q);
+    if ((q = checkstring(p, "RESET"))) {
+        if (!parse_is_end(q)) return kUnexpectedText;
+        return audio_reset_opl();
+    }
+    skipspace(p);
+    if (!parse_is_end(p)) return cmd_play_opl_file(p, kOplFile);
+    return audio_play_opl(kOplRegisters, NULL, NULL);
 }
 
 static MmResult cmd_play_halt(const char *p) {
@@ -228,14 +296,37 @@ static MmResult cmd_play_load_sound(const char *p) {
     return audio_load_sound((const uint16_t *)data);
 }
 
-static MmResult cmd_play_midi(const char *p) {
-    ERROR_UNIMPLEMENTED("PLAY MIDI");
-    return kUnimplemented;
+/** PLAY MIDI CMD cmd, data1 [, data2] */
+static MmResult cmd_play_midi_cmd(const char *p) {
+    getargs(&p, 5, DELIM_COMMA);
+    if (argc != 3 && argc != 5) return kArgumentCount;
+    const int status = getint(argv[0], 128, 255);
+    const int data1 = getint(argv[2], 0, 127);
+    const int data2 = has_arg(4) ? getint(argv[4], 0, 127) : 0;
+    return audio_play_midi_event(status, data1, data2);
 }
 
+/**
+ * PLAY MIDI
+ * PLAY MIDI CMD cmd, data1 [, data2]
+ * PLAY MIDI TEST [n]
+ */
+static MmResult cmd_play_midi(const char *p) {
+    const char *q;
+    if ((q = checkstring(p, "CMD"))) return cmd_play_midi_cmd(q);
+    if ((q = checkstring(p, "TEST"))) {
+        // The PicoMite's codec has three tests, here each is the same tune.
+        if (!parse_is_end(q)) (void) getint(q, 1, 3);
+        return audio_play_opl(kOplMidiTest, NULL, NULL);
+    }
+    skipspace(p);
+    if (!parse_is_end(p)) return kUnexpectedText;
+    return audio_play_opl(kOplMidi, NULL, NULL);
+}
+
+/** PLAY MIDIFILE file$ [, interrupt] */
 static MmResult cmd_play_midifile(const char *p) {
-    ERROR_UNIMPLEMENTED("PLAY MIDIFILE");
-    return kUnimplemented;
+    return cmd_play_opl_file(p, kOplMidiFile);
 }
 
 static MmResult cmd_play_next(const char *p) {
@@ -244,9 +335,20 @@ static MmResult cmd_play_next(const char *p) {
     return audio_play_next();
 }
 
+/**
+ * PLAY NOTE ON channel, note, velocity
+ * PLAY NOTE OFF channel, note [, velocity]
+ */
 static MmResult cmd_play_note(const char *p) {
-    ERROR_UNIMPLEMENTED("PLAY NOTE");
-    return kUnimplemented;
+    const char *q;
+    const bool on = (q = checkstring(p, "ON")) != NULL;
+    if (!on && !(q = checkstring(p, "OFF"))) return kSyntax;
+    getargs(&q, 5, DELIM_COMMA);
+    if (argc != 5 && (on || argc != 3)) return kArgumentCount;
+    const int channel = getint(argv[0], 0, 15);
+    const int note = getint(argv[2], 0, 127);
+    const int velocity = argc == 5 ? getint(argv[4], 0, 127) : 0;
+    return audio_play_midi_event((on ? 0x90 : 0x80) | channel, note, velocity);
 }
 
 /**
@@ -535,8 +637,8 @@ void cmd_play(void) {
         result = cmd_play_bbc_envelope(p);
     } else if ((p = checkstring(cmdline, "BBC SOUND"))) {
         result = cmd_play_bbc_sound(p);
-    } else if (checkstring(cmdline, "OPL")) {
-        ERROR_UNIMPLEMENTED("PLAY OPL");
+    } else if ((p = checkstring(cmdline, "OPL"))) {
+        result = cmd_play_opl(p);
     } else if ((p = checkstring(cmdline, "RELEASE"))) {
         result = cmd_play_release(p);
     } else if ((p = checkstring(cmdline, "SAMPLE"))) {

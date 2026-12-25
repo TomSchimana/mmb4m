@@ -54,6 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "audio.h"
 #include "audio_array.h"
 #include "audio_bbc.h"
+#include "audio_opl.h"
 #include "audio_tables.h"
 #include "cstring.h"
 #include "display.h"
@@ -109,7 +110,9 @@ typedef enum {
     P_SAMPLE,
     P_PAUSE_SAMPLE,
     P_BBC,
-    P_PAUSE_BBC
+    P_PAUSE_BBC,
+    P_OPL,
+    P_PAUSE_OPL
 } AudioState;
 
 typedef struct {
@@ -120,7 +123,7 @@ typedef struct {
 static bool audio_initialised = false;
 static AudioState audio_state = P_NOTHING;
 
-/** Set by the callback when PLAY ARRAY, PLAY SAMPLE or PLAY BBC SOUND has ended. */
+/** Set by the callback when PLAY ARRAY, SAMPLE, BBC SOUND, OPL or MIDIFILE has ended. */
 static bool audio_source_ended = false;
 
 /** The last 5 ms of a stopped sound, fading; mixed into whatever plays next. */
@@ -416,6 +419,7 @@ static bool audio_is_sounding(void) {
         case P_ARRAY:
         case P_SAMPLE:
         case P_BBC:
+        case P_OPL:
             return true;
         default:
             return false;
@@ -453,6 +457,7 @@ MmResult audio_stop() {
     audio_effect_free_buffers();
     audio_free_mod_buf();
     audio_bbc_reset();
+    audio_opl_stop();
     for (int snd = 0; snd < MAXSOUNDS; ++snd) {
         for (int channel = LEFT_CHANNEL; channel <= RIGHT_CHANNEL; ++channel) {
             audio_phase_m[channel][snd] = 0.0f;
@@ -607,10 +612,12 @@ static float audio_callback_sound(int channel) {
 
 /** Makes the next frame of what is playing. */
 static void audio_render_frame(float frame[2]) {
-    if (audio_state == P_ARRAY || audio_state == P_SAMPLE || audio_state == P_BBC) {
+    if (audio_state == P_ARRAY || audio_state == P_SAMPLE || audio_state == P_BBC
+        || audio_state == P_OPL) {
         const bool more = audio_state == P_ARRAY    ? audio_array_frame(frame)
                           : audio_state == P_SAMPLE ? audio_sample_frame(frame)
-                                                    : audio_bbc_frame(frame);
+                          : audio_state == P_BBC    ? audio_bbc_frame(frame)
+                                                    : audio_opl_frame(frame);
         if (!more) audio_source_ended = true;
         for (int c = LEFT_CHANNEL; c <= RIGHT_CHANNEL; ++c) frame[c] *= audio_filter_volume[c];
         return;
@@ -747,6 +754,9 @@ MmResult audio_pause() {
             break;
         case P_BBC:
             audio_state = P_PAUSE_BBC;
+            break;
+        case P_OPL:
+            audio_state = P_PAUSE_OPL;
             break;
         default:
             result = kAudioNothingToPause;
@@ -1378,6 +1388,86 @@ int audio_get_bbc_free(int channel) {
     return places;
 }
 
+static bool audio_is_opl_on(void) {
+    return audio_state == P_OPL || audio_state == P_PAUSE_OPL;
+}
+
+static MmResult audio_find_opl_file(const char *filename, const char *extension) {
+    char canonical[STRINGSIZE];
+    ON_FAILURE_RETURN(path_get_canonical(filename, canonical, STRINGSIZE));
+    audio_clear_track_list();
+    if (path_is_regular(canonical)) return cstring_cpy(audio_track_list[0], canonical, STRINGSIZE);
+    return path_try_extension(canonical, extension, audio_track_list[0], STRINGSIZE);
+}
+
+MmResult audio_play_opl(OplMode mode, const char *filename, const char *interrupt) {
+    ON_FAILURE_RETURN(audio_init());
+
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_play_opl");
+
+    const bool live = mode == kOplRegisters || mode == kOplMidi;
+    if (live && audio_is_opl_on() && audio_opl_mode() == mode) {
+        UNLOCK_AUDIO("audio_play_opl");
+        return kOk;
+    }
+
+    // The test tune takes the place of PLAY MIDI.
+    if (mode == kOplMidiTest && audio_is_opl_on() && audio_opl_mode() == kOplMidi) {
+        result = audio_stop();
+    }
+    if (SUCCEEDED(result) && audio_state != P_NOTHING) result = kAudioInUse;
+    if (SUCCEEDED(result) && filename) {
+        result = audio_find_opl_file(filename, mode == kOplFile ? ".VGM" : ".MID");
+    }
+    if (SUCCEEDED(result)) result = audio_configure(AUDIO_SAMPLE_RATE, 2);
+    if (SUCCEEDED(result)) result = audio_opl_start(mode, filename ? audio_track_list[0] : NULL);
+    if (SUCCEEDED(result)) {
+        audio_source_ended = false;
+        audio_state = P_OPL;
+        interrupt_enable(kInterruptAudio1, interrupt);
+    }
+
+    UNLOCK_AUDIO("audio_play_opl");
+    return result;
+}
+
+MmResult audio_reset_opl(void) {
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_reset_opl");
+    if (audio_is_opl_on()) {
+        audio_opl_reset();
+    } else {
+        result = mmresult_ex(kError, "OPL is not on");
+    }
+    UNLOCK_AUDIO("audio_reset_opl");
+    return result;
+}
+
+MmResult audio_write_opl(int reg, int value) {
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_write_opl");
+    if (audio_is_opl_on()) {
+        audio_opl_write(reg, value);
+    } else {
+        result = mmresult_ex(kError, "OPL is not on");
+    }
+    UNLOCK_AUDIO("audio_write_opl");
+    return result;
+}
+
+MmResult audio_play_midi_event(int status, int data1, int data2) {
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_play_midi_event");
+    if (audio_is_opl_on() && audio_opl_is_midi()) {
+        audio_opl_midi_event(status, data1, data2);
+    } else {
+        result = mmresult_ex(kError, "Midi output not enabled");
+    }
+    UNLOCK_AUDIO("audio_play_midi_event");
+    return result;
+}
+
 MmResult audio_release_sample(void) {
     MmResult result = kOk;
     if (!audio_initialised) return mmresult_ex(kError, "Not playing a sample");
@@ -1480,6 +1570,9 @@ MmResult audio_resume() {
         case P_PAUSE_BBC:
             audio_state = P_BBC;
             break;
+        case P_PAUSE_OPL:
+            audio_state = P_OPL;
+            break;
         default:
             result = kAudioNothingToResume;
             break;
@@ -1542,6 +1635,7 @@ MmResult audio_background_tasks() {
         case P_ARRAY:
         case P_SAMPLE:
         case P_BBC:
+        case P_OPL:
             if (audio_source_ended) {
                 interrupt_fire(kInterruptAudio1);
                 (void) audio_stop();
@@ -1679,6 +1773,8 @@ const char *audio_state_name(void) {
         case P_PAUSE_SAMPLE: return "PAUSED SAMPLE";
         case P_BBC:         return "BBC";
         case P_PAUSE_BBC:   return "PAUSED BBC";
+        case P_OPL:         return audio_opl_is_midi() ? "MIDI" : "OPL";
+        case P_PAUSE_OPL:   return audio_opl_is_midi() ? "PAUSED MIDI" : "PAUSED OPL";
         default:            return "OFF";
     }
 }
@@ -1688,6 +1784,12 @@ const char *audio_track_name(void) {
         case P_WAV: case P_FLAC: case P_MP3: case P_MOD:
             if (audio_track_current >= 0) return audio_track_list[audio_track_current];
             return "OFF";
+        case P_OPL: case P_PAUSE_OPL:
+            switch (audio_opl_mode()) {
+                case kOplFile: case kOplMidiFile: return audio_track_list[0];
+                case kOplMidiTest: return "MIDI TEST";
+                default: return "OFF";
+            }
         default:
             return "OFF";
     }

@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "audio_array.h"
 #include "audio_bbc.h"
+#include "audio_opl.h"
 #include "mmresult.h"
 
 #include <stdbool.h>
@@ -189,6 +190,23 @@ MmResult audio_set_bbc_envelope(int number, const uint8_t values[BBC_ENVELOPE_SI
 
 /** Free places in the queue of a channel, or of the fullest (-1), for MM.INFO(BBC BUFFER). */
 int audio_get_bbc_free(int channel);
+
+/**
+ * Switches the OPL3 synthesizer on, for register writes, for MIDI or with a file.
+ *
+ * @param  filename   For kOplFile and kOplMidiFile, else NULL.
+ * @param  interrupt  Called when the file has ended, NULL for none.
+ */
+MmResult audio_play_opl(OplMode mode, const char *filename, const char *interrupt);
+
+/** Sets every register of the OPL3 back to its reset value. */
+MmResult audio_reset_opl(void);
+
+/** Writes a register of the OPL3, 0 .. &H1FF. */
+MmResult audio_write_opl(int reg, int value);
+
+/** Plays a MIDI channel message, status &H80 .. &HEF. */
+MmResult audio_play_midi_event(int status, int data1, int data2);
 
 /**
  * Plays a simple sine-wave tone.
