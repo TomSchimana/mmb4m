@@ -16,11 +16,11 @@ Sound and colour go through SDL, so they are close to the real devices but not i
 
 The current program is a file on disk, and `EDIT` edits that file, see [Editing programs](editor.md). `SAVE "copy.bas"` writes a copy of it. Inside a running program `LOAD` needs `,R`, which loads another program and runs it.
 
-The slots of `FLASH SAVE`, `FLASH RUN` and `FLASH DISK LOAD` are files in MMBasic's directory, see [Running MMB4M](running.md). `FLASH LOAD n` takes a copy of the slot: `EDIT` then changes the copy, and `FLASH OVERWRITE n` puts it back. The slots of `RAM SAVE` are empty again when you quit MMBasic. `FLASH LOAD IMAGE` is not built yet.
+The slots of `FLASH SAVE`, `FLASH RUN` and `FLASH DISK LOAD` are files in MMBasic's directory, see [Running MMB4M](running.md). `FLASH LOAD n` takes a copy of the slot: `EDIT` then changes the copy, and `FLASH OVERWRITE n` puts it back. The slots of `RAM SAVE` are empty again when you quit MMBasic. `FLASH LOAD IMAGE` and `FLASH DISK LOAD` count on: slots 4 to 8 are the RAM slots 1 to 5.
 
 ## Hardware
 
-A Mac has no pins. `SETPIN`, `PIN` and `PULSE` answer `Unsupported on current device/platform`. The commands for buses, sensors, LEDs and displays, such as `I2C`, `SPI` or `WS2812`, stop with `Not supported on this platform`, see [Compatibility](compatibility.md).
+A Mac has no pins. `SETPIN`, `PIN` and `PULSE` stop with `Not supported on this platform`, and so do the commands for buses, sensors, LEDs and displays, such as `I2C`, `SPI` or `WS2812`, see [Compatibility](compatibility.md).
 
 Game controllers connected to the Mac are read with `DEVICE GAMEPAD` instead of the PicoMite's `GAMEPAD`, see [What MMB4M adds](commands.md).
 

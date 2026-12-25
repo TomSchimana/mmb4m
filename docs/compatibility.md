@@ -23,7 +23,7 @@ What each device brings back is on [Colour Maximite 2 programs](cmm2.md) and [Pi
 
 ## Hardware is recognised, not run
 
-A Mac has no pins, no buses and no radio. The commands, functions and options for them, such as `I2C`, `SPI`, `PWM`, `WEB`, `SETPIN pin, AIN`, `OPTION LCDPANEL` or `MM.INFO(PIN ...)`, stop with `Not supported on this platform`. So do the loadable programs of version 8 (`RUN "name.app"`, `USER`) and `CSUB` and `CFUNCTION` code.
+A Mac has no pins, no buses and no radio. The commands, functions and options for them, such as `I2C`, `SPI`, `PWM`, `WEB`, `SETPIN pin, AIN`, `OPTION LCDPANEL` or `MM.INFO(PIN ...)`, stop with `Not supported on this platform`. So do the loadable programs of version 8 (`RUN "name.app"`, `USER`) and `CSUB` and `CFUNCTION` code. A name that only one board has, such as `BACKLIGHT` or `DAC`, is still free for a subroutine or variable of your own when you start without that board's `-s`.
 
 A program can catch that error and carry on without the hardware:
 
@@ -35,6 +35,6 @@ IF MM.ERRNO THEN PRINT "No I2C here, the sensor is left out."
 
 ## What is not built yet says so
 
-The commands, functions and options of version 8 that MMB4M does not have yet, such as `MAP`, `FILL`, `PLAY SAMPLE` or `OPTION Y_AXIS`, stop with `Unimplemented:` and the name. A program can catch that error too.
+The commands, functions and options of version 8 that MMB4M does not have yet, such as `MAP`, `TILEMAP` or `PLAY SAMPLE`, stop with `Unimplemented:` and the name. A program can catch that error too.
 
 Their names are taken, as on version 8. A variable or subroutine called `map`, `frame`, `tile`, `type` or `var` must be renamed. The [roadmap](../ROADMAP.md) says which version brings each.

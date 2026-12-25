@@ -32,6 +32,25 @@ GRAPHICS COPY 1 TO 0
 
 `GRAPHICS COPY src TO dst [, when] [, transparent]`. Pass `1` as the last argument, `GRAPHICS COPY 1 TO 0, , 1`, and black pixels on the source are left out. Surfaces of different sizes can be copied to each other. The source lands at the top left, clipped if it is bigger, leaving the rest untouched if it is smaller.
 
+## Images
+
+`LOAD IMAGE`, `LOAD PNG`, `LOAD JPG` and `LOAD GIF` draw a file on the surface. An animated GIF goes on in the background until the program ends, the next `LOAD GIF` starts, or `LOAD GIF` comes without a name. It stays on the surface it was loaded on.
+
+`IMAGE RESIZE` and `IMAGE ROTATE` take a part of the picture and draw it larger, smaller or turned, `IMAGE WARP_H` and `IMAGE WARP_V` lay it into a trapezoid, such as a wall seen from the side. `IMAGE RESIZE_FAST` and `IMAGE ROTATE_FAST` are quicker and coarser.
+
+```basic
+IMAGE RESIZE 0, 0, 100, 100, 200, 0, 300, 300
+IMAGE ROTATE 0, 0, 100, 100, 200, 320, 45
+```
+
+`SPRITE LOADBMP` and `SPRITE LOADPNG` make a sprite from a file.
+
+`LOAD FONT "tiny.fnt"` puts a font in the place of font 8 until the program ends. The file looks like a `DefineFont #8` block in a program.
+
+## Which way y counts
+
+y counts from the top. `OPTION Y_AXIS UP` counts it from the bottom until the program ends, as on the Colour Maximite 2. Text and images are not turned over by it, but what `IMAGE ROTATE`, `IMAGE WARP_H`, `IMAGE WARP_V`, `BLIT FLASH` and `BLIT MEMORY` draw is.
+
 ## Placing and scaling a window
 
 ```basic
