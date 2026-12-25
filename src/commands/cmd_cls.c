@@ -65,12 +65,9 @@ static MmResult cmd_cls_default(const char *p) {
         return kOk;
     }
 
-    const MmSurface *layer = mmb_features.graphics_type == kGraphicsTypePicomiteVga
-            ? &graphics_surfaces[GRAPHICS_SURFACE_L]
-            : NULL;
     const MmGraphicsColour colour = has_arg(0)
             ? getint(argv[0], RGB_BLACK, RGB_WHITE)
-            : (graphics_current == layer) ? layer->transparent : graphics_bcolour;
+            : graphics_cls_colour(graphics_current);
     return graphics_cls(graphics_current, colour);
 }
 

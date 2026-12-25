@@ -326,10 +326,13 @@ static void screen_save(Thread *t) {
 
 static void screen_load(const Thread *t) {
     const MmSurfaceId now = graphics_current ? graphics_current->id : -1;
-    if (t->surface != now && (t->surface == -1 || graphics_surface_exists(t->surface))) {
-        (void) graphics_surface_write(t->surface);
+    // While FRAMEBUFFER MERGE ,R has the screen a thread that draws on N draws on F.
+    const MmSurfaceId surface = t->surface == GRAPHICS_SURFACE_N && graphics_merge_is_running()
+            ? GRAPHICS_SURFACE_F : t->surface;
+    if (surface != now && (surface == -1 || graphics_surface_exists(surface))) {
+        (void) graphics_surface_write(surface);
     }
-    if (graphics_current && graphics_current->id == t->surface) {
+    if (graphics_current && graphics_current->id == surface) {
         graphics_current->cursor_x = t->cursor_x;
         graphics_current->cursor_y = t->cursor_y;
     }

@@ -66,6 +66,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define GRAPHICS_SURFACE_F       2
 #define GRAPHICS_SURFACE_L       3
 #define GRAPHICS_SURFACE_F2      4
+#define GRAPHICS_SURFACE_T       5
 #define GRAPHICS_MAX_LAYER       10
 #define GRAPHICS_MAX_COLLISIONS  4
 #define MIN_CMM2_MODE            1
@@ -164,7 +165,7 @@ typedef struct MmSurfaceStruct {
     int cursor_y;
 
     /**
-     * Only used for PicoMiteVGA support, it is the colour of the LAYER buffer that should be
+     * Only used for PicoMiteVGA support, it is the colour of a LAYER buffer that should be
      * treated as transparent when blitting/merging it onto the display window.
      */
     MmGraphicsColour transparent;
@@ -216,6 +217,30 @@ MmSurfaceId graphics_find_window(uint32_t window_id);
 
 /** Redraws all 'dirty' windows (if the time is right). */
 void graphics_refresh_windows();
+
+/**
+ * The colour CLS without one fills a surface with: the transparent colour of a PicoMite layer,
+ * the background colour of anything else.
+ */
+MmGraphicsColour graphics_cls_colour(const MmSurface *surface);
+
+/**
+ * Merges a rectangle of two PicoMite buffers into buffer N: 'over' on top of F, but for its
+ * pixels of the transparent colour.
+ *
+ * @param  over  GRAPHICS_SURFACE_L or GRAPHICS_SURFACE_F2.
+ */
+MmResult graphics_merge(MmSurfaceId over, int x, int y, int w, int h,
+                        MmGraphicsColour transparent);
+
+/** Merges buffer L over F into N again and again, every 'interval_ms', until graphics_merge_stop(). */
+void graphics_merge_start(int x, int y, int w, int h, MmGraphicsColour transparent,
+                          uint32_t interval_ms);
+void graphics_merge_stop();
+bool graphics_merge_is_running();
+
+/** How many merges graphics_merge_start() has made so far. */
+uint32_t graphics_merge_count();
 
 /** Terminates 'graphics' module, closes all windows, frees all resources. */
 MmResult graphics_term();

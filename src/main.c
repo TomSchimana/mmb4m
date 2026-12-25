@@ -271,6 +271,7 @@ static bool restart_flag = false;
 /** Handle return via longjmp(). */
 void longjmp_handler(int jmp_state) {
     display_redirect = NULL;  // a break in LIST ALL #n
+    graphics_merge_stop();
     const bool had_threads = thread_active;
     if (jmp_state == JMP_ERROR || jmp_state == JMP_BREAK) thread_note_state();
     thread_end_all();

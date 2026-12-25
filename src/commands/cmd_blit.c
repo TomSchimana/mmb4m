@@ -48,6 +48,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
 
+MmResult framebuffer_merge_lcd(int x, int y, int w, int h, MmGraphicsColour transparent,
+                               const char *mode, const char *rate);  // cmd_framebuffer.c
+
 /** On the CMM2 a BLIT buffer is a sprite, read with one command and shown with the other. */
 static inline bool blit_is_sprite(void) {
     return mmb_options.simulate == kSimulateCmm2;
@@ -139,6 +142,20 @@ MmResult cmd_blit_framebuffer(const char *p) {
     const MmGraphicsColour transparent = (t4bit == -1) ? RGB_BLACK : GRAPHICS_RGB121_COLOURS[t4bit];
 
     return graphics_blit(x1, y1, x2, y2, w, h, src_surface, dst_surface, flags, transparent);
+}
+
+/** BLIT MERGE colour, x, y, w, h [, mode [, update rate]], see FRAMEBUFFER MERGE */
+static MmResult cmd_blit_merge(const char *p) {
+    if (mmb_features.graphics_type != kGraphicsTypePicomiteLcd) return kUnsupportedOnCurrentDevice;
+    getargs(&p, 13, DELIM_COMMA);
+    if (argc < 9 || argc % 2 == 0) return kArgumentCount;
+    const MmGraphicsColour transparent = GRAPHICS_RGB121_COLOURS[getint(argv[0], 0, 15)];
+    const int x = getint(argv[2], INT16_MIN, INT16_MAX);
+    const int y = getint(argv[4], INT16_MIN, INT16_MAX);
+    const int w = getint(argv[6], INT16_MIN, INT16_MAX);
+    const int h = getint(argv[8], INT16_MIN, INT16_MAX);
+    return framebuffer_merge_lcd(x, y, w, h, transparent, has_arg(10) ? argv[10] : NULL,
+                                 has_arg(12) ? argv[12] : NULL);
 }
 
 /** BLIT MEMORY address, x, y [, transparent] */
@@ -363,7 +380,7 @@ static MmResult cmd_blit_default(const char *p) {
 MmResult cmd_sprite_load_image(const char *p, bool sprite, bool png);
 
 // Version 8's BLIT forms not built yet.
-static const char *const blit_unimplemented[] = { "FLASH", "MEMORY332", "MERGE", NULL };
+static const char *const blit_unimplemented[] = { "FLASH", "MEMORY332", NULL };
 
 // On the CMM2 BLIT is another name of SPRITE; these are SPRITE's own.
 static const char *const blit_sprite_forms[] = {
@@ -398,6 +415,8 @@ void cmd_blit(void) {
         result = cmd_blit_framebuffer(p);
     } else if ((p = checkstring(cmdline, "MEMORY"))) {
         result = cmd_blit_memory(p);
+    } else if ((p = checkstring(cmdline, "MERGE"))) {
+        result = cmd_blit_merge(p);
     } else if ((p = checkstring(cmdline, "READ"))) {
         result = cmd_blit_read(p, false);
     } else if ((p = checkstring(cmdline, "RESIZE"))) {

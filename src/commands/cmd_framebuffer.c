@@ -45,44 +45,39 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/cstring.h"
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
+#include "../common/mmtime.h"
+#include "../common/parse.h"
 #include "../common/utility.h"
 
-/** FRAMEBUFFER CLOSE [ F| L | 2 ] */
+/** Is this one of the PicoMites whose screen is an LCD panel? */
+static inline bool is_lcd(void) {
+    return mmb_features.graphics_type == kGraphicsTypePicomiteLcd;
+}
+
+/** Closes one buffer; closing the one that is written to goes back to N. */
+static MmResult close_buffer(MmSurfaceId id) {
+    MmSurface *surface = &graphics_surfaces[id];
+    if (surface->type == kGraphicsNone) return kOk;
+    if (graphics_current == surface) {
+        ON_FAILURE_RETURN(graphics_surface_write(GRAPHICS_SURFACE_N));
+    }
+    // The screen is made afresh, without the layer that was on it.
+    graphics_surfaces[GRAPHICS_SURFACE_N].dirty = true;
+    return graphics_surface_destroy(surface);
+}
+
+/** FRAMEBUFFER CLOSE [ F | L | T | 2 ] */
 static MmResult cmd_framebuffer_close(const char *p) {
     skipspace(p);
-    MmResult result = kOk;
-    MmSurface *surfaceF = &graphics_surfaces[GRAPHICS_SURFACE_F];
-    MmSurface *surfaceL = &graphics_surfaces[GRAPHICS_SURFACE_L];
-    MmSurface *surfaceF2 = &graphics_surfaces[GRAPHICS_SURFACE_F2];
     if (parse_is_end(p)) {
-        result = graphics_surface_destroy(surfaceF);
-        if (SUCCEEDED(result)) result = graphics_surface_destroy(surfaceL);
-        if (SUCCEEDED(result)) result = graphics_surface_destroy(surfaceF2);
-    } else {
-        MmSurfaceId page_id = -1;
-        result = parse_page(p, &page_id);
-        if (SUCCEEDED(result)) {
-            switch (page_id) {
-                case GRAPHICS_SURFACE_N:
-                    result = kGraphicsInvalidSurface;
-                    break;
-                case GRAPHICS_SURFACE_F:
-                    result = graphics_surface_destroy(surfaceF);
-                    break;
-                case GRAPHICS_SURFACE_L:
-                    result = graphics_surface_destroy(surfaceL);
-                    break;
-                case GRAPHICS_SURFACE_F2:
-                    result = graphics_surface_destroy(surfaceF2);
-                    break;
-                default:
-                    result = INTERNAL_FAULT_EX("invalid page_id: %d", page_id);
-                    break;
-            }
-        }
+        ON_FAILURE_RETURN(close_buffer(GRAPHICS_SURFACE_F));
+        ON_FAILURE_RETURN(close_buffer(GRAPHICS_SURFACE_L));
+        ON_FAILURE_RETURN(close_buffer(GRAPHICS_SURFACE_T));
+        return close_buffer(GRAPHICS_SURFACE_F2);
     }
-
-    return result;
+    MmSurfaceId page_id = -1;
+    ON_FAILURE_RETURN(parse_page(p, &page_id));
+    return page_id == GRAPHICS_SURFACE_N ? kGraphicsInvalidSurface : close_buffer(page_id);
 }
 
 /** FRAMEBUFFER COPY from, to [, B] */
@@ -146,41 +141,109 @@ static MmResult cmd_framebuffer_create(const char *p) {
         graphics_surfaces[GRAPHICS_SURFACE_N].height);
 }
 
-/** FRAMEBUFFER LAYER [transparent] */
-static MmResult cmd_framebuffer_layer(const char *p) {
+/**
+ * The transparent colour of a layer or of MERGE: 0 to 15 in the modes of 16 colours; in the
+ * HDMI modes 4 an RGB colour and 5 an RGB332 one, 0 to 255.
+ */
+static MmGraphicsColour get_transparent(const char *p) {
+    if (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi) {
+        if (graphics_mode == 4) return getint(p, RGB_BLACK, RGB_WHITE);
+        if (graphics_mode == 5) {
+            const int c = getint(p, 0, 255);
+            return c == 0 ? RGB_BLACK
+                          : RGB((c >> 5) * 255 / 7, ((c >> 2) & 7) * 255 / 7, (c & 3) * 85, 0xFF);
+        }
+    }
+    return GRAPHICS_RGB121_COLOURS[getint(p, 0, 15)];
+}
+
+/** FRAMEBUFFER LAYER [TOP] [transparent] */
+static MmResult cmd_framebuffer_layer(const char *p, MmSurfaceId id) {
+    if (id == GRAPHICS_SURFACE_T) {
+        if (is_lcd()) return kUnsupportedOnCurrentDevice;
+        if (graphics_mode == 1) return mmresult_ex(kInvalidMode, "Invalid for this screen mode");
+    }
     skipspace(p);
-    uint8_t transparent = parse_is_end(p) ? 0 : getint(p, 0, 15);
+    const MmGraphicsColour transparent = parse_is_end(p) ? RGB_BLACK : get_transparent(p);
 
     ON_FAILURE_RETURN(graphics_buffer_create(
-        GRAPHICS_SURFACE_L,
+        id,
         graphics_surfaces[GRAPHICS_SURFACE_N].width,
         graphics_surfaces[GRAPHICS_SURFACE_N].height));
 
-    MmSurface *layer = &graphics_surfaces[GRAPHICS_SURFACE_L];
-    layer->transparent = GRAPHICS_RGB121_COLOURS[transparent];
+    MmSurface *layer = &graphics_surfaces[id];
+    layer->transparent = transparent;
     return graphics_draw_rectangle(layer, 0, 0, layer->width - 1, layer->height - 1,
                                    layer->transparent);
 }
 
-/** FRAMEBUFFER MERGE [colour] [, mode] [, update rate] */
+/**
+ * What FRAMEBUFFER MERGE and BLIT MERGE do on an LCD panel: merge L over F onto the screen.
+ *
+ * @param  mode  NULL, or B: once, R: again and again, A: no more.
+ *               B is done at once, as there is no second core to leave it to.
+ * @param  rate  NULL, or the milliseconds between two merges of R.
+ */
+MmResult framebuffer_merge_lcd(int x, int y, int w, int h, MmGraphicsColour transparent,
+                               const char *mode, const char *rate) {
+    if (!graphics_surface_exists(GRAPHICS_SURFACE_L)
+            || !graphics_surface_exists(GRAPHICS_SURFACE_F)) {
+        return kGraphicsInvalidReadSurface;
+    }
+    if (mode && checkstring(mode, "R")) {
+        const uint32_t interval = rate ? getint(rate, 0, 10 * 60 * 1000) : 0;
+        // The screen is the merge's from here on.
+        if (graphics_current && graphics_current->id == GRAPHICS_SURFACE_N) {
+            ON_FAILURE_RETURN(graphics_surface_write(GRAPHICS_SURFACE_F));
+        }
+        graphics_merge_start(x, y, w, h, transparent, interval);
+        return kOk;
+    }
+    if (mode && checkstring(mode, "A")) {
+        graphics_merge_stop();
+        return kOk;
+    }
+    if (mode && !checkstring(mode, "B")) return kSyntax;
+    return graphics_merge(GRAPHICS_SURFACE_L, x, y, w, h, transparent);
+}
+
+/**
+ * FRAMEBUFFER MERGE [colour [, mode [, update rate]]]  LCD: L over F, onto the screen
+ * FRAMEBUFFER MERGE [colour [, B]]                     VGA and HDMI: 2 over F, into N
+ */
 static MmResult cmd_framebuffer_merge(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc == 2 || argc == 4) return kArgumentCount;
 
-    uint8_t transparent = (argc > 0) ? getint(argv[0], 0, 15) : 0;
-    // MMB4L ignores the 'mode' and 'update rate' arguments for the moment.
+    const int w = graphics_surfaces[GRAPHICS_SURFACE_N].width;
+    const int h = graphics_surfaces[GRAPHICS_SURFACE_N].height;
 
-    // Copy F to N.
-    MmSurface* src_surface = &graphics_surfaces[GRAPHICS_SURFACE_F];
-    MmSurface* dst_surface = &graphics_surfaces[GRAPHICS_SURFACE_N];
-    MmResult result = graphics_blit(0, 0, 0, 0, src_surface->width, src_surface->height,
-                                    src_surface, dst_surface, 0x0, RGB_BLACK);
-    if (FAILED(result)) return result;
+    if (is_lcd()) {
+        return framebuffer_merge_lcd(0, 0, w, h, has_arg(0) ? get_transparent(argv[0]) : RGB_BLACK,
+                                     has_arg(2) ? argv[2] : NULL, has_arg(4) ? argv[4] : NULL);
+    }
 
-    // Merge L with N.
-    src_surface = &graphics_surfaces[GRAPHICS_SURFACE_L];
-    return graphics_blit(0, 0, 0, 0, src_surface->width, src_surface->height, src_surface,
-                         dst_surface, 0x4, GRAPHICS_RGB121_COLOURS[transparent]);
+    if (argc > 3) return kArgumentCount;
+    if (has_arg(2) && !checkstring(argv[2], "B")) return kSyntax;
+    // Mode 1 has two colours and no transparent one: what is set in either buffer is set.
+    const MmGraphicsColour transparent =
+            has_arg(0) && graphics_mode != 1 ? get_transparent(argv[0]) : RGB_BLACK;
+    return graphics_merge(GRAPHICS_SURFACE_F2, 0, 0, w, h, transparent);
+}
+
+/** FRAMEBUFFER SYNC: waits for the next merge of MERGE ,R, 100 ms at most. */
+static MmResult cmd_framebuffer_sync(const char *p) {
+    if (!is_lcd()) return kUnsupportedOnCurrentDevice;
+    skipspace(p);
+    if (!parse_is_end(p)) return kUnexpectedText;
+    const uint32_t count = graphics_merge_count();
+    const int64_t end = mmtime_now_ns() + MILLISECONDS_TO_NANOSECONDS(100);
+    while (graphics_merge_is_running() && graphics_merge_count() == count
+            && mmtime_now_ns() < end) {
+        perform_background_tasks();
+        mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(100));
+    }
+    return kOk;
 }
 
 /** FRAMEBUFFER WAIT */
@@ -192,13 +255,16 @@ static MmResult cmd_framebuffer_wait(const char *p) {
     return kOk;
 }
 
-/** FRAMEBUFFER WRITE {N|F|L} */
+/** FRAMEBUFFER WRITE {N|F|L|T|2} */
 static MmResult cmd_framebuffer_write(const char *p) {
     getargs(&p, 1, DELIM_COMMA);
     if (argc != 1) return kArgumentCount;
 
     MmSurfaceId dst_id = -1;
     MmResult result = parse_write_page(argv[0], &dst_id);
+    if (SUCCEEDED(result) && dst_id == GRAPHICS_SURFACE_N && graphics_merge_is_running()) {
+        return mmresult_ex(kError, "Display in use for merged operation");
+    }
     if (SUCCEEDED(result)) result = graphics_surface_write(dst_id);
     return result;
 }
@@ -208,7 +274,7 @@ void cmd_framebuffer(void) {
 
     // Version 8's forms not built yet.
     static const char *const unimplemented[] = {
-        "AFFINE", "LAYER TOP", "SPAN", "SYNC", "WARPH", "WARPV", NULL
+        "AFFINE", "SPAN", "WARPH", "WARPV", NULL
     };
     error_if_unimplemented(cmdline, "FRAMEBUFFER", unimplemented);
 
@@ -220,10 +286,14 @@ void cmd_framebuffer(void) {
         result = cmd_framebuffer_copy(p);
     } else if ((p = checkstring(cmdline, "CREATE"))) {
         result = cmd_framebuffer_create(p);
+    } else if ((p = checkstring(cmdline, "LAYER TOP"))) {
+        result = cmd_framebuffer_layer(p, GRAPHICS_SURFACE_T);
     } else if ((p = checkstring(cmdline, "LAYER"))) {
-        result = cmd_framebuffer_layer(p);
+        result = cmd_framebuffer_layer(p, GRAPHICS_SURFACE_L);
     } else if ((p = checkstring(cmdline, "MERGE"))) {
         result = cmd_framebuffer_merge(p);
+    } else if ((p = checkstring(cmdline, "SYNC"))) {
+        result = cmd_framebuffer_sync(p);
     } else if ((p = checkstring(cmdline, "WAIT"))) {
         result = cmd_framebuffer_wait(p);
     } else if ((p = checkstring(cmdline, "WRITE"))) {

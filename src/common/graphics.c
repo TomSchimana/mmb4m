@@ -361,17 +361,96 @@ static MmResult graphics_refresh_picomite_lcd_window() {
     RETURN_RESULT(kOk);
 }
 
+/** FRAMEBUFFER MERGE ,R and BLIT MERGE ,R: what is merged and when next. */
+static struct {
+    bool running;
+    int x;
+    int y;
+    int w;
+    int h;
+    MmGraphicsColour transparent;
+    uint32_t interval;
+    uint32_t next;
+    uint32_t count;
+} graphics_merging = { 0 };
+
+MmResult graphics_merge(MmSurfaceId over, int x, int y, int w, int h,
+                        MmGraphicsColour transparent) {
+    MmSurface *buffer_N = &graphics_surfaces[GRAPHICS_SURFACE_N];
+    MmSurface *buffer_F = &graphics_surfaces[GRAPHICS_SURFACE_F];
+    MmSurface *buffer_over = &graphics_surfaces[over];
+    // Both first, so that N is left alone when one is missing.
+    if (!graphics_surface_exists(GRAPHICS_SURFACE_F) || !graphics_surface_exists(over)) {
+        return kGraphicsInvalidReadSurface;
+    }
+    if (w <= 0 || h <= 0) return kOk;
+    ON_FAILURE_RETURN(graphics_blit(x, y, x, y, w, h, buffer_F, buffer_N, 0x0, RGB_BLACK));
+    return graphics_blit(x, y, x, y, w, h, buffer_over, buffer_N, kBlitWithTransparency,
+                         transparent);
+}
+
+void graphics_merge_start(int x, int y, int w, int h, MmGraphicsColour transparent,
+                          uint32_t interval_ms) {
+    graphics_merging.x = x;
+    graphics_merging.y = y;
+    graphics_merging.w = w;
+    graphics_merging.h = h;
+    graphics_merging.transparent = transparent;
+    graphics_merging.interval = interval_ms;
+    graphics_merging.next = SDL_GetTicks() + interval_ms;
+    graphics_merging.running = true;
+}
+
+void graphics_merge_stop() {
+    graphics_merging.running = false;
+}
+
+bool graphics_merge_is_running() {
+    return graphics_merging.running;
+}
+
+uint32_t graphics_merge_count() {
+    return graphics_merging.count;
+}
+
+/** The next merge of graphics_merge_start(), if it is due; a missing buffer ends them. */
+static void graphics_merge_when_due(uint32_t now) {
+    if (!graphics_merging.running || (int32_t) (now - graphics_merging.next) < 0) return;
+    graphics_merging.next = now + graphics_merging.interval;
+    if (FAILED(graphics_merge(GRAPHICS_SURFACE_L, graphics_merging.x, graphics_merging.y,
+                              graphics_merging.w, graphics_merging.h,
+                              graphics_merging.transparent))) {
+        graphics_merging.running = false;
+        return;
+    }
+    graphics_merging.count++;
+}
+
+static inline bool graphics_is_vga_or_hdmi() {
+    return mmb_features.graphics_type == kGraphicsTypePicomiteVga
+            || mmb_features.graphics_type == kGraphicsTypePicomiteHdmi;
+}
+
+MmGraphicsColour graphics_cls_colour(const MmSurface *surface) {
+    return graphics_is_vga_or_hdmi()
+                    && (surface->id == GRAPHICS_SURFACE_L || surface->id == GRAPHICS_SURFACE_T)
+            ? surface->transparent
+            : graphics_bcolour;
+}
+
 /**
  * Copies frame buffer N (surface 1) to the display (surface 0)
- * and then merges frame buffer L (surface 3) with it,
- * ignoring transparent pixels from L.
- * This behaviour is specific to the PicoMite VGA.
+ * and then merges frame buffer L (surface 3) with it, and the top
+ * layer T (surface 5) with both, ignoring their transparent pixels.
+ * T is seen in modes 2 and 5 only, as on the PicoMite.
+ * This behaviour is specific to the PicoMite VGA and HDMI.
  */
 static MmResult graphics_refresh_picomite_vga_window() {
     MmSurface *buffer_N = &graphics_surfaces[GRAPHICS_SURFACE_N];
     MmSurface *buffer_L = &graphics_surfaces[GRAPHICS_SURFACE_L];
+    MmSurface *buffer_T = &graphics_surfaces[GRAPHICS_SURFACE_T];
 
-    if (!buffer_N->dirty && !buffer_L->dirty) return kOk;
+    if (!buffer_N->dirty && !buffer_L->dirty && !buffer_T->dirty) return kOk;
 
     MmSurface *window = &graphics_surfaces[0];
     const uint32_t w = buffer_N->width;
@@ -387,9 +466,16 @@ static MmResult graphics_refresh_picomite_vga_window() {
                                buffer_L->transparent);
     }
 
+    if (SUCCEEDED(result) && graphics_surface_exists(GRAPHICS_SURFACE_T)
+            && (graphics_mode == 2 || graphics_mode == 5)) {
+        result = graphics_blit(0, 0, 0, 0, w, h, buffer_T, window, kBlitWithTransparency,
+                               buffer_T->transparent);
+    }
+
     if (SUCCEEDED(result)) {
         buffer_N->dirty = false;
         buffer_L->dirty = false;
+        buffer_T->dirty = false;
     }
 
     return result;
@@ -405,6 +491,7 @@ void graphics_refresh_windows() {
     if (now < graphics_frame_end) return;
     graphics_frame_end += FRAME_MS;
     if (graphics_frame_end < now) graphics_frame_end = now + FRAME_MS;  // too far behind, reset
+    graphics_merge_when_due(now);
 
     for (uint32_t id = 0; id <= GRAPHICS_MAX_ID; ++id) {
 
@@ -680,6 +767,11 @@ MmResult graphics_surface_destroy(MmSurface *surface) {
     assert(surface);
 
     if (surface->type == kGraphicsNone) return kOk;
+
+    // FRAMEBUFFER MERGE ,R needs both; RUN, MODE and FRAMEBUFFER CLOSE come through here.
+    if (surface->id == GRAPHICS_SURFACE_F || surface->id == GRAPHICS_SURFACE_L) {
+        graphics_merge_stop();
+    }
 
     // TODO: Sprites should remember which surface they are rendered to.
     //       Currently hiding the sprite will "mess things up" if the sprite
@@ -2821,6 +2913,8 @@ MmResult graphics_type_as_string(MmSurface *surface, char *out, size_t out_sz) {
                 (void) snprintf(out, out_sz, "Buffer 2");
             } else if (mmb_features.has_cmd_framebuffer && id == GRAPHICS_SURFACE_L) {
                 (void) snprintf(out, out_sz, "Buffer L");
+            } else if (mmb_features.has_cmd_framebuffer && id == GRAPHICS_SURFACE_T) {
+                (void) snprintf(out, out_sz, "Buffer T");
             } else if (mmb_features.graphics_type == kGraphicsTypeCmm2 && id <= CMM2_BLIT_BASE) {
                 (void) snprintf(out, out_sz, "Page %d", surface->id);
             } else if (mmb_features.graphics_type != kGraphicsTypeMmb4l

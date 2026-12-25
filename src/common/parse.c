@@ -655,6 +655,8 @@ static inline MmResult parse_picomite_page(const char *p, MmSurfaceId *page_id) 
         *page_id = GRAPHICS_SURFACE_F;
     } else if (parse_page_letter(p, "L")) {
         *page_id = GRAPHICS_SURFACE_L;
+    } else if (parse_page_letter(p, "T")) {
+        *page_id = GRAPHICS_SURFACE_T;
     } else if (parse_page_letter(p, "2")) {
         *page_id = GRAPHICS_SURFACE_F2;
     } else { // Allow string expression.
@@ -667,6 +669,8 @@ static inline MmResult parse_picomite_page(const char *p, MmSurfaceId *page_id) 
             *page_id = GRAPHICS_SURFACE_F;
         } else if (cstring_casecmp(s, "L") == 0) {
             *page_id = GRAPHICS_SURFACE_L;
+        } else if (cstring_casecmp(s, "T") == 0) {
+            *page_id = GRAPHICS_SURFACE_T;
         } else if (cstring_casecmp(s, "2") == 0) {
             *page_id = GRAPHICS_SURFACE_F2;
         } else {
