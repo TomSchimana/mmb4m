@@ -51,6 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/sprite.h"
 #include "../common/utility.h"
+#include "../core/tokentbl.h"
 
 static inline bool sprite_is_loaded(const MmSurface *sprite) {
     return sprite->type == kGraphicsSprite || sprite->type == kGraphicsInactiveSprite;
@@ -492,6 +493,15 @@ static MmResult fun_sprite_y(int argc, char **argv) {
 }
 
 void fun_sprite(void) {
+    // SPRITE(RAY, ...) is how version 8 stores RAY(...).
+    const char *p = checkstring(ep, "RAY");
+    if (p && *p == ',') {
+        ep = p + 1;
+        skipspace(ep);
+        fun_ray();
+        return;
+    }
+
     MmResult result = kOk;
     getargs(&ep, 5, DELIM_COMMA);
     if (checkstring(argv[0], "A")) {
@@ -525,9 +535,6 @@ void fun_sprite(void) {
     } else if (checkstring(argv[0], "Y")) {
         result = fun_sprite_y(argc, argv);
     } else {
-        // Version 8's selectors not built yet.
-        static const char *const unimplemented[] = { "RAY", NULL };
-        error_if_unimplemented(argv[0], "SPRITE(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("SPRITE");
     }
 

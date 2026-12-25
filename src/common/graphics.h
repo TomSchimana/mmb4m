@@ -341,6 +341,13 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int width, in
 MmResult graphics_blit_memory_compressed(MmSurface *surface, char *data, int x, int y, int w, int h,
                                          int transparent);
 
+/** The colour of a number of the PicoMite HDMI's 256, RGB332, at full brightness. */
+MmGraphicsColour graphics_rgb332_colour(int n);
+
+/** Draws runs of a count, 1 to 255, and an RGB332 number, which is not drawn if it is 'transparent'. */
+MmResult graphics_blit_memory_rgb332(MmSurface *surface, const uint8_t *data, int x, int y, int w, int h,
+                                     int transparent);
+
 /**
  * Blits 4-bit colour uncompressed "sprite" from memory.
  *

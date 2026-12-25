@@ -58,6 +58,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/flash.h"
 #include "../common/image.h"
 #include "../common/parse.h"
+#include "../common/streamio.h"
 #include "../common/path.h"
 #include "../common/mmb4l.h"
 #include "../common/program.h"
@@ -427,14 +428,28 @@ static MmResult cmd_flash_load(const char *p, bool image) {
     return kOk;
 }
 
+/**
+ * FLASH MODBUFF LOAD file$: on a PicoMite writes a MOD file to the flash memory that PLAY MODFILE plays from.
+ * PLAY MODFILE reads the file here, so this only says whether it is there.
+ */
+static MmResult cmd_flash_modbuff_load(const char *p) {
+    getargs(&p, 1, DELIM_COMMA);
+    if (argc != 1) return kArgumentCount;
+    char *filename = GetTempStrMemory();
+    ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
+    const int fnbr = streamio_find_free();
+    ON_FAILURE_RETURN(streamio_open(filename, "rb", fnbr));
+    return streamio_close(fnbr);
+}
+
 void cmd_flash(void) {
     // FLASH UF2 writes firmware to a Pico on the PicoMite's USB drive.
     if (checkstring(cmdline, "UF2")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
-    static const char *const unimplemented[] = { "MODBUFF LOAD", NULL };
-    error_if_unimplemented(cmdline, "FLASH", unimplemented);
 
     const char *p;
-    if ((p = checkstring(cmdline, "DISK LOAD"))) {
+    if ((p = checkstring(cmdline, "MODBUFF LOAD"))) {
+        ON_FAILURE_ERROR(cmd_flash_modbuff_load(p));
+    } else if ((p = checkstring(cmdline, "DISK LOAD"))) {
         ON_FAILURE_ERROR(cmd_flash_load(p, false));
     } else if ((p = checkstring(cmdline, "LOAD IMAGE"))) {
         ON_FAILURE_ERROR(cmd_flash_load(p, true));

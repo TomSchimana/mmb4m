@@ -2325,6 +2325,30 @@ MmResult graphics_blit_memory_compressed(MmSurface *surface, char *data, int x, 
     return kOk;
 }
 
+MmResult graphics_blit_memory_rgb332(MmSurface *surface, const uint8_t *data, int x, int y, int w, int h,
+                                     int transparent) {
+    unsigned count = 0;
+    int value = 0;
+    for (int64_t yy = y; yy < (int64_t) y + h; ++yy) {
+        for (int64_t xx = x; xx < (int64_t) x + w; ++xx) {
+            if (count == 0) {
+                count = *data++;
+                value = *data++;
+                if (count == 0) return mmresult_ex(kError, "Invalid image data");
+            }
+            count--;
+            if (value == transparent || xx < 0 || yy < 0 || xx >= surface->width || yy >= surface->height) continue;
+            surface->pixels[yy * surface->width + xx] = (uint32_t) graphics_rgb332_colour(value);
+        }
+    }
+    surface->dirty = true;
+    return kOk;
+}
+
+MmGraphicsColour graphics_rgb332_colour(int n) {
+    return n == 0 ? RGB_BLACK : RGB((n >> 5) * 255 / 7, ((n >> 2) & 7) * 255 / 7, (n & 3) * 85, 0xFF);
+}
+
 MmResult graphics_blit_memory_uncompressed(MmSurface *surface, char *data, int x, int y, int w,
                                            int h, int transparent) {
     unsigned count = 0;

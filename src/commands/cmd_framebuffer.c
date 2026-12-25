@@ -153,9 +153,7 @@ MmGraphicsColour framebuffer_transparent(const char *p) {
     if (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi) {
         if (graphics_mode == 4) return getint(p, RGB_BLACK, RGB_WHITE);
         if (graphics_mode == 5) {
-            const int c = getint(p, 0, 255);
-            return c == 0 ? RGB_BLACK
-                          : RGB((c >> 5) * 255 / 7, ((c >> 2) & 7) * 255 / 7, (c & 3) * 85, 0xFF);
+            return graphics_rgb332_colour(getint(p, 0, 255));
         }
     }
     return GRAPHICS_RGB121_COLOURS[getint(p, 0, 15)];

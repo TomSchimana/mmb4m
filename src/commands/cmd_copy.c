@@ -115,10 +115,29 @@ static void copy_matching(const char *fspec, const char *to) {
     }
 }
 
+/** @param  other_drive  The same name on the other drive is no copy of a file onto itself: it is there already. */
+static void copy_drives(const char *p, bool other_drive) {
+    const DelimType delim[] = { tokenTO, ',', 0 };
+    getargs(&p, 3, delim);
+    if (argc != 3) ON_FAILURE_ERROR(kArgumentCount);
+    char *from = GetTempStrMemory();
+    ON_FAILURE_ERROR(parse_filename(argv[0], from, STRINGSIZE));
+    char *to = GetTempStrMemory();
+    ON_FAILURE_ERROR(parse_filename(argv[2], to, STRINGSIZE));
+    if (other_drive && strcmp(from, to) == 0 && file_exists_regular(from)) return;
+    copy_file(from, to);
+}
+
 void cmd_copy(void) {
-    // Version 8's copies between its drives: not built yet.
-    static const char *const unimplemented[] = { "A2A", "A2B", "B2A", "B2B", NULL };
-    error_if_unimplemented(cmdline, "COPY", unimplemented);
+    // COPY A2B from$ TO to$ and the like: between the PicoMite's drives, which are one here.
+    static const char *const drives[] = { "A2A", "A2B", "B2A", "B2B", NULL };
+    for (int i = 0; drives[i]; i++) {
+        const char *p = checkstring(cmdline, drives[i]);
+        if (p) {
+            copy_drives(p, i == 1 || i == 2);
+            return;
+        }
+    }
 
     const DelimType delim[] = { tokenTO, 0 };
     getargs(&cmdline, 3, delim);

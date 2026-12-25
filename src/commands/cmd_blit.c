@@ -112,6 +112,28 @@ MmResult cmd_blit_compressed(const char *p) {
     return graphics_blit_memory_compressed(graphics_current, data, x, y, w, h, transparent);
 }
 
+/** BLIT MEMORY332 address, x, y [, transparent]: an image of 256 colours, on a PicoMite in the HDMI mode 5 only. */
+static MmResult cmd_blit_memory332(const char *p) {
+    if (mmb_features.graphics_type != kGraphicsTypeMmb4l
+            && !(mmb_features.graphics_type == kGraphicsTypePicomiteHdmi && graphics_mode == 5)) {
+        return mmresult_ex(kError, "Only available with an RGB332 display");
+    }
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    getargs(&p, 7, DELIM_COMMA);
+    if (argc != 5 && argc != 7) return kArgumentCount;
+    const uint8_t *data = (const uint8_t *) get_peek_addr(argv[0]);
+    const int x = getint(argv[2], INT32_MIN, INT32_MAX);
+    const int y = getint(argv[4], INT32_MIN, INT32_MAX);
+    const int transparent = argc == 7 ? getint(argv[6], 0, 255) : -1;
+    uint16_t size[2];
+    memcpy(size, data, sizeof(size));
+    const int w = size[0] & 0x7FFF, h = size[1] & 0x7FFF;
+    if (w > graphics_current->width || h > graphics_current->height) {
+        return mmresult_ex(kError, "Invalid dimensions, w=%d, h=%d", w, h);
+    }
+    return graphics_blit_memory_rgb332(graphics_current, data + 4, x, y, w, h, transparent);
+}
+
 /** BLIT FLASH slot, to, x1, y1, x2, y2, w, h [, transparent]: a part of an image from FLASH LOAD IMAGE. */
 static MmResult cmd_blit_flash(const char *p) {
     getargs(&p, 17, DELIM_COMMA);
@@ -411,9 +433,6 @@ static MmResult cmd_blit_default(const char *p) {
 
 MmResult cmd_sprite_load_image(const char *p, bool sprite, bool png);
 
-// Version 8's BLIT forms not built yet.
-static const char *const blit_unimplemented[] = { "MEMORY332", NULL };
-
 // On the CMM2 BLIT is another name of SPRITE; these are SPRITE's own.
 static const char *const blit_sprite_forms[] = {
     "CLOSE ALL", "CLOSE", "COPY", "HIDE", "INTERRUPT", "LOADARRAY", "LOADPNG", "MOVE", "NEXT", "NOINTERRUPT",
@@ -424,7 +443,6 @@ static const char *const blit_sprite_forms[] = {
 void cmd_blit(void) {
     MmResult result = kOk;
     const char *p;
-    error_if_unimplemented(cmdline, "BLIT", blit_unimplemented);
     if (blit_is_sprite()) {
         for (const char *const *name = blit_sprite_forms; *name; ++name) {
             if (checkstring(cmdline, *name)) {
@@ -447,6 +465,8 @@ void cmd_blit(void) {
         result = cmd_blit_flash(p);
     } else if ((p = checkstring(cmdline, "FRAMEBUFFER"))) {
         result = cmd_blit_framebuffer(p);
+    } else if ((p = checkstring(cmdline, "MEMORY332"))) {
+        result = cmd_blit_memory332(p);
     } else if ((p = checkstring(cmdline, "MEMORY"))) {
         result = cmd_blit_memory(p);
     } else if ((p = checkstring(cmdline, "MERGE"))) {
