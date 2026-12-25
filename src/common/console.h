@@ -86,6 +86,9 @@ MmResult console_term(void);
 void console_background(int colour);
 void console_bell();
 
+/** While binary, the terminal changes no byte on its way in or out. */
+void console_set_binary(bool binary);
+
 /**
  * Clears from the current cursor position to the end of the line.
  *

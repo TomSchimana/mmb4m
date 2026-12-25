@@ -288,7 +288,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Wii Classic",    T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
     { "Wii Nunchuck",   T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },
     { "YModem",         T_CMD,              0, cmd_unimplemented },
-    { "ZModem",         T_CMD,              0, cmd_unimplemented },
+    { "ZModem",         T_CMD,              0, cmd_zmodem },
     { "",            0,                  0, cmd_null,    }  // This dummy entry is always at the end.
 };
 

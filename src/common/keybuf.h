@@ -107,6 +107,15 @@ bool keybuf_isatty(void);
 void keybuf_put(char ch);
 
 /**
+ * While binary, what comes in is kept as it is: no break key, no ON KEY, nothing
+ * thrown away when the buffer is full.
+ */
+void keybuf_set_binary(bool binary);
+
+/** @return the next byte as it came in, or -1 if there is none. */
+int keybuf_getc_binary(void);
+
+/**
  * Has all piped or redirected input been read and consumed ?
  * Always returns false when stdin is a terminal.
  *

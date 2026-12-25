@@ -50,6 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mmtime.h"
 #include "serial.h"
 #include "streamio.h"
+#include "transfer.h"
 #include "xmodem.h"
 
 /*
@@ -74,10 +75,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define DLY_1S 1000
 #define MAXRETRANS 25
 
-#define ERROR_CANCELLED         error_throw_ex(kError, "Cancelled by remote")
-#define ERROR_CLOSING           error_throw_ex(kError, "Error closing")
-#define ERROR_NO_RESPONSE       error_throw_ex(kError, "Remote did not respond")
-#define ERROR_TOO_MANY_ERRORS   error_throw_ex(kError, "Too many errors")
+#define ERROR_CANCELLED          xmodem_fail(serial_fnbr, "Cancelled by remote")
+#define ERROR_CLOSING            xmodem_fail(serial_fnbr, "Error closing")
+#define ERROR_NO_RESPONSE        xmodem_fail(serial_fnbr, "Remote did not respond")
+#define ERROR_TOO_MANY_ERRORS    xmodem_fail(serial_fnbr, "Too many errors")
+
+// Serial port 0 is the console, which has to be given back before the error.
+static void xmodem_fail(int serial_fnbr, const char *msg) {
+    if (serial_fnbr == 0) transfer_end();
+    error_throw_ex(kError, "$", msg);
+}
 
 static int xmodem_check(const unsigned char *buf, int sz) {
     unsigned char cks = 0;
@@ -86,6 +93,7 @@ static int xmodem_check(const unsigned char *buf, int sz) {
 }
 
 static int _inbyte(int timeout_ms, int serial_fnbr) {
+    if (serial_fnbr == 0) return transfer_getc(timeout_ms * 1000LL);
     int64_t expiry_ns = mmtime_now_ns() + MILLISECONDS_TO_NANOSECONDS(timeout_ms);
     while (mmtime_now_ns() < expiry_ns) {
         int ch = serial_getc(serial_fnbr);
@@ -101,7 +109,11 @@ static void flushinput(int serial_fnbr) {
 }
 
 static inline void xmodem_putc(int serial_fnbr, char ch) {
-    serial_putc(serial_fnbr, ch);
+    if (serial_fnbr == 0) {
+        transfer_write(&ch, 1);
+    } else {
+        serial_putc(serial_fnbr, ch);
+    }
 }
 
 void xmodem_transmit(int file_fnbr, int serial_fnbr, bool verbose) {
@@ -167,7 +179,11 @@ void xmodem_transmit(int file_fnbr, int serial_fnbr, bool verbose) {
                 // now send the block
                 for (retry = 0; retry < MAXRETRANS && !SDL_AtomicGet(&MMAbort); ++retry) {
                     // send the block
-                    serial_write(serial_fnbr, xbuff, X_BLOCK_SIZE + 4);
+                    if (serial_fnbr == 0) {
+                        transfer_write(xbuff, X_BLOCK_SIZE + 4);
+                    } else {
+                        serial_write(serial_fnbr, xbuff, X_BLOCK_SIZE + 4);
+                    }
                     //for (i = 0; i < X_BLOCK_SIZE + 4 && !MMAbort; ++i) {
                     //    xmodem_putc(serial_fnbr, xbuff[i]);
                     //}

@@ -46,44 +46,49 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/streamio.h"
+#include "../common/transfer.h"
 #include "../common/utility.h"
 #include "../common/xmodem.h"
 #include "../core/thread.h"
 
-// TODO: Disable and restore break key ?
-
+// XMODEM SEND|RECEIVE file$ [, #n [, verbose]]
+// Without a serial port, or with #0, the transfer is over the console, as
+// version 8 has it.
 void cmd_xmodem(void) {
     thread_main_only();
     const char *p;
-    bool receive;
-    if ((p = checkstring(cmdline, "RECEIVE"))) {
+    bool receive = false;
+    if ((p = checkstring(cmdline, "RECEIVE")) || (p = checkstring(cmdline, "R"))) {
         receive = true;
-    } else if ((p = checkstring(cmdline, "SEND"))) {
-        receive = false;
-    } else {
+    } else if (!(p = checkstring(cmdline, "SEND")) && !(p = checkstring(cmdline, "S"))) {
         ERROR_SYNTAX;
-        receive = false;
     }
 
     getargs(&p, 5, DELIM_COMMA);
-    if (argc != 3 && argc != 5) ERROR_ARGUMENT_COUNT;
+    if (argc != 1 && argc != 3 && argc != 5) ERROR_ARGUMENT_COUNT;
 
     char *filename = GetTempStrMemory();
     ON_FAILURE_ERROR(parse_filename(argv[0], filename, STRINGSIZE));
 
-    int serial_fnbr = parse_file_number(argv[2], false);
-    if (serial_fnbr == -1) ON_FAILURE_ERROR(kFileInvalidFileNumber);
+    int serial_fnbr = 0;
+    if (argc >= 3) {
+        serial_fnbr = parse_file_number(argv[2], true);
+        if (serial_fnbr == -1) ON_FAILURE_ERROR(kFileInvalidFileNumber);
+    }
 
-    const bool verbose = has_arg(4) ? getint(argv[4], 0, 1) == 1 : 0;
+    // Nothing may be printed into a transfer that uses the console.
+    const bool verbose = has_arg(4) && getint(argv[4], 0, 1) == 1 && serial_fnbr != 0;
 
     int file_fnbr = streamio_find_free();
     ON_FAILURE_ERROR(streamio_open(filename, receive ? "wb" : "rb", file_fnbr));
 
+    if (serial_fnbr == 0) transfer_begin();
     if (receive) {
         xmodem_receive(file_fnbr, serial_fnbr, verbose);
     } else {
         xmodem_send(file_fnbr, serial_fnbr, verbose);
     }
+    if (serial_fnbr == 0) transfer_end();
 
     ON_FAILURE_ERROR(streamio_close(file_fnbr));
 }

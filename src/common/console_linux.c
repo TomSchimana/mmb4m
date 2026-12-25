@@ -111,6 +111,27 @@ MmResult console_term_platform(void) {
     RETURN_RESULT(kOk);
 }
 
+void console_set_binary(bool binary) {
+    static struct termios saved;
+    static bool active = false;
+    if (binary == active) return;
+    if (binary) {
+        if (tcgetattr(STDIN_FILENO, &saved) != 0) return;  // not a terminal
+        struct termios raw = saved;
+        raw.c_iflag &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON | IXOFF);
+        raw.c_oflag &= ~OPOST;
+        raw.c_lflag &= ~(ECHO | ECHONL | ICANON | ISIG | IEXTEN);
+        raw.c_cflag &= ~(CSIZE | PARENB);
+        raw.c_cflag |= CS8;
+        raw.c_cc[VMIN] = 1;
+        raw.c_cc[VTIME] = 0;
+        if (tcsetattr(STDIN_FILENO, TCSADRAIN, &raw) != 0) return;
+    } else {
+        (void) tcsetattr(STDIN_FILENO, TCSADRAIN, &saved);
+    }
+    active = binary;
+}
+
 void console_putc_raw(char c) {
     (void) putc(c, stdout);
 }

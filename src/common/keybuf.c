@@ -63,6 +63,7 @@ static RxBuf keybuf_buf;
 static SDL_mutex *keybuf_mutex = NULL;
 static SDL_Thread *keybuf_thread = NULL;
 SDL_atomic_t keybuf_state;
+static SDL_atomic_t keybuf_binary;
 
 static int keybuf_thread_fn(void *data) {
     (void) data;
@@ -80,8 +81,8 @@ static int keybuf_thread_fn(void *data) {
         }
 
         int ch = keybuf_read_char();
-        if (ch == 0) {
-            break;  // EOF
+        if (ch == KEYBUF_EOF) {
+            break;
         } else if (ch == -1) {
             KeybufState state = (KeybufState) SDL_AtomicGet(&keybuf_state);
             if (state == KEYBUF_PAUSED || state == KEYBUF_PAUSE_REQUESTED) continue;
@@ -89,8 +90,8 @@ static int keybuf_thread_fn(void *data) {
             break;
         }
 
-        if (!is_tty) {
-            // For piped input, wait until there is space in the buffer
+        if (!is_tty || SDL_AtomicGet(&keybuf_binary)) {
+            // For piped input and file transfers, wait until there is space in the buffer
             // rather than discarding characters on overflow.
             bool stop = false;
             for (;;) {
@@ -286,6 +287,13 @@ bool keybuf_take(char ch, int wait_ms) {
 void keybuf_put(char ch) {
     // LOG_FN_ENTRY("ch='%c'", ch);
 
+    if (SDL_AtomicGet(&keybuf_binary)) {
+        SDL_LockMutex(keybuf_mutex);
+        rx_buf_put(&keybuf_buf, ch);
+        SDL_UnlockMutex(keybuf_mutex);
+        RETURN_VOID();
+    }
+
     // Support for ON KEY ascii_code%, handler_sub().
     // Note that 'ch' does not get added to the buffer.
     if (interrupt_check_key_press(ch)) RETURN_VOID();
@@ -305,6 +313,17 @@ void keybuf_put(char ch) {
     SDL_UnlockMutex(keybuf_mutex);
 
     RETURN_VOID();
+}
+
+void keybuf_set_binary(bool binary) {
+    SDL_AtomicSet(&keybuf_binary, binary);
+}
+
+int keybuf_getc_binary(void) {
+    SDL_LockMutex(keybuf_mutex);
+    const int ch = rx_buf_get(&keybuf_buf);
+    SDL_UnlockMutex(keybuf_mutex);
+    return ch == -1 ? -1 : (unsigned char) ch;
 }
 
 void keybuf_key_to_string(int ch, char *buf) {

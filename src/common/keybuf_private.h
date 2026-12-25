@@ -57,11 +57,13 @@ typedef enum {
 
 extern SDL_atomic_t keybuf_state;
 
+#define KEYBUF_EOF  -2
+
 /**
  * Reads a single character from STDIN, using poll() to allow periodic
  * checking of the thread state rather than blocking indefinitely.
  *
- * @return the character read, or 0 on EOF, or -1 on error or if the
+ * @return the character read (a NUL is one), or KEYBUF_EOF, or -1 on error or if the
  *         thread state is no longer KEYBUF_RUNNING (e.g. pause or stop
  *         requested).
  */

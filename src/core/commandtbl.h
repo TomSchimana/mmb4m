@@ -230,6 +230,7 @@ void cmd_turtle(void);
 void error_if_unimplemented(const char *p, const char *command, const char *const *names);
 void cmd_unsupported(void);
 void cmd_xmodem(void);
+void cmd_zmodem(void);
 
 void commandtbl_init();
 CommandToken commandtbl_get(const char *s);

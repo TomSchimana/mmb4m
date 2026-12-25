@@ -73,7 +73,7 @@ int keybuf_read_char(void) {
                 result = read(STDIN_FILENO, &ch, 1);
             } while (result == -1 && errno == EINTR);
             if (result == 1) return (unsigned char) ch;
-            if (result == 0) return 0;
+            if (result == 0) return KEYBUF_EOF;
             return -1;
         }
     }
