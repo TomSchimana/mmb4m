@@ -49,6 +49,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <setjmp.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 
 #include <SDL_atomic.h>
 
@@ -113,20 +115,40 @@ extern int LocalIndex;                                // used to track the level
 
 // skip to the next element
 // finishes pointing to the zero char that preceeds an element
-#define skipelement(x)  while(*x) x++
+#define skipelement(x)  x += strlen(x)
 
 // skip to the next line
 // skips text and and element separators until it is pointing to the zero char marking the start of a new line.
 // the next byte will be either the newline token or zero char if end of program
-#define skipline(x)     while(!(x[-1] == 0 && (x[0] == T_NEWLINE || x[0] == 0)))x++
+#define skipline(x)     while(!(x[-1] == 0 && (x[0] == T_NEWLINE || x[0] == 0))) x += strlen(x) + 1
 
 // find a token
 // finishes pointing to the token or zero char if not found in the line
 #define findtoken(x)    while(*x != (tkn) && *x)x++
 
-#define isnamestart(c)  (isalpha(c) || c == '_')                    // true if valid start of a variable name
-#define isnamechar(c)   (isalnum(c) || c == '_' || c == '.')        // true if valid part of a variable name
-#define isnameend(c)    (isalnum(c) || c == '_' || c == '.' || c == '$' || c == '!' || c == '%')        // true if valid at the end of a variable name
+// What a character may be in the name of a variable. A table, as the names of a
+// program are read at every use, and isalpha() and the like are calls.
+#define NAME_START      0x01                                        // A-Z, a-z and _
+#define NAME_CHAR       0x02                                        // the same, 0-9 and .
+#define NAME_END        0x04                                        // the same, $ ! and %
+#define NAME_LOWER      0x20                                        // a-z; the bit that makes it lower case
+static inline uint8_t name_class(uint8_t c) {
+    // Rows of 16 from 0x00; nothing from 0x80 on, where the tokens are.
+    static const uint8_t classes[256] = {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0x00, 0x04, 0x00, 0x00, 0x04, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x00,
+        0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+        0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x00, 0x00, 0x00, 0x00, 0x07,
+        0x00, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+        0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x00, 0x00, 0x00, 0x00, 0x00
+    };
+    return classes[c];
+}
+#define isnamestart(c)  (name_class(c) & NAME_START)                // true if valid start of a variable name
+#define isnamechar(c)   (name_class(c) & NAME_CHAR)                 // true if valid part of a variable name
+#define isnameend(c)    (name_class(c) & NAME_END)                  // true if valid at the end of a variable name
 
 // this macro will allocate temporary memory space and build an argument table in it
 // x = pointer to the basic text to be split up (char *)

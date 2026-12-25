@@ -63,8 +63,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define ERROR_TOO_MANY_SUBS     error_throw_ex(kError, "Too many SUBs for interrupt")
 #define WINDOW_EVENT_QUEUE_CAPACITY  10
 
-#define skipelement(x)  while(*x) x++
-
 // Whether the thread an interrupt belongs to can take it now; otherwise it stays due.
 #define MAY(routine)  (!thread_active || thread_interrupt_may(routine))
 

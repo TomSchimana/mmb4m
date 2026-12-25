@@ -1916,7 +1916,10 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
             }
             // TypeMask() leaves nothing of a structure; a FUNCTION gives the flag back.
             if (__builtin_expect(!(t & (T_NBR | T_INT | T_STR)), 0)) error("A structure is not a value: $", p);
-            p = skipvar(p, false);
+            // The end of the name is known; only what is in brackets is still to be stepped over.
+            const char *bracket = tp;
+            skipspace(bracket);
+            p = *bracket == '(' ? skipvar(p, false) : tp;
         }
         // is it an ordinary numeric constant?  get its value if yes
         // a leading + or - might have been converted to a token so we need to check for them also
@@ -2162,6 +2165,34 @@ routines for storing and manipulating variables
 ********************************************************************************************************************************************/
 
 
+/**
+ * Finds the indices in "(i, j + 1)", p at the '(', when they are only names,
+ * numbers and operators: then they can be evaluated where they stand, without
+ * makeargs() taking them apart into a copy first.
+ *
+ * @return  how many, or 0 if it is anything else, which is left to makeargs().
+ */
+static int simple_indices(const char *p, const char *index[MAXDIM]) {
+    int count = 0;
+    do {
+        p++;
+        if (count == MAXDIM) return 0;
+        index[count++] = p;
+        bool empty = true;
+        for (; *p != ',' && *p != ')'; p++) {
+            if (isnameend(*p)) {
+                empty = false;
+            } else if (*p != ' ') {
+                if (*p < C_BASETOKEN || *p == 0xFF) return 0;
+                const int type = tokentype((FunctionToken) *p);
+                if (!(type & T_OPER) || (type & (T_FUN | T_FNA))) return 0;
+            }
+        }
+        if (empty) return 0;
+    } while (*p == ',');
+    return count;
+}
+
 // find or create a variable
 // the action parameter can be the following (these can be ORed together)
 // - V_FIND    a straight forward find, if the variable is not found it is created and set to zero
@@ -2272,34 +2303,42 @@ void *findvar(const char *p, int action) {
         if (action & V_EMPTY_OK && *pp == ')') {                    // if this is an empty array.  eg  ()
             dnbr = -1;                                              // flag this
         } else {                                                    // else, get the dimensions
-            // start a new block - getargs macro must be the first executable stmt in a block
             // split the argument into individual elements
             // find the value of each dimension and store in dims[]
-            // the bracket in "(," is a signal to getargs that the list is in brackets
-            getargs(&p, MAXDIM * 2, DELIM_BRA_COMMA);
-            if ((argc & 0x01) == 0) {
-                error_throw(kInvalidArrayDimensions);
-                return NULL;
+            char argbuf[ARGBUF_SIZE];
+            char *argv[MAXDIM * 2];
+            const char *index[MAXDIM];
+            int count = __builtin_expect(struct_type_count, 0) ? 0 : simple_indices(p, index);
+            if (count == 0) {
+                // the bracket in "(," is a signal to makeargs that the list is in brackets
+                int argc;
+                makeargs(&p, MAXDIM * 2, argbuf, argv, &argc, DELIM_BRA_COMMA);
+                if ((argc & 0x01) == 0) {
+                    error_throw(kInvalidArrayDimensions);
+                    return NULL;
+                }
+                count = argc / 2 + 1;
+                if (count > MAXDIM) {
+                    error_throw(kInvalidArrayDimensions);
+                    return NULL;
+                }
+                for (int i = 0; i < count; i++) index[i] = argv[i * 2];
             }
-            dnbr = argc / 2 + 1;
-            if (dnbr > MAXDIM) {
-                error_throw(kInvalidArrayDimensions);
-                return NULL;
-            }
-            for (int i = 0; i < argc; i += 2) {
+            dnbr = count;
+            for (int i = 0; i < count; i++) {
                 MMFLOAT f = 0.0;
                 MMINTEGER in = 0;
                 char *s = NULL;
                 int targ = T_NOTYPE;
-                evaluate(argv[i], &f, &in, &s, &targ, false);       // get the value and type of the argument
+                evaluate(index[i], &f, &in, &s, &targ, false);      // get the value and type of the argument
                 if (targ == T_STR) dnbr = MAXDIM;                   // force an error to be thrown later (with the correct message)
                 if (targ == T_NBR) in = FloatToInt32(f);
                 if (in > DIMTYPE_MAX) {
                     error("Array bound exceeds maximum: %", DIMTYPE_MAX);
                     return NULL;
                 }
-                dim[i / 2] = in;
-                if (dim[i / 2] < mmb_options.base) {
+                dim[i] = in;
+                if (dim[i] < mmb_options.base) {
                     // fixed in PicoMite 6aa8870
                     if (action & V_NOFIND_NULL) {
                         dim_error_deferred = true;
@@ -2688,6 +2727,8 @@ void makeargs(const char **p, int maxargs, char *argbuf, char *argv[], int *argc
         } else {
             funtok = tokentbl_read(&tp);
             tokentbl_write(&op, funtok);
+            // the rest of a name or number: none of these is ever a delimiter
+            while (isnamechar(*tp) && op < limit) *op++ = *tp++;
         }
     }
 

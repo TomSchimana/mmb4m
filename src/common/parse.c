@@ -152,18 +152,21 @@ bool parse_matches_longstring_pattern(const char *s) {
 }
 
 MmResult parse_name(const char **p, char *name) {
-    skipspace((*p)); // Double bracket is necessary for correct macro expansion.
-    if (!isnamestart(**p)) return kInvalidName;
-    size_t name_len = 0;
-    *name++ = toupper(*((*p)++));
-    name_len++;
-    while (isnamechar(**p) && name_len < MAXVARLEN) {
-        *name++ = toupper(*((*p)++));
-        name_len++;
+    const char *s = *p;
+    skipspace(s);
+    uint8_t kind = name_class(*s);
+    if (!(kind & NAME_START)) {
+        *p = s;
+        return kInvalidName;
     }
+    const char * const limit = s + MAXVARLEN;
+    do {
+        *name++ = *s++ & ~(kind & NAME_LOWER);
+        kind = name_class(*s);
+    } while ((kind & NAME_CHAR) && s < limit);
     *name = '\0';
-    if (isnamechar(**p)) return kNameTooLong;
-    return kOk;
+    *p = s;
+    return (kind & NAME_CHAR) ? kNameTooLong : kOk;
 }
 
 /**
