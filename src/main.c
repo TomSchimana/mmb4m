@@ -87,7 +87,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "core/tokentbl.h"
 
 #define MM_VERSION_STR  xstringify(MM_MAJOR) "." xstringify(MM_MINOR) "." xstringify(MM_MICRO)
-__attribute__((used)) static const char version[] = "@(#) MMB4L v" MM_VERSION_STR " " __DATE__ " " __TIME__;
+__attribute__((used)) static const char version[] = "@(#) MMB4M v" MM_VERSION_STR " " __DATE__ " " __TIME__;
 
 // global variables used in MMBasic but must be maintained outside of the
 // interpreter
@@ -310,6 +310,8 @@ void longjmp_handler(int jmp_state) {
             break;
 
         case JMP_END:
+            // As on the PicoMite and the CMM2: the end of a program closes its files.
+            ON_FAILURE_LOG(streamio_close_all());
             // Without a prompt the program ends MMBasic, unless END cmd$ left a command.
             mmb_state.exiting = !mmb_args.show_prompt && !*mmb_end_command
                     && !fm_return_pending();
@@ -729,7 +731,8 @@ int main(int argc, char *argv[]) {
     }
 
     ON_FAILURE_LOG(streamio_close_all());
-    ON_FAILURE_LOG(prompt_save_history(""));
+    // Only a prompt has loaded it: a run of a program alone would empty the file.
+    if (mmb_args.show_prompt) ON_FAILURE_LOG(prompt_save_history(""));
 
     console_term(); // Restore original terminal settings before exiting.
 

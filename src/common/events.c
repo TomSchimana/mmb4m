@@ -42,6 +42,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <signal.h>
 #include <stdbool.h>
 
 #include <SDL.h>
@@ -59,13 +60,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // Defined in "core/MMBasic.c"
 extern const char *CurrentLinePtr;
+extern SDL_atomic_t MMAbort;
 
 static bool events_initialised = false;
+volatile sig_atomic_t events_quit = 0;
 
 static MmResult events_api_error() {
     const char* emsg = SDL_GetError();
     if (!emsg) emsg = "none";
     return mmresult_ex(kEventsApiError, "Events error: %s", emsg);
+}
+
+static void events_on_sigterm(int signo) {
+    (void) signo;
+    events_quit = 1;
 }
 
 MmResult events_init() {
@@ -74,6 +82,8 @@ MmResult events_init() {
         return events_api_error();
     }
     SDL_StartTextInput();
+    // SDL makes an SDL_QUIT of it, as of Cmd-Q, and SIGTERM no longer ended MMBasic.
+    signal(SIGTERM, events_on_sigterm);
     events_initialised = true;
     return kOk;
 }
@@ -111,6 +121,7 @@ void events_pump() {
     if (next_poll < now) next_poll = now + POLL_MS;  // too far behind, reset
 
     SDL_Event event;
+    if (events_quit) SDL_AtomicSet(&MMAbort, true);  // again, if SQL or GIT has taken it
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
             case SDL_CONTROLLERAXISMOTION:

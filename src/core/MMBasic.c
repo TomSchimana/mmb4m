@@ -3810,10 +3810,14 @@ void perform_background_tasks_term() {
     background_state = -1;
 }
 
+/** Ctrl-C jumps back to the input prompt, SIGTERM ends MMBasic. */
+__attribute__((noinline)) static void leave_program(void) {
+    if (events_quit) mmb_state.exit_code = EX_BREAK;
+    longjmp(mark, events_quit ? JMP_QUIT : JMP_BREAK);
+}
+
 static void background_tasks(bool pump) {
-    if (SDL_AtomicGet(&MMAbort)) {
-        longjmp(mark, JMP_BREAK);  // jump back to the input prompt
-    }
+    if (SDL_AtomicGet(&MMAbort)) leave_program();
 
     // Pump all the serial port connections for input. This runs after every
     // statement, so with 128 file numbers the loop is skipped when no port is open.
@@ -3822,6 +3826,10 @@ static void background_tasks(bool pump) {
             serial_pump_input(fnbr);
         }
     }
+        if (events_quit) {
+            mmb_state.exit_code = EX_BREAK;
+            longjmp(mark, JMP_QUIT);
+        }
 
     if (pump) {
         events_pump();

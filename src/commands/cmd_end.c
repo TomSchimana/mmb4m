@@ -59,10 +59,9 @@ char mmb_end_command[STRINGSIZE] = { 0 };
  * exit code is MMB4L's own and holds either way.
  */
 void cmd_end(void) {
-    static bool in_mm_end = false;
     getargs(&cmdline, 1, DELIM_COMMA);
     const bool noend = (argc == 1) && checkstring(argv[0], "NOEND");
-    mmb_state.exit_code = EX_OK;
+    if (!mmb_state.in_mm_end || argc == 1) mmb_state.exit_code = EX_OK;  // the END in MM.END keeps the code of the one that called it
     mmb_end_command[0] = '\0';
     if (mmb_profiling && CurrentLinePtr) profile_report();
     if (argc == 1 && !noend) {
@@ -82,11 +81,11 @@ void cmd_end(void) {
         }
     }
     thread_stop_all();
-    if (!noend && !in_mm_end && FindSubFun("MM.END", kSub) >= 0) {
+    if (!noend && !mmb_state.in_mm_end && FindSubFun("MM.END", kSub) >= 0) {
         mmb_end_command[0] = '\0';  // as on the PicoMite, MM.END takes the place of cmd$
-        in_mm_end = true;
+        mmb_state.in_mm_end = true;
         ExecuteProgram("MM.END\0");
     }
-    in_mm_end = false;
+    mmb_state.in_mm_end = false;
     longjmp(mark, JMP_END);
 }

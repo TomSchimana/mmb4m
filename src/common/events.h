@@ -45,9 +45,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(MMBASIC_EVENTS_H)
 #define MMBASIC_EVENTS_H
 
+#include <signal.h>
+
 #include "mmresult.h"
 
 MmResult events_init();
 void events_pump();
+
+/** Set by SIGTERM: MMBasic is to end. */
+extern volatile sig_atomic_t events_quit;
 
 #endif // #if !defined(MMBASIC_EVENTS_H)

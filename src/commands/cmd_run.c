@@ -247,6 +247,7 @@ static void run_program(const char *filename, OptionsSimulate simulate, const Co
     keyword_device = kSimulateUnspecified;
     ON_FAILURE_ERROR(result);
     ON_FAILURE_ERROR(ClearRuntime());
+    mmb_state.in_mm_end = false;  // RUN, or an error, may have left MM.END
     TraceOn = trace_on_bak;
     ON_FAILURE_ERROR(SwitchPlatform(simulate));
     ON_FAILURE_ERROR(PrepareProgram(true));

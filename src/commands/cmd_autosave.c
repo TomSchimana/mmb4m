@@ -160,6 +160,8 @@ void cmd_autosave(void) {
     char filename[STRINGSIZE]; // Don't use GetTempStrMemory() because it will
                                // be cleared when we call ClearRuntime() later.
     ON_FAILURE_ERROR(parse_filename(p, filename, STRINGSIZE));
+    // Before the input is read, or it is lost. An empty name has become ".".
+    if (strcmp(filename, ".") == 0) error_throw_ex(kError, "Invalid file name");
     if (strlen(path_get_extension(filename)) == 0) {
         if (FAILED(cstring_cat(filename, ".bas", STRINGSIZE))) {
             ON_FAILURE_ERROR(kFilenameTooLong);

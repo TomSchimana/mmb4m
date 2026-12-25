@@ -254,11 +254,8 @@ static bool handle_window_interrupt() {
     // Get the MMB4L window.
     MmSurfaceId window_id = graphics_find_window(event.windowID);
     if (!graphics_surface_exists(window_id)) {
-        if (event.event == SDL_WINDOWEVENT_FOCUS_LOST) {
-            // We can receive this event after the window has been destroyed.
-            return true;
-        }
-        ON_FAILURE_ERROR_EX(INTERNAL_FAULT, false);
+        // The program has destroyed the window with an event of it still to come.
+        return true;
     }
     MmSurface *window = &graphics_surfaces[window_id];
 

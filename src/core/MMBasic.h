@@ -210,6 +210,7 @@ extern int TraceBuffIndex;
 typedef struct {
     bool exiting;
     uint8_t exit_code;
+    bool in_mm_end;  // END has called MM.END
     OptionsSimulate default_simulate;
 } MmBasicState;
 
