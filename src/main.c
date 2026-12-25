@@ -74,6 +74,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/mmtime.h"
 #include "common/parse.h"
 #include "common/path.h"
+#include "common/pointer.h"
 #include "common/program.h"
 #include "commands/cmd_fm.h"
 #include "commands/cmd_frame.h"
@@ -611,6 +612,7 @@ int main(int argc, char *argv[]) {
         SDL_AtomicSet(&MMAbort, false);
         LocalIndex = 0;     // this should not be needed but it ensures that all
                             // space will be cleared
+        pointer_program_end();
         streamio_print_fnbr = 0;  // a break or an END inside PRINT #n leaves it set
         ClearTempMemory();  // clear temp string space (might have been used by
                             // the prompt)

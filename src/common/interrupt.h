@@ -60,6 +60,10 @@ typedef enum {
   kInterruptGamepad3,
   kInterruptGamepad4,
   kInterruptKeyboardPs2,
+  kInterruptMouseAny,
+  kInterruptMouseLeftDown,
+  kInterruptMouseRightDown,
+  kInterruptMouseLeftUp,
   kInterruptSpriteCollision,
   kInterruptSpriteStatic,
   kInterruptLast

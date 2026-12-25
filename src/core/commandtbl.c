@@ -271,7 +271,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Mandelbrot",     T_CMD,              0, cmd_mandelbrot },
     { "Map(",           T_CMD | T_FUN,      0, cmd_map_entry },
     { "Map",            T_CMD,              0, cmd_map },
-    { "Mouse",          T_CMD,              0, cmd_unimplemented },
+    { "Mouse",          T_CMD,              0, cmd_mouse },
     { "Ram",            T_CMD,              0, cmd_ram },
     { "Ray",            T_CMD,              0, cmd_ray },
     { "Refresh",        T_CMD,              0, cmd_unimplemented, T_DEV_PICOMITE },

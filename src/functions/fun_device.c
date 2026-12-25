@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/gamepad.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "fun_mouse.h"
 
 /** Adjusts range of signed 16-bit value (-32768 .. 32767) to an unsigned 8-bit value. */
 static int transform_analog_int16_to_uint8(int in) {
@@ -115,9 +116,11 @@ void fun_device(void) {
     const char *p;
     if ((p = checkstring(ep, "GAMEPAD"))) {
         result = fun_device_gamepad(p);
+    } else if ((p = checkstring(ep, "MOUSE"))) {
+        result = fun_device_mouse(p);
     } else {
-        // Version 8's mouse and Wii controllers: not built yet.
-        static const char *const unimplemented[] = { "CLASSIC", "MOUSE", "NUNCHUCK", "WII", NULL };
+        // Version 8's Wii controllers: not built yet.
+        static const char *const unimplemented[] = { "CLASSIC", "NUNCHUCK", "WII", NULL };
         error_if_unimplemented(ep, "DEVICE(", unimplemented);
         ERROR_UNKNOWN_SUBFUNCTION("DEVICE");
     }

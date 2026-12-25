@@ -87,6 +87,7 @@ void cmd_location(void);
 void cmd_astro(void);
 void cmd_help(void);
 void cmd_mandelbrot(void);
+void cmd_mouse(void);
 void cmd_blit(void);
 void cmd_box(void);
 void cmd_byte(void);

@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/gamepad.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "cmd_mouse.h"
 
 #define DEFAULT_RUMBLE_DURATION  10000
 
@@ -268,11 +269,6 @@ MmResult cmd_device_gamepad_picomite_usb(const char *p) {
         result = kUnimplemented;
     }
     return result;
-}
-
-static MmResult cmd_device_mouse(const char *p) {
-    ERROR_UNIMPLEMENTED("DEVICE MOUSE");
-    return kUnimplemented;
 }
 
 void cmd_device(void) {

@@ -236,6 +236,9 @@ MmResult graphics_reset();
 
 MmSurfaceId graphics_find_window(uint32_t window_id);
 
+/** Has a window drawn again, though none of its pixels has changed. */
+void graphics_window_redraw(MmSurfaceId id);
+
 /** What draws on its own while the program runs: called before each redraw, NULL for nothing. */
 extern void (*graphics_frame_task)(uint32_t now_ms);
 

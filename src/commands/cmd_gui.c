@@ -46,6 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/graphics.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
+#include "cmd_mouse.h"
 
 /** GUI BITMAP x, y, bits [, width] [, height] [, scale] [, fcolour] [, bcolour] */
 MmResult cmd_gui_bitmap(const char *p) {
@@ -99,6 +100,10 @@ void cmd_gui(void) {
             || ((p = checkstring(cmdline, "CLICK")) && checkstring(p, "PIN"))) {
         // The PicoMite's touch panel, its buzzer and a pin as the click.
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    } else if ((p = checkstring(cmdline, "CURSOR"))) {
+        result = cmd_gui_cursor(p);
+    } else if ((p = checkstring(cmdline, "CLICK"))) {
+        result = cmd_gui_click(p);
     }
     ELSE_IF_UNIMPLEMENTED("AREA")
     ELSE_IF_UNIMPLEMENTED("BARGAUGE")
@@ -110,8 +115,6 @@ void cmd_gui(void) {
     ELSE_IF_UNIMPLEMENTED("CANCEL")
     ELSE_IF_UNIMPLEMENTED("CAPTION")
     ELSE_IF_UNIMPLEMENTED("CHECKBOX")
-    ELSE_IF_UNIMPLEMENTED("CLICK")
-    ELSE_IF_UNIMPLEMENTED("CURSOR")
     ELSE_IF_UNIMPLEMENTED("DELETE")
     ELSE_IF_UNIMPLEMENTED("DISABLE")
     ELSE_IF_UNIMPLEMENTED("DISPLAYBOX")

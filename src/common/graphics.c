@@ -63,7 +63,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "memory.h"
 #include "mmb4l.h"
 #include "mmgetline.h"
+#include "mouse.h"
 #include "path.h"
+#include "pointer.h"
 #include "program.h"
 #include "sprite.h"
 #include "streamio.h"
@@ -252,6 +254,8 @@ static void graphics_reset_display_pages(void) {
 
 MmResult graphics_reset() {
     graphics_frame_task = NULL;  // an animation of the program before
+    mouse_reset();
+    pointer_reset();
     screen_colours_reset();
     graphics_cmm2_8_bit = true;
     if (!graphics_initialised) return kOk;
@@ -314,6 +318,12 @@ MmSurfaceId graphics_find_window(uint32_t sdl_window_id) {
     return -1;
 }
 
+void graphics_window_redraw(MmSurfaceId id) {
+    if (!graphics_surface_exists(id) || graphics_surfaces[id].type != kGraphicsWindow) return;
+    graphics_surfaces[id].dirty = true;
+    if (id == 0) graphics_display_changed = true;
+}
+
 /**
  * Refreshes the simulated CMM2 display by clearing it to the background
  * colour and then alpha blending surfaces 0 followed by 1 onto it.
@@ -355,6 +365,7 @@ static MmResult graphics_refresh_display_pages() {
         SDL_RenderCopy(renderer, texture, &src, &dst);
         page->dirty = false;
     }
+    pointer_render(window);
     SDL_RenderPresent(renderer);
     if (SDL_GetWindowFlags(window->window) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(window->window);
 
@@ -453,6 +464,7 @@ static MmResult graphics_refresh_cmm2_window() {
     SDL_UpdateTexture(texture, NULL, page1->pixels, page1->width * 4);
     SDL_RenderCopy(renderer, texture, NULL, NULL);
 
+    pointer_render(window);
     SDL_RenderPresent(renderer);
     if (SDL_GetWindowFlags(window->window) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(window->window);
 
@@ -631,6 +643,7 @@ void graphics_refresh_windows() {
     if (graphics_frame_end < now) graphics_frame_end = now + FRAME_MS;  // too far behind, reset
     graphics_merge_when_due(now);
     if (graphics_frame_task) graphics_frame_task(now);
+    pointer_refresh();
 
     for (uint32_t id = 0; id <= GRAPHICS_MAX_ID; ++id) {
 
@@ -704,6 +717,7 @@ void graphics_refresh_windows() {
         SDL_UnlockTexture((SDL_Texture *) s->texture);
         SDL_RenderCopy((SDL_Renderer *) s->renderer, (SDL_Texture *) s->texture, NULL,
                        NULL);
+        pointer_render(s);
         SDL_RenderPresent((SDL_Renderer *) s->renderer);
 
         s->dirty = false;
@@ -934,7 +948,10 @@ MmResult graphics_surface_destroy(MmSurface *surface) {
     SDL_DestroyRenderer((SDL_Renderer *) surface->renderer);
     SDL_DestroyWindow((SDL_Window *) surface->window);
 
-    if (window_id) SDL_FilterEvents(graphics_drop_window_events, &window_id);
+    if (window_id) {
+        SDL_FilterEvents(graphics_drop_window_events, &window_id);
+        mouse_window_closed(surface->id);
+    }
 
     free(surface->pixels);
     free(surface->background);
@@ -3046,6 +3063,11 @@ MmResult graphics_set_mode(unsigned mode, unsigned colour_depth, MmGraphicsColou
             break;
         default:
             return INTERNAL_FAULT_EX("invalid GraphicsType: %d", mmb_features.graphics_type);
+    }
+
+    if (SUCCEEDED(result) && mmb_features.graphics_type != kGraphicsTypeMmb4l) {
+        mouse_centre(graphics_surfaces[0].width, graphics_surfaces[0].height);
+        pointer_mode_changed(graphics_surfaces[0].width, graphics_surfaces[0].height);
     }
 
 #if defined(__ANDROID__)

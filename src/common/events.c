@@ -54,6 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "interrupt.h"
 #include "keyboard.h"
 #include "logger.h"
+#include "mouse.h"
 #include "utility.h"
 
 // Defined in "core/MMBasic.c"
@@ -75,6 +76,26 @@ MmResult events_init() {
     SDL_StartTextInput();
     events_initialised = true;
     return kOk;
+}
+
+/** The buttons as the CMM2 and the PicoMite number them, from SDL's bits. */
+static unsigned events_mouse_buttons(uint32_t state) {
+    return ((state & SDL_BUTTON_LMASK) ? MOUSE_BUTTON_LEFT : 0)
+            | ((state & SDL_BUTTON_RMASK) ? MOUSE_BUTTON_RIGHT : 0)
+            | ((state & SDL_BUTTON_MMASK) ? MOUSE_BUTTON_MIDDLE : 0)
+            | ((state & SDL_BUTTON_X1MASK) ? 0x08 : 0) | ((state & SDL_BUTTON_X2MASK) ? 0x10 : 0);
+}
+
+/** A finger on a touch screen; SDL reports the first one as the mouse too. */
+static void events_finger(const SDL_TouchFingerEvent *event, bool down) {
+    const SDL_TouchDeviceType type = SDL_GetTouchDeviceType(event->touchId);
+    if (type == SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE || type == SDL_TOUCH_DEVICE_INDIRECT_RELATIVE) {
+        return;  // a touchpad
+    }
+    const MmSurface *screen = mouse_screen();
+    if (!screen) return;
+    mouse_on_finger(event->fingerId, (int) (event->x * (float) (screen->width - 1) + 0.5f),
+                    (int) (event->y * (float) (screen->height - 1) + 0.5f), down);
 }
 
 #define POLL_MS  8
@@ -116,11 +137,12 @@ void events_pump() {
                 break;
 
             case SDL_FINGERDOWN:
-                // LOG_DEBUG("event: FINGERDOWN: %.3f, %.3f", event.tfinger.x, event.tfinger.y);
+            case SDL_FINGERMOTION:
+                events_finger(&event.tfinger, true);
                 break;
 
             case SDL_FINGERUP:
-                // LOG_DEBUG("event: FINGERUP: %.3f, %.3f", event.tfinger.x, event.tfinger.y);
+                events_finger(&event.tfinger, false);
                 break;
 
             case SDL_KEYDOWN:
@@ -131,6 +153,28 @@ void events_pump() {
             case SDL_KEYUP:
                 // LOG_DEBUG("event: KEYUP");
                 ON_FAILURE_ERROR(keyboard_key_up(&event.key.keysym));
+                break;
+
+            case SDL_MOUSEBUTTONDOWN:
+            case SDL_MOUSEBUTTONUP: {
+                const MmSurfaceId window_id = graphics_find_window(event.button.windowID);
+                if (window_id == -1) break;
+                mouse_on_button(window_id, event.button.x, event.button.y,
+                                events_mouse_buttons(SDL_BUTTON(event.button.button)),
+                                event.type == SDL_MOUSEBUTTONDOWN, event.button.timestamp);
+                break;
+            }
+
+            case SDL_MOUSEMOTION: {
+                const MmSurfaceId window_id = graphics_find_window(event.motion.windowID);
+                if (window_id == -1) break;
+                mouse_on_motion(window_id, event.motion.x, event.motion.y,
+                                events_mouse_buttons(event.motion.state));
+                break;
+            }
+
+            case SDL_MOUSEWHEEL:
+                mouse_on_wheel(event.wheel.y);
                 break;
 
             case SDL_TEXTINPUT:
