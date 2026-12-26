@@ -2,7 +2,7 @@
 
 ## 0.9.2
 
-Your programs can talk. `PLAY TTS` speaks English with the voice of the Colour Maximite 2. MMB4M is there to download for Linux too, for a PC and for a Raspberry Pi.
+Your programs can talk. `PLAY TTS` speaks English with the voice of the Colour Maximite 2. MMB4M is there to download for Linux too, for Intel and AMD processors and for 64-bit ARM.
 
 ```basic
 PLAY TTS "Hello, I am your Mac."
@@ -16,7 +16,7 @@ PLAY TTS "And I can sound like this.", 92, 60, 190, 190
 
 **Resolutions.** With `-s PicoMiteHDMI`, `RESOLUTION` knows all of the PicoMite's sizes, from 640x480 to 1280x720, each with its modes. `OPTION PICOMITE HDMI, 1024x768` takes them too.
 
-**Linux.** There are experimental downloads for a PC and for 64-bit ARM. The original for Linux is [MMB4L](https://github.com/thwill1000/mmb4l) by Thomas Hugo Williams, the official one, and MMB4M builds on it. The [README](https://github.com/TomSchimana/mmb4m#on-linux) says which file is yours.
+**Linux.** There are experimental downloads for Intel and AMD processors (x86_64) and for 64-bit ARM (aarch64), such as a Raspberry Pi. The original for Linux is [MMB4L](https://github.com/thwill1000/mmb4l) by Thomas Hugo Williams, the official one, and MMB4M builds on it. The [README](https://github.com/TomSchimana/mmb4m#on-linux) says which file is yours.
 
 **Help.** `mmbasic --help` shows at a glance how to start it, and `mmbasic --help devices`, `prompt`, `run` and `files` tell you more.
 
