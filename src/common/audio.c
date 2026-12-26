@@ -123,7 +123,7 @@ typedef struct {
 static bool audio_initialised = false;
 static AudioState audio_state = P_NOTHING;
 
-/** Set by the callback when PLAY ARRAY, SAMPLE, BBC SOUND, OPL or MIDIFILE has ended. */
+/** Set by the callback when PLAY ARRAY, SAMPLE, TTS, BBC SOUND, OPL or MIDIFILE has ended. */
 static bool audio_source_ended = false;
 
 /** The last 5 ms of a stopped sound, fading; mixed into whatever plays next. */
@@ -416,6 +416,7 @@ static bool audio_is_sounding(void) {
         case P_FLAC:
         case P_MP3:
         case P_MOD:
+        case P_TTS:
         case P_ARRAY:
         case P_SAMPLE:
         case P_BBC:
@@ -618,9 +619,10 @@ static float audio_callback_sound(int channel) {
 
 /** Makes the next frame of what is playing. */
 static void audio_render_frame(float frame[2]) {
-    if (audio_state == P_ARRAY || audio_state == P_SAMPLE || audio_state == P_BBC
-        || audio_state == P_OPL) {
+    if (audio_state == P_ARRAY || audio_state == P_TTS || audio_state == P_SAMPLE
+        || audio_state == P_BBC || audio_state == P_OPL) {
         const bool more = audio_state == P_ARRAY    ? audio_array_frame(frame)
+                          : audio_state == P_TTS    ? audio_array_frame(frame)
                           : audio_state == P_SAMPLE ? audio_sample_frame(frame)
                           : audio_state == P_BBC    ? audio_bbc_frame(frame)
                                                     : audio_opl_frame(frame);
@@ -1321,6 +1323,25 @@ MmResult audio_play_array(const int16_t *left, const int16_t *right, int64_t sta
     return result;
 }
 
+MmResult audio_play_speech(const int16_t *samples, size_t count, float rate, const char *interrupt) {
+    ON_FAILURE_RETURN(audio_init());
+
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_play_speech");
+
+    if (audio_state != P_NOTHING) result = kAudioInUse;
+    if (SUCCEEDED(result)) result = audio_configure(AUDIO_SAMPLE_RATE, 2);
+    if (SUCCEEDED(result)) {
+        audio_array_start(samples, samples, 0, (int64_t)count, (double)rate / AUDIO_SAMPLE_RATE);
+        audio_source_ended = false;
+        audio_state = P_TTS;
+        interrupt_enable(kInterruptAudio1, interrupt);
+    }
+
+    UNLOCK_AUDIO("audio_play_speech");
+    return result;
+}
+
 MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length,
                            const float frequency[2], const AudioEnvelope envelope[2],
                            const char *interrupt) {
@@ -1641,6 +1662,7 @@ MmResult audio_background_tasks() {
             SDL_UnlockAudio();
             return kOk;
         case P_ARRAY:
+        case P_TTS:
         case P_SAMPLE:
         case P_BBC:
         case P_OPL:

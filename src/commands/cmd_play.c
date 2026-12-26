@@ -42,6 +42,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <ctype.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -58,6 +59,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 #include "../core/MMBasic.h"
 #include "../core/maths.h"
+#include "../third_party/sam.h"
 
 /**
  * fixed in PicoMite de2bde3
@@ -566,6 +568,48 @@ static MmResult cmd_play_mp3(const char *p) {
     return audio_play_mp3(filename, interrupt);
 }
 
+/**
+ * PLAY TTS text$ [, speed] [, pitch] [, mouth] [, throat] [, interrupt]
+ * PLAY TTS PHONETIC phonemes$ [, speed] [, pitch] [, mouth] [, throat] [, interrupt]
+ */
+static MmResult cmd_play_tts(const char *p) {
+    // The samples of the speech that plays are read by the audio callback.
+    if (strcmp(audio_state_name(), "OFF") != 0) return kAudioInUse;
+
+    const char *phonetic = checkstring(p, "PHONETIC");
+    if (phonetic) p = phonetic;
+    getargs(&p, 11, DELIM_COMMA);
+    if (!(argc & 1)) return kArgumentCount;
+
+    // A text needs its end mark within the first 254 characters, or it is read twice.
+    char text[SAM_TEXT_SIZE] = { 0 };
+    const char *s = getCstring(argv[0]);
+    const size_t len = min(strlen(s), sizeof(text) - (phonetic ? 2 : 3));
+    memcpy(text, s, len);
+
+    const int speed = has_arg(2) ? getint(argv[2], 1, 255) : 72;
+    const int pitch = has_arg(4) ? getint(argv[4], 1, 255) : 64;
+    const int mouth = has_arg(6) ? getint(argv[6], 1, 255) : 128;
+    const int throat = has_arg(8) ? getint(argv[8], 1, 255) : 128;
+    const char *interrupt = has_arg(10) ? GetIntAddress(argv[10]) : NULL;
+
+    if (phonetic) {
+        for (size_t i = 0; i < len; ++i) text[i] = (char)toupper((unsigned char)text[i]);
+        text[len] = (char)0x9B;
+    } else {
+        text[len] = '[';
+        if (!sam_text_to_phonemes(text)) return mmresult_ex(kError, "Failed phonetic conversion");
+    }
+
+    // A function in the arguments may have started a sound since.
+    if (strcmp(audio_state_name(), "OFF") != 0) return kAudioInUse;
+    const int16_t *samples = NULL;
+    const size_t count = sam_speak(text, speed, pitch, mouth, throat, &samples);
+    if (count == 0) return mmresult_ex(kError, "Invalid phonetic text");
+
+    return audio_play_speech(samples, count, SAM_SAMPLE_RATE, interrupt);
+}
+
 /** PLAY VOLUME left [, right] */
 static MmResult cmd_play_volume(const char *p) {
     getargs(&p, 3, DELIM_COMMA);
@@ -648,8 +692,8 @@ void cmd_play(void) {
         result = cmd_play_release(p);
     } else if ((p = checkstring(cmdline, "SAMPLE"))) {
         result = cmd_play_sample(p);
-    } else if (checkstring(cmdline, "TTS")) {
-        ERROR_UNIMPLEMENTED("PLAY TTS");
+    } else if ((p = checkstring(cmdline, "TTS"))) {
+        result = cmd_play_tts(p);
     } else {
         ERROR_UNKNOWN_SUBCOMMAND("PLAY");
     }

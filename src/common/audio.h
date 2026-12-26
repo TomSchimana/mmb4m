@@ -51,6 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mmresult.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define MAXSOUNDS  4
@@ -169,6 +170,14 @@ MmResult audio_load_sound(const uint16_t *table);
  */
 MmResult audio_play_array(const int16_t *left, const int16_t *right, int64_t start, int64_t end,
                           float rate, const char *interrupt);
+
+/**
+ * Plays the 16-bit samples of speech, which are read while they play.
+ *
+ * @param  rate       Samples a second.
+ * @param  interrupt  Called when the speech has ended, NULL for none.
+ */
+MmResult audio_play_speech(const int16_t *samples, size_t count, float rate, const char *interrupt);
 
 /** Repeats one cycle of a waveform under an envelope, until audio_release_sample(). */
 MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length,
