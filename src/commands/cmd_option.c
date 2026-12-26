@@ -435,6 +435,7 @@ static void cmd_option_default_mode(const char *p) {
         if (argc != 1) ERROR_SYNTAX;
         mode = getint(argv[0], 1, mmb_features.graphics_type == kGraphicsTypePicomiteHdmi
                 ? MAX_PICOMITE_HDMI_MODE : MAX_PICOMITE_VGA_MODE);
+        if (!default_mode_valid(mode)) error_throw_ex(kError, "Mode not available in this resolution");
     }
 
     char svalue[64];
@@ -466,7 +467,7 @@ static void cmd_option_screen_keyboard(const char *p) {
     }
 }
 
-/** OPTION PICOMITE VGA | HDMI | a PicoMite's MM.DEVICE$ | NONE [, 640x480]: the CMM2 V8's way to run its programs. */
+/** OPTION PICOMITE VGA | HDMI | a PicoMite's MM.DEVICE$ | NONE [, resolution]: the CMM2 V8's way to run its programs. */
 static void cmd_option_picomite(const char *p) {
     static const struct {
         const char *name;
@@ -497,17 +498,30 @@ static void cmd_option_picomite(const char *p) {
     const bool is_picomite = mmb_options.simulate == kSimulatePicomiteVga
             || mmb_options.simulate == kSimulatePicomiteVgaUsb || mmb_options.simulate == kSimulatePicomiteHdmi;
     OptionsSimulate device = names[n].device;
+    int resolution = -1;
     if (device == kSimulateUnspecified) {
         if (argc != 1) ERROR_SYNTAX;
         device = is_picomite ? before : mmb_options.simulate;
     } else if (argc > 1) {
-        // The PicoMite's other resolutions are not there; at 640x480 its speed changes nothing.
-        if (!checkstring(argv[2], "640x480") && !checkstring(argv[2], "640")) ERROR_NOT_SUPPORTED_ON_PLATFORM;
-        if (argc == 5) (void) getint(argv[4], 252000, 378000);
+        // The other resolutions only with HDMI; at 640x480 the speed changes nothing.
+        resolution = graphics_hdmi_find_resolution(argv[2]);
+        if (resolution < 0) error_throw_legacy("Invalid resolution");
+        if (resolution != 0 && device != kSimulatePicomiteHdmi) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+        if (argc == 5) {
+            if (resolution != 0) ERROR_SYNTAX;
+            (void) getint(argv[4], 252000, 378000);
+        }
     }
-    if (device == mmb_options.simulate || device == kSimulateUnspecified) return;
-    if (!is_picomite) before = mmb_options.simulate;
-    ON_FAILURE_ERROR(SwitchPlatform(device));
+    if (device == kSimulateUnspecified) return;
+    if (device != mmb_options.simulate) {
+        if (!is_picomite) before = mmb_options.simulate;
+        ON_FAILURE_ERROR(SwitchPlatform(device));
+    }
+    // Without a resolution it is 640x480; the one there already leaves the picture alone.
+    if (device == kSimulatePicomiteHdmi && max(resolution, 0) != graphics_hdmi_get_resolution()) {
+        ON_FAILURE_ERROR(graphics_hdmi_set_resolution(max(resolution, 0)));
+        mode_changed();
+    }
 }
 
 // OPTION TIMEZONE hours [, rule] | OFF, as in version 8: the offset of standard

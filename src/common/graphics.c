@@ -169,14 +169,29 @@ static const uint8_t CMM2_LAST_PAGE_4_BIT[] =
 static const uint8_t CMM2_LAST_PAGE_1_BIT[] =
         { 0, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 55, 60, 60, 60, 37, 20, 60, 60, 60 };
 
-static const ModeDefinition PICOMITE_HDMI_MODES[] = {
-    { 0, 0, 0, 0, 0 },
-    { 1, 640, 480, 1, 1 },
-    { 2, 320, 240, 1, 7 },
-    { 3, 640, 480, 1, 1 },
-    { 4, 320, 240, 1, 7 },
-    { 5, 320, 240, 1, 7 },
+/** The resolutions of the PicoMite with HDMI, and what its modes are in each. */
+static const struct {
+    uint16_t width, height;  // MODE 1
+    const char *name;
+    const char *alias;
+    uint8_t mode_3;          // MODE 3 has the width and the height divided by this,
+    uint8_t mode_2;          // MODE 2, 4 and 5 by this
+    uint8_t font;            // of MODE 1
+    bool has_mode_4;
+} PICOMITE_HDMI_RESOLUTIONS[] = {
+    { 640, 480, "640x480", "640", 1, 2, 1, true },
+    { 720, 400, "720x400", "720", 1, 2, 1, true },
+    { 720, 576, "720x576", NULL, 1, 2, 1, true },
+    { 800, 480, "800x480", NULL, 1, 2, 1, false },
+    { 800, 600, "800x600", "800", 1, 2, 1, false },
+    { 848, 480, "848x480", "848", 1, 2, 1, false },
+    { 1024, 600, "1024x600", NULL, 2, 4, 1, false },
+    { 1024, 768, "1024x768", "1024", 2, 4, 3, false },
+    { 1280, 720, "1280x720", "1280", 2, 4, 3, false },
 };
+
+/** The one in use; 640x480 again once another device was there. */
+static unsigned graphics_hdmi_resolution = 0;
 
 static const ModeDefinition PICOMITE_VGA_MODES[] = {
     { 0, 0, 0, 0, 0 },
@@ -364,6 +379,10 @@ MmResult graphics_reset() {
     graphics_fcolour = mmb_features.foreground;
     graphics_bcolour = mmb_features.background;
     graphics_font = 0x11; // Font 1, scale 1
+    if (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi && graphics_mode == 1) {
+        graphics_font = (PICOMITE_HDMI_RESOLUTIONS[graphics_hdmi_resolution].font << 4) | 1;
+        screen_colours_tile_height((graphics_font >> 4) == 3 ? 24 : 12);
+    }
 
     return kOk;
 }
@@ -3046,18 +3065,50 @@ static MmResult graphics_set_mode_picomite_lcd(unsigned mode) {
     return graphics_set_font(1, 1);
 }
 
+bool graphics_hdmi_has_mode(unsigned mode) {
+    return mode != 4 || PICOMITE_HDMI_RESOLUTIONS[graphics_hdmi_resolution].has_mode_4;
+}
+
+int graphics_hdmi_find_resolution(const char *p) {
+    for (size_t n = 0; n < sizeof(PICOMITE_HDMI_RESOLUTIONS) / sizeof(PICOMITE_HDMI_RESOLUTIONS[0]); ++n) {
+        const char *alias = PICOMITE_HDMI_RESOLUTIONS[n].alias;
+        if (checkstring(p, (char *) PICOMITE_HDMI_RESOLUTIONS[n].name)
+                || (alias && checkstring(p, (char *) alias))) return (int) n;
+    }
+    return -1;
+}
+
+int graphics_hdmi_get_resolution(void) {
+    return (int) graphics_hdmi_resolution;
+}
+
+void graphics_hdmi_forget_resolution(void) {
+    graphics_hdmi_resolution = 0;
+}
+
+MmResult graphics_hdmi_set_resolution(int n) {
+    graphics_hdmi_resolution = (unsigned) n;
+    return graphics_set_mode(MIN_PICOMITE_HDMI_MODE, 32, RGB_BLACK);
+}
+
 static MmResult graphics_set_mode_picomite_hdmi(unsigned mode) {
     if (mode < MIN_PICOMITE_HDMI_MODE || mode > MAX_PICOMITE_HDMI_MODE) return kInvalidMode;
-    const ModeDefinition *mode_def = &PICOMITE_HDMI_MODES[mode];
+    if (!graphics_hdmi_has_mode(mode)) return mmresult_ex(kError, "Mode not available in this resolution");
+    const unsigned n = graphics_hdmi_resolution;
+    const unsigned divisor = mode == 1 ? 1 : mode == 3 ? PICOMITE_HDMI_RESOLUTIONS[n].mode_3
+                                                       : PICOMITE_HDMI_RESOLUTIONS[n].mode_2;
+    const uint32_t width = PICOMITE_HDMI_RESOLUTIONS[n].width / divisor;
+    const uint32_t height = PICOMITE_HDMI_RESOLUTIONS[n].height / divisor;
+    const uint32_t font = mode == 1 ? PICOMITE_HDMI_RESOLUTIONS[n].font : mode == 3 ? 1 : 7;
     graphics_mode = mode;
 
     MmResult result = graphics_destroy_surfaces_0_to_63();
     if (SUCCEEDED(result)) {
-        result = graphics_window_create(0, mode_def->width, mode_def->height, -1, -1,
+        result = graphics_window_create(0, width, height, -1, -1,
                                         mmb_options.auto_scale ? 10 : 1, NULL, NULL, false);
     }
     if (SUCCEEDED(result)) {
-        result = graphics_buffer_create(GRAPHICS_SURFACE_N, mode_def->width, mode_def->height);
+        result = graphics_buffer_create(GRAPHICS_SURFACE_N, width, height);
     }
     if (SUCCEEDED(result)) {
         result = graphics_surface_write(GRAPHICS_SURFACE_N);
@@ -3067,7 +3118,8 @@ static MmResult graphics_set_mode_picomite_hdmi(unsigned mode) {
         graphics_bcolour = mmb_features.background;
         graphics_colour_depth = 32;
         graphics_cmm2_background = RGB_BLACK;
-        result = graphics_set_font(mode_def->font, 1);
+        result = graphics_set_font(font, 1);
+        if (mode == 1) screen_colours_tile_height(font == 3 ? 24 : 12);
     }
     return result;
 }

@@ -799,6 +799,21 @@ MmResult graphics_set_font(uint32_t font_id, int scale);
  */
 MmResult graphics_set_mode(unsigned mode, unsigned colour_depth, MmGraphicsColour background);
 
+/** Whether the PicoMite with HDMI has the mode in the resolution in use; mode 4 is only in some. */
+bool graphics_hdmi_has_mode(unsigned mode);
+
+/** The number of a resolution of the PicoMite with HDMI, such as 1280x720 or 1280, or -1. */
+int graphics_hdmi_find_resolution(const char *p);
+
+/** The number of the resolution in use. */
+int graphics_hdmi_get_resolution(void);
+
+/** Back to 640x480 for the next time, when another device takes over. */
+void graphics_hdmi_forget_resolution(void);
+
+/** Changes to that resolution and to mode 1, on the PicoMite with HDMI. */
+MmResult graphics_hdmi_set_resolution(int n);
+
 /**
  * Gets a human-readable type for a given surface.
  *

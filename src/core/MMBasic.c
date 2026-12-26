@@ -3208,7 +3208,7 @@ bool default_mode_valid(unsigned mode) {
         case kGraphicsTypeCmm2:
             return mode == 1 || (mode >= 8 && mode <= 19 && mode != 13 && mode != 17);
         case kGraphicsTypePicomiteHdmi:
-            return mode >= MIN_PICOMITE_HDMI_MODE && mode <= MAX_PICOMITE_HDMI_MODE;
+            return mode >= MIN_PICOMITE_HDMI_MODE && mode <= MAX_PICOMITE_HDMI_MODE && graphics_hdmi_has_mode(mode);
         case kGraphicsTypePicomiteVga:
             return mode >= MIN_PICOMITE_VGA_MODE && mode <= MAX_PICOMITE_VGA_MODE;
         default:
@@ -3235,6 +3235,7 @@ MmResult SwitchPlatform(OptionsSimulate platform) {
     Features old_features;
     memcpy(&old_features, &mmb_features, sizeof(Features));
     ON_FAILURE_RETURN(features_init(&mmb_features, mmb_options.simulate));
+    if (mmb_features.graphics_type != kGraphicsTypePicomiteHdmi) graphics_hdmi_forget_resolution();
 
     // Initialise support for "flash memory".
     ON_FAILURE_RETURN(mmb_features.has_cmd_flash ? flash_init() : flash_term());

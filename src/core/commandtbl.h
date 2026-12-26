@@ -163,6 +163,7 @@ void cmd_mkfile(void);
 void cmd_mmdebug(void);
 void cmd_mode(void);
 void cmd_resolution(void);
+void mode_changed(void);  // in cmd_mode.c, for OPTION PICOMITE
 void cmd_new(void);
 void cmd_next(void);
 void cmd_null(void);
