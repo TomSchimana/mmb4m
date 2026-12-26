@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.2
+
+Your programs can talk. `PLAY TTS` speaks English with the voice of the Colour Maximite 2. MMB4M is there to download for Linux too, for a PC and for a Raspberry Pi.
+
+```basic
+PLAY TTS "Hello, I am your Mac."
+DO WHILE MM.INFO(SOUND) = "TTS" : PAUSE 10 : LOOP
+PLAY TTS "And I can sound like this.", 92, 60, 190, 190
+```
+
+### New
+
+**Speech.** `PLAY TTS` speaks a text while your program goes on. Speed, pitch, mouth and throat change the voice, and a subroutine can be called at the end. `PLAY TTS PHONETIC` takes phonemes, for words it says wrong. The voice is SAM, the Software Automatic Mouth from 1982.
+
+**Resolutions.** With `-s PicoMiteHDMI`, `RESOLUTION` knows all of the PicoMite's sizes, from 640x480 to 1280x720, each with its modes. `OPTION PICOMITE HDMI, 1024x768` takes them too.
+
+**Linux.** There are experimental downloads for a PC and for 64-bit ARM. The original for Linux is [MMB4L](https://github.com/thwill1000/mmb4l) by Thomas Hugo Williams, the official one, and MMB4M builds on it. The [README](https://github.com/TomSchimana/mmb4m#on-linux) says which file is yours.
+
+**Help.** `mmbasic --help` shows at a glance how to start it, and `mmbasic --help devices`, `prompt`, `run` and `files` tell you more.
+
+### Changes that can affect your programs
+
+- `MATH SCALE` from an integer array into an integer array rounds, as in version 8. A scale of 0.5 makes 3 into 2, where it gave 1.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.9.1
 
 Paste a whole program into the editor and it arrives as you copied it. `A:/`, `B:/` and `C:/` are folders of their own, so a game can keep its scores where it did on the Colour Maximite 2.
