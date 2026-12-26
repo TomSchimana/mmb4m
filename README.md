@@ -1,16 +1,18 @@
 # MMBasic for MacOS (MMB4M)
 
-MMB4M runs MMBasic on your Mac, the BASIC of the Colour Maximite 2 and the PicoMite. You write a program in its editor or your own, run it in the terminal, and draw in a window. You can run programs written for the two machines here too.
+MMB4M runs MMBasic, the BASIC of the Colour Maximite 2 and the PicoMite, on your Mac. There's a version for Linux too. You write a program in its editor or your own, run it in the terminal, and draw in a window. You can run programs written for the two machines here too.
 
 MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams brought it to Linux as [MMBasic for Linux](https://github.com/thwill1000/mmb4l), and MMB4M builds on that.
 
 ## Where it stands
 
-This is version 0.9.1, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.9.2, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
 ## Install
+
+### On a Mac
 
 With [Homebrew](https://brew.sh):
 
@@ -21,8 +23,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.1-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.9.1-intel.zip` for an Intel Mac
+- `mmb4m-0.9.2-silicon.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.9.2-intel.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -31,7 +33,26 @@ xattr -dr com.apple.quarantine mmbasic
 ./mmbasic
 ```
 
-[Running MMB4M](docs/running.md) shows how to start it from any folder.
+### On Linux
+
+The original for Linux is [MMB4L](https://github.com/thwill1000/mmb4l), MMBasic for Linux by Thomas Hugo Williams. It's the official one, and MMB4M builds on it. With his permission there's an experimental version of MMB4M for Linux too, in the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
+
+- `mmb4m-0.9.2-linux-x86_64-glibc-2.35.tgz` for a PC
+- `mmb4m-0.9.2-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
+
+There's nothing else to install, SDL2 is built in. Your system needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 and Raspberry Pi OS 12. `ldd --version` shows yours.
+
+```sh
+tar xzf mmb4m-0.9.2-linux-x86_64-glibc-2.35.tgz
+cd mmb4m-0.9.2-linux-x86_64-glibc-2.35
+./mmbasic
+```
+
+If something doesn't work in this version, please [tell me](https://github.com/TomSchimana/mmb4m/issues) and not Thomas.
+
+### Then
+
+`mmbasic --help` shows how to start it, and [Running MMB4M](docs/running.md) how to do that from any folder.
 
 ## Your first program
 
@@ -62,27 +83,29 @@ A program that calculates, prints or works with files needs nothing special. One
 | --- | --- | --- |
 | Colour Maximite 2 | `mmbasic -s CMM2 prog.bas` | `MODE`, `PAGE`, `FRAMEBUFFER`, the controllers. See [Colour Maximite 2 programs](docs/cmm2.md) |
 | PicoMite with a VGA screen | `mmbasic -s PicoMiteVGA prog.bas`, with USB `-s PicoMiteVGAUSB` | `MODE`, `FRAMEBUFFER`. See [PicoMite programs](docs/picomite.md) |
-| PicoMite with an HDMI screen | `mmbasic -s PicoMiteHDMI prog.bas` | the same, in its modes and colours |
+| PicoMite with an HDMI screen | `mmbasic -s PicoMiteHDMI prog.bas` | the same, in its modes and colours, and `RESOLUTION` up to 1280 by 720 |
 | PicoCalc | `mmbasic -s PicoCalc prog.bas` | its screen, `FRAMEBUFFER` |
 | Game*Mite | `mmbasic -s GameMite prog.bas` | its screen, `FRAMEBUFFER`, its buttons on a controller |
 | MMBasic for Windows | `mmbasic -s MMB4W prog.bas` | `MODE`, `PAGE` |
 
-## What's different on a Mac
+## What's different here
 
-| What | On a Mac |
+| What | On a Mac and on Linux |
 | --- | --- |
 | Screen | There are no screen modes. A program opens a window with `GRAPHICS WINDOW` and [draws into it](docs/graphics.md). `MODE` and `PAGE` need `-s` |
 | `PRINT` | Always writes to the terminal, even with a window open or with `-s`. `TEXT` writes into the window |
 | Editor | `OPTION EDITOR VIM`, `VSCODE` or `NANO` makes `EDIT` open [your own editor](docs/editor.md). |
 | Drives | `A:/`, `B:/` and `C:/` are folders in [MMBasic's directory](docs/running.md) |
+| File names | Linux tells `Data` from `data`. With `-s` a program finds its file either way |
+| Databases | On Linux `SQL` needs the SQLite library, `libsqlite3-0` on Debian and Ubuntu |
 | Saving | Your program is a file, and the editor saves straight into it. `SAVE "copy.bas"` writes a copy |
 | Hardware | There are no pins and no buses. `SETPIN`, `I2C`, `SPI` and the like stop with `Not supported on this platform`, which `ON ERROR SKIP` [can catch](docs/compatibility.md) |
 | `CSUB`, `CFUNCTION` | The program loads, but calling one stops it. The machine code is for another processor |
-| Game controllers | `DEVICE GAMEPAD` reads a controller connected to your Mac. It [takes the place](docs/commands.md) of the PicoMite's `GAMEPAD` |
-| Which machine | `MM.INFO$(DEVICE)` answers `MMB4M`, and with `-s` the machine you chose |
+| Game controllers | `DEVICE GAMEPAD` reads a controller connected to your computer. It [takes the place](docs/commands.md) of the PicoMite's `GAMEPAD` |
+| Which machine | `MM.INFO$(DEVICE)` answers `MMB4M` on a Mac and `MMB4L` on Linux, and with `-s` the machine you chose |
 | Box characters | A Colour Maximite 2 program that prints them needs [`OPTION CODEPAGE CMM2`](docs/options.md) |
 | Timing | `PAUSE` and `SETTICK` are less exact than on a microcontroller |
-| Serial ports | They're named `/dev/cu.*` and go up to 230400 baud |
+| Serial ports | On a Mac they're named `/dev/cu.*` and go up to 230400 baud, on Linux `/dev/ttyUSB0` and the like |
 | Memory | 128 MB for variables and 1 MB for the program, and you can [set more](docs/limits.md) for variables |
 
 [Differences](docs/differences.md) has the rest.
@@ -100,10 +123,6 @@ A program that calculates, prints or works with files needs nothing special. One
 | Report a problem with MMB4M | An [issue](https://github.com/TomSchimana/mmb4m/issues), or [schimana.net](https://schimana.net) |
 
 All pages are in the [documentation](docs/README.md).
-
-## On Linux
-
-The same source builds on Linux with `make`, and it's tested there as on the Mac. [Building MMB4M](docs/building.md) names the packages you need. The official MMBasic for Linux is [MMB4L](https://github.com/thwill1000/mmb4l).
 
 ## Credit and licence
 
