@@ -108,7 +108,7 @@ Language features both machines have and a program may use anywhere.
 - [x] Speech: `PLAY TTS` and `PLAY TTS PHONETIC`. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
 - [x] All of the PicoMite's HDMI resolutions. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
 - [x] Help with topics: `mmbasic --help`. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
-- [x] Experimental programs for Linux to download, for a PC and for 64-bit ARM. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
+- [x] Experimental programs for Linux to download, for Intel and AMD processors and for 64-bit ARM. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
 
 ## Still to come from version 8
 
