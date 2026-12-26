@@ -583,8 +583,7 @@ int main(int argc, char *argv[]) {
 
     // Show usage instructions and exit, if requested
     if (mmb_args.help) {
-        cmdline_print_usage();
-        exit(EX_OK);
+        exit(cmdline_print_help(mmb_args.help_topic) ? EX_OK : EX_FAIL);
     }
 
 #if defined(__ANDROID__)

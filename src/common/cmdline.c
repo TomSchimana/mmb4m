@@ -45,6 +45,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <unistd.h>
 
 #include "cmdline.h"
 #include "cstring.h"
@@ -56,6 +58,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "parse.h"
 #include "path.h"
 #include "utility.h"
+#include "../Version.h"
+
+#if defined(__APPLE__)
+#define MM_HELP_HOST "MacOS (MMB4M)"
+#else
+#define MM_HELP_HOST "Linux (MMB4M)"
+#endif
 
 static int is_prefix(const char *pre, const char *str) {
     return strncmp(pre, str, strlen(pre)) == 0;
@@ -144,6 +153,9 @@ MmResult cmdline_parse(int argc, const char *argv[], CmdLineArgs *out) {
                 return kStringTooLong;
         } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
             out->help = 1;
+            if (i + 1 < argc && argv[i + 1][0] != '-') {
+                if (FAILED(cstring_cpy(out->help_topic, argv[++i], sizeof(out->help_topic)))) return kStringTooLong;
+            }
         } else if (strcmp(argv[i], "-i") == 0 || strcmp(argv[i], "--interactive") == 0) {
             out->show_prompt = 1;
         } else if (strcmp(argv[i], "-l") == 0 || strcmp(argv[i], "--log") == 0) {
@@ -209,54 +221,162 @@ MmResult cmdline_parse(int argc, const char *argv[], CmdLineArgs *out) {
     return kOk;
 }
 
-/**
- * The -s line names every device -s knows, each by its short form, the last
- * of its names in options_simulate_map, so a device added there shows here.
- */
-static void print_simulate_usage(void) {
-    char devices[512] = "";
+/** Colours only for a person: not into a file or a pipe, and not with NO_COLOR set. */
+static bool help_in_colour(void) {
+    const char *no_color = getenv("NO_COLOR");
+    const char *term = getenv("TERM");
+    return isatty(STDOUT_FILENO) && !(no_color && *no_color) && !(term && strcmp(term, "dumb") == 0);
+}
+
+static void help_heading(const char *text) {
+    printf(help_in_colour() ? "\033[1m%s\033[0m\n" : "%s\n", text);
+}
+
+/** A line of the help: what to type, with what is to be filled in as <this>, and what it does. */
+static void help_line(const char *type, const char *text) {
+    const bool colour = help_in_colour();
+    printf("  ");
+    for (const char *p = type; *p; ) {
+        const bool filled_in = *p == '<';
+        const char *end = filled_in ? strchr(p, '>') + 1 : p + strcspn(p, "<");
+        if (colour) printf(filled_in ? "\033[32m" : "\033[36m");
+        printf("%.*s", (int) (end - p), p);
+        if (colour) printf("\033[0m");
+        p = end;
+    }
+    if (*text) printf("%*s%s", max(26 - (int) strlen(type), 2), "", text);
+    printf("\n");
+}
+
+static void help_overview(void) {
+    char title[64];
+    snprintf(title, sizeof(title), "MMBasic for %s %d.%d.%d", MM_HELP_HOST, MM_MAJOR, MM_MINOR, MM_MICRO);
+    help_heading(title);
+    printf("Runs BASIC programs for the PicoMite and the Colour Maximite 2, and your own.\n\n");
+    help_line("mmbasic", "Opens MMBasic at its prompt.");
+    help_line("mmbasic <prog.bas>", "Runs a program and exits.");
+    help_line("mmbasic <prog.bas> <a b>", "The same, with a b in MM.CMDLINE$.");
+    help_line("mmbasic --help <topic>", "More about a topic, see below.");
+    printf("\n");
+    help_heading("Options");
+    help_line("-i, --interactive", "Stay at the prompt when the program ends.");
+    help_line("-s, --simulate <device>", "Run as another machine, such as CMM2.");
+    help_line("-d, --directory <path>", "Start in this folder.");
+    help_line("-l, --log <level>", "Write a log: Debug, Info, Warning, Error, None.");
+    help_line("-v, --version", "Version and copyright.");
+    help_line("-h, --help <topic>", "This help, or the one on a topic.");
+    printf("\n");
+    help_heading("Topics");
+    help_line("mmbasic --help devices", "The machines for -s, and what each brings.");
+    help_line("mmbasic --help prompt", "The first steps at the prompt.");
+    help_line("mmbasic --help run", "Arguments, exit codes, programs as commands.");
+    help_line("mmbasic --help files", "Where your settings, drives and log are.");
+    printf("\nEverything else: https://github.com/TomSchimana/mmb4m\n");
+}
+
+/** Every device -s knows, by the last of its names in options_simulate_map, so one added there shows here. */
+static void help_devices(void) {
+    static const struct {
+        OptionsSimulate device;
+        const char *text;
+    } texts[] = {
+        { kSimulateMmb4m, "MMBasic for MacOS, what you get without -s on a Mac." },
+        { kSimulateMmb4l, "MMBasic for Linux, what you get without -s on Linux." },
+        { kSimulateMmb4w, "MMBasic for Windows: MODE and PAGE." },
+        { kSimulateCmm2, "Colour Maximite 2: MODE, PAGE, FRAMEBUFFER." },
+        { kSimulatePicocalc, "PicoCalc: its screen, FRAMEBUFFER." },
+        { kSimulatePicomiteVga, "PicoMite with VGA: MODE, FRAMEBUFFER." },
+        { kSimulatePicomiteHdmi, "PicoMite with HDMI: MODE, RESOLUTION, FRAMEBUFFER." },
+        { kSimulatePicomiteVgaUsb, "PicoMite with VGA and USB: MODE, FRAMEBUFFER." },
+        { kSimulateGamemite, "Game*Mite: its screen, its buttons on a controller." },
+    };
+    help_heading("mmbasic --help devices: the machines for -s");
+    printf("A program that calculates, prints or works with files needs no -s. One that uses\n"
+           "the screen with MODE, PAGE or FRAMEBUFFER needs the machine it was written for.\n\n");
     for (const NameOrdinalPair *e = options_simulate_map; e->name; ++e) {
         if (e->ordinal == kSimulateUnspecified) continue;
         if (e[1].name && e[1].ordinal == e->ordinal) continue;
-        if (*devices) strcat(devices, ", ");
-        strcat(devices, e->name);
-    }
-    strcat(devices, ".");
-
-    // Wrapped at 79 columns, continuation lines under the description.
-    fprintf(stderr, "  -s <device>        simulate a device:");
-    size_t col = 37;
-    for (const char *p = devices; *p; ) {
-        const char *q = strchr(p, ' ');
-        const size_t n = q ? (size_t) (q - p) : strlen(p);
-        if (col + 1 + n > 79) {
-            fprintf(stderr, "\n                    ");
-            col = 20;
+        const char *text = "";
+        for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); ++i) {
+            if ((int) texts[i].device == e->ordinal) text = texts[i].text;
         }
-        fprintf(stderr, " %.*s", (int) n, p);
-        col += 1 + n;
-        if (!q) break;
-        p = q + 1;
+        char type[64];
+        snprintf(type, sizeof(type), "-s %s", e->name);
+        help_line(type, text);
     }
-    fprintf(stderr, "\n");
+    printf("\n");
+    help_heading("Example");
+    help_line("mmbasic -s CMM2 <prog.bas>", "");
 }
 
-void cmdline_print_usage() {
-    fprintf(stderr, "Usage: mmbasic [OPTION]... [<file.bas>]\n");
-    fprintf(stderr, "\n");
-    fprintf(stderr, "If no <file.bas> is specified then starts the interpreter in interactive mode.\n");
-    fprintf(stderr, "If <file.bas> is specified then starts the interpreter in batch mode, runs the\n");
-    fprintf(stderr, "specified program and exits when the program ends or reports an error.\n");
-    fprintf(stderr, "\n");
-    fprintf(stderr, "  -d <path>          start in the specified directory.\n");
-    fprintf(stderr, "  --directory <path>\n");
-    fprintf(stderr, "  -h, --help         display this help text and exit.\n");
-    fprintf(stderr, "  -i, --interactive  if started with a <file.bas> then return to the MMBasic\n");
-    fprintf(stderr, "                     prompt when the program ends or reports an error instead\n");
-    fprintf(stderr, "                     of automatically exiting.\n");
-    fprintf(stderr, "  -l <level>         set initial log level: None, Debug, Info, Warning, Error.\n");
-    fprintf(stderr, "  --log <level>\n");
-    print_simulate_usage();
-    fprintf(stderr, "  --simulate <device>\n");
-    fprintf(stderr, "  -v, --version      display version and copyright and exit.\n");
+static void help_prompt(void) {
+    help_heading("mmbasic --help prompt: the first steps\n");
+    help_line("EDIT \"hello.bas\"", "Write a program. F2 saves and runs it, F1 saves.");
+    help_line("RUN \"hello.bas\"", "Run it. Ctrl-C stops it.");
+    help_line("FILES", "The files of the folder.");
+    help_line("CHDIR \"games\"", "Go to another folder.");
+    help_line("FM", "The file manager.");
+    help_line("PRINT 3 * 4", "Calculate. 3 * 4 alone does it too.");
+    help_line("!ls", "A command of the shell.");
+    help_line("OPTION LIST", "The options you have set.");
+    help_line("QUIT", "Leave MMBasic.");
+}
+
+static void help_run(void) {
+    help_heading("mmbasic --help run: programs from the shell\n");
+    help_line("mmbasic <prog.bas>", "Runs it and exits. The .bas may be left out.");
+    help_line("mmbasic \"my game.bas\"", "A name with a space goes in quotes.");
+    help_line("mmbasic <prog.bas> <a b>", "The program finds a b in MM.CMDLINE$.");
+    help_line("mmbasic -i <prog.bas>", "Stays at the prompt afterwards.");
+    printf("\n");
+    help_heading("Exit code");
+    help_line("0", "The program has ended, or END.");
+    help_line("n", "END n.");
+    help_line("1", "It stopped with an error.");
+    printf("\n");
+    help_heading("A program as a command");
+    printf("  With #! and the full path of mmbasic as its first line, and chmod +x, it\n"
+           "  starts by its name.\n");
+}
+
+static void help_files(void) {
+    help_heading("mmbasic --help files: where things are\n");
+    help_line("~/.config/mmbasic", "MMBasic's folder, or under $XDG_CONFIG_HOME, or");
+    help_line("", "~/.mmbasic if you have that. In it are:");
+    help_line("  mmbasic.options", "the options you have set,");
+    help_line("  mmbasic.history", "what you typed at the prompt,");
+    help_line("  AUTORUN.BAS", "runs at the start after OPTION AUTORUN ON,");
+    help_line("  A, B, C", "the drives A:/, B:/ and C:/,");
+    help_line("  mmb4l.log", "the log, only with -l.");
+}
+
+static const struct {
+    const char *name;
+    void (*print)(void);
+} help_topics[] = {
+    { "devices", help_devices },
+    { "prompt", help_prompt },
+    { "run", help_run },
+    { "files", help_files },
+};
+
+bool cmdline_print_help(const char *topic) {
+    if (!*topic) {
+        help_overview();
+        return true;
+    }
+    for (size_t i = 0; i < sizeof(help_topics) / sizeof(help_topics[0]); ++i) {
+        if (strcasecmp(topic, help_topics[i].name) == 0) {
+            help_topics[i].print();
+            return true;
+        }
+    }
+    printf("There is no help on %s.\n\n", topic);
+    help_overview();
+    return false;
+}
+
+void cmdline_print_usage(void) {
+    fprintf(stderr, "Usage: mmbasic [options] [prog.bas [arguments]]\n");
+    fprintf(stderr, "mmbasic --help shows the options, mmbasic --help devices the machines for -s.\n");
 }

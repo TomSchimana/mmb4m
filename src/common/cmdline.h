@@ -45,12 +45,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(MMB4L_CMDLINE)
 #define MMB4L_CMDLINE
 
+#include <stdbool.h>
+
 #include "../Configuration.h"
 #include "mmresult.h"
 #include "options.h"
 
 typedef struct {
     char help;
+    char help_topic[32];
     char log[16];
     char show_prompt;
     char version;
@@ -61,6 +64,15 @@ typedef struct {
 
 MmResult cmdline_parse(int argc, const char *argv[], CmdLineArgs *out);
 
-void cmdline_print_usage();
+/** What to do after a command line that is not valid, on stderr. */
+void cmdline_print_usage(void);
+
+/**
+ * The help on stdout, in colour in a terminal.
+ *
+ * @param  topic  Empty for the overview.
+ * @return        false if there is no such topic; the overview is shown then.
+ */
+bool cmdline_print_help(const char *topic);
 
 #endif
