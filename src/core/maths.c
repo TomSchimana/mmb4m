@@ -1434,11 +1434,8 @@ void cmd_math(void){
 					// a float scale is not rounded first, only the product when it is stored
 					for(i=0; i< card1;i++)(*a2int++) = FloatToInt64(((t & T_INT) ? (MMFLOAT)i64 : f) * (*a1float++));
 				} else {
-					// fixed in PicoMite ee680d4
-					// From integers into integers a fractional scale cuts the fraction
-					// off, as the PicoMite and the CMM2 store the product; only a float
-					// source is rounded.
-					for(i=0; i< card1;i++)(*a2int++) = (t & T_INT) ? i64 * (*a1int++) : FloatToInt64(trunc(f * (MMFLOAT)(*a1int++)));
+					// fixed in PicoMite 9749c83
+					for(i=0; i< card1;i++)(*a2int++) = (t & T_INT) ? i64 * (*a1int++) : FloatToInt64(f * (MMFLOAT)(*a1int++));
 				}
 			} else {
 				if(a2float!=NULL && a1float!=NULL){
