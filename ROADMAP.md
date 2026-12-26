@@ -103,11 +103,16 @@ Language features both machines have and a program may use anywhere.
 - [x] A program can tell a Mac from Linux. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
 - [x] On Linux, file names in upper or lower case, as on the machines. ([0.9.1](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.1))
 
+## 0.9.2: speech, resolutions, and Linux to download
+
+- [x] Speech: `PLAY TTS` and `PLAY TTS PHONETIC`. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
+- [x] All of the PicoMite's HDMI resolutions. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
+- [x] Help with topics: `mmbasic --help`. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
+- [x] Experimental programs for Linux to download, for a PC and for 64-bit ARM. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
+
 ## Still to come from version 8
 
-- [ ] Speech: `PLAY TTS` and `PLAY PHONETIC`.
 - [ ] The network: the `WEB` commands.
-- [ ] The PicoMite's HDMI resolutions other than 640 by 480.
 - [ ] GIF images opened from the file manager.
 
 ## 1.0: MMBasic version 8
