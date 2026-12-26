@@ -23,8 +23,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.2-silicon.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.9.2-intel.zip` for an Intel Mac
+- `mmb4m-0.9.2-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.9.2-macos-x86_64.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -37,7 +37,7 @@ xattr -dr com.apple.quarantine mmbasic
 
 The original for Linux is [MMB4L](https://github.com/thwill1000/mmb4l), MMBasic for Linux by Thomas Hugo Williams. It's the official one, and MMB4M builds on it. With his permission there's an experimental version of MMB4M for Linux too, in the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.2-linux-x86_64-glibc-2.35.tgz` for a PC
+- `mmb4m-0.9.2-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
 - `mmb4m-0.9.2-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
 
 There's nothing else to install, SDL2 is built in. Your system needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 and Raspberry Pi OS 12. `ldd --version` shows yours.
