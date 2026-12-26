@@ -14,7 +14,7 @@ mmbasic -s "Colour Maximite 2" prog.bas
 
 `MODE`, the `PAGE` commands, `FRAMEBUFFER`, `MAP`, `TILE`, `CONTROLLER CLASSIC`, `NUNCHUK` and `MOUSE`, and `WII`. `OPTION DEFAULT MODE n [, 16]` at the prompt sets the mode every program starts in as a Colour Maximite 2, and is kept.
 
-`MODE n, 4` and `MODE n, 1` give the screen of a PicoMite in the sizes of the Colour Maximite 2, as version 8 does. `OPTION PICOMITE VGA`, `HDMI` or a PicoMite's name goes over to that device, and `OPTION PICOMITE NONE` comes back.
+`MODE n, 4` and `MODE n, 1` give the screen of a PicoMite in the sizes of the Colour Maximite 2, as version 8 does. `OPTION PICOMITE VGA`, `HDMI` or a PicoMite's name goes over to that device, and `OPTION PICOMITE NONE` comes back. After `HDMI` a resolution can follow, as in `OPTION PICOMITE HDMI, 1280x720`.
 
 The commands only a Colour Maximite 2 has, such as `CC`, `CAN` or `DAC`, are commands in this mode only; elsewhere their names are free for variables, see [Compatibility](compatibility.md).
 

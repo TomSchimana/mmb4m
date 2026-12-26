@@ -9,10 +9,11 @@ mmbasic -d ~/basic        # start in that directory
 mmbasic -s "Colour Maximite 2" prog.bas
 mmbasic -l Debug          # log level: None, Debug, Info, Warning, Error
 mmbasic -v                # version and copyright
-mmbasic -h                # all options
+mmbasic -h                # the options, and topics to read more about
+mmbasic -h devices        # the machines for -s
 ```
 
-`-s` takes one of these devices: `MMB4M`, the default on a Mac, `MMB4L`, the default on Linux, `MMB4W` for MMBasic for Windows, `CMM2` for the Colour Maximite 2, `PicoCalc`, `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB` and `GameMite`. `mmbasic -h` lists them too. What simulating a device brings back is on [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
+`-s` takes one of these devices: `MMB4M`, the default on a Mac, `MMB4L`, the default on Linux, `MMB4W` for MMBasic for Windows, `CMM2` for the Colour Maximite 2, `PicoCalc`, `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB` and `GameMite`. `mmbasic -h devices` lists them too. What simulating a device brings back is on [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
 
 Nothing is logged unless you ask. `-l Info` or `-l Debug` writes `mmb4l.log` into MMBasic's directory, described below. `MMDIR` in your environment does the same as `-d`.
 
@@ -20,7 +21,7 @@ A program with a space in its name goes in quotes, `mmbasic "my game.bas"`. MMBa
 
 Programs open files by bare name, relative to the working directory.
 
-## The first launch
+## The first launch on a Mac
 
 macOS marks every download and refuses to run a marked file without an Apple developer certificate. This version has none:
 

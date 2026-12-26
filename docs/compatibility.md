@@ -33,8 +33,6 @@ I2C OPEN 100, 1000
 IF MM.ERRNO THEN PRINT "No I2C here, the sensor is left out."
 ```
 
-## What is not built yet says so
-
-`PLAY TTS`, the speech of the Colour Maximite 2, stops with `Unimplemented: PLAY TTS`. A program can catch that error too.
+## Names that are taken
 
 The commands of version 8 take their names. A variable or subroutine called `map`, `frame`, `tile`, `type` or `var` must be renamed.

@@ -2,7 +2,7 @@
 
 # Building MMB4M
 
-Each release has the program ready for your Mac. This page is for building it yourself, on a Mac or on Linux.
+Each release has the program ready for your Mac, and an experimental one for Linux. This page is for building it yourself, on a Mac or on Linux.
 
 ## On a Mac
 

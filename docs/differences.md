@@ -22,10 +22,9 @@ Sound and colour go through SDL, so they are close to the real devices but not i
 - The GUI controls need no `OPTION MAXCTRLS`; it is accepted. `CTRLVAL()` keeps all digits of a number. The controls are pressed with the mouse or on a touch screen.
 - The mouse is always there and needs no `OPEN`. The drawn pointer is not part of the picture: `PIXEL()` and `SAVE IMAGE` do not see it.
 - `PLAY OPL` plays a DRO file of version 0.1 on the chip the file names.
-- `PLAY TTS`, the speech of the Colour Maximite 2, is not there.
 - A pixel has 32 bits here in every mode. `PEEK`, `POKE`, `MEMORY`, `LOAD DATA` and `SAVE DATA` translate at the addresses `MM.INFO(WRITEBUFF)` and `MM.INFO(PAGE ADDRESS n)` give, so a program sees the bits of its mode.
 - `GETSCANLINE`, `FRAMEBUFFER WAIT` and copies with `B` go by a clock of 60 frames a second, not by the display.
-- `RESOLUTION` and `OPTION PICOMITE` know 640 by 480 only.
+- `RESOLUTION` changes to every size at once, where a PicoMite can ask for `OPTION RESOLUTION` and a restart. `OPTION PICOMITE VGA` knows 640 by 480 only.
 - `COPY A2B` and `COPY B2A` copy a file like `COPY`. A name without a drive is one in the current folder.
 - `NN` runs models with 8-bit whole numbers, as on the Colour Maximite 2.
 
@@ -53,7 +52,7 @@ Game controllers connected to the Mac are read with `DEVICE GAMEPAD` instead of 
 
 ## Serial ports
 
-MMBasic offers rates up to 4000000 baud. macOS defines nothing above 230400, so a higher rate fails rather than running slowly. Ports are named `/dev/cu.*`, which `ls /dev/cu.*` lists. Serial ports have not been tried on a Mac yet.
+MMBasic offers rates up to 4000000 baud. macOS defines nothing above 230400, so a higher rate fails rather than running slowly. Ports are named `/dev/cu.*`, which `ls /dev/cu.*` lists, and on Linux `/dev/ttyUSB0` or `/dev/ttyACM0`. Serial ports have not been tried on a Mac yet.
 
 ## Timing
 

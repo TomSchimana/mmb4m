@@ -12,7 +12,7 @@ The devices are `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB`, `PicoCalc` and 
 
 ## What comes back
 
-`MODE`, which opens a window: `MODE 1` gives 640 by 480. A pixel can have any colour in it, where the device has two, coloured by `TILE`. The drawing commands, `FRAMEBUFFER`, `MAP`, `TILE`, `PLAY`, `KEYDOWN` and `WII`. `PicoMiteHDMI` also takes `RESOLUTION 640`; the other resolutions stop with `Not supported on this platform`. On `PicoMiteVGA` and `PicoMiteHDMI`, `OPTION DEFAULT MODE n` sets the mode every program starts in as that device, and is kept; each device keeps its own.
+`MODE`, which opens a window: `MODE 1` gives 640 by 480. A pixel can have any colour in it, where the device has two, coloured by `TILE`. The drawing commands, `FRAMEBUFFER`, `MAP`, `TILE`, `PLAY`, `KEYDOWN` and `WII`. `PicoMiteHDMI` also has `RESOLUTION` with all of the PicoMite's sizes: 640x480, 720x400, 720x576, 800x480, 800x600, 848x480, 1024x600, 1024x768 and 1280x720. `MODE` then gives the modes of that size. On `PicoMiteVGA` and `PicoMiteHDMI`, `OPTION DEFAULT MODE n` sets the mode every program starts in as that device, and is kept; each device keeps its own.
 
 The commands only a PicoMite has, such as `LCD`, `PIO` or `KEYPAD`, are commands in these modes only; elsewhere their names are free for variables, see [Compatibility](compatibility.md).
 
