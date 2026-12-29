@@ -16,6 +16,8 @@ MMB4M runs MMBasic programs on a Mac. These pages describe what is special about
 | [PicoMite programs](picomite.md) | How to run a program written for a PicoMite |
 | [Editing programs](editor.md) | The built-in editor, and using your own editor instead |
 | [Graphics](graphics.md) | Windows, off-screen buffers and sprites |
+| [Speech](speech.md) | `PLAY TTS`, and voices in six languages |
+| [The network](network.md) | `WEB`: fetching pages, a web server, files and messages |
 | [Options](options.md) | The options that matter on a Mac, and which ones are kept |
 | [Known problems](known-issues.md) | Defects in this version, and what has not been tested |
 | [Building MMB4M](building.md) | Building it yourself, for Apple Silicon or Intel |

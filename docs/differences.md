@@ -46,6 +46,8 @@ The slots of `FLASH SAVE`, `FLASH RUN` and `FLASH DISK LOAD` are files in MMBasi
 
 A Mac has no pins. `SETPIN`, `PIN` and `PULSE` stop with `Not supported on this platform`, and so do the commands for buses, sensors, LEDs and displays, such as `I2C`, `SPI` or `WS2812`, see [Compatibility](compatibility.md).
 
+`WEB` uses the network your computer has, see [The network](network.md). `CPU RESTART` starts MMBasic afresh, not the computer, and so does `WATCHDOG` when your program stops answering. `CPU SLEEP` waits. `RTC`, which needs `-s` and a PicoMite, is the computer's clock.
+
 Game controllers connected to the Mac are read with `DEVICE GAMEPAD` instead of the PicoMite's `GAMEPAD`, see [What MMB4M adds](commands.md).
 
 `CSUB` and `CFUNCTION` blocks load and are skipped. They hold machine code for the processor of the device they were written for, so calling one stops the program with `Not supported on this platform`.
@@ -53,6 +55,16 @@ Game controllers connected to the Mac are read with `DEVICE GAMEPAD` instead of 
 ## Serial ports
 
 MMBasic offers rates up to 4000000 baud. macOS defines nothing above 230400, so a higher rate fails rather than running slowly. Ports are named `/dev/cu.*`, which `ls /dev/cu.*` lists, and on Linux `/dev/ttyUSB0` or `/dev/ttyACM0`. Serial ports have not been tried on a Mac yet.
+
+A GPS receiver with USB is such a port:
+
+```basic
+OPEN "/dev/cu.usbmodem101: 9600" AS GPS
+DO WHILE NOT GPS(VALID) : PAUSE 100 : LOOP
+PRINT GPS(LATITUDE), GPS(LONGITUDE), GPS(TIME)
+```
+
+`GPS(TIME)` and `GPS(DATE)` are in your computer's time zone. `STAR` finds a planet or a star at the receiver's place, as `ASTRO` does at one you give.
 
 ## Timing
 

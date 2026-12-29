@@ -64,7 +64,7 @@ The names that matter on a Mac are `INTERNAL`, `VIM`, `NANO`, `VSCODE` and `SUBL
 
 MMBasic starts the editor through `sh` with the `PATH` of the terminal you started it from, and never reads `.zshrc`, so shell aliases do not apply.
 
-The setting is kept: it goes into `mmbasic.options` in MMBasic's directory, see [Running MMB4M](running.md), the moment you set it and holds for every later start. `OPTION RESET EDITOR` puts the internal editor back. `Error: Editor could not be run` means the kept setting names a program the shell cannot find.
+The setting is kept: it goes into `mmbasic.options` in MMBasic's directory, see [Running MMB4M](running.md), the moment you set it and holds for every later start. `OPTION RESET EDITOR` puts the internal editor back. `Error: Editor could not be run` means the kept setting names a program the shell cannot find; `mmbasic --status` says which.
 
 With an external editor, MMBasic takes the file back when you close the editor. No key runs the program from there. If you rename the file while saving, MMBasic does not notice and keeps the old name as the current program file.
 

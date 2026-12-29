@@ -26,6 +26,8 @@ Most of `OPTION` behaves as the PicoMite manual says. These are the ones that ma
 
 `OPTION DEFAULT COLOURS fc [, bc]` sets the colours every program starts in, by name. `OPTION LOGGING ON` writes each error message to `log.txt` until the program ends. `OPTION CRLF CR`, `LF` or `CRLF` sets what Enter gives a program reading `INKEY$`, see [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
 
+`OPTION TCP SERVER PORT` and `OPTION UDP SERVER PORT` set where a program listens, see [The network](network.md). 0 stops it. `OPTION WEB MESSAGES OFF` keeps `WEB` from printing until the program ends.
+
 ## Faster programs
 
 `OPTION COMPILE ON` translates each statement the first time it runs, and from then on the translation runs. Loops and calculations gain most, drawing and `PRINT` little. It counts from the next `RUN` and is kept.
@@ -52,7 +54,7 @@ A program gives the same results either way. `OPTION COMPILE SHADOW` runs both w
 
 ## Keeping them
 
-Some options are kept. `OPTION EDITOR`, `OPTION AUDIO`, `OPTION AUTOSCALE`, `OPTION TAB`, `OPTION CONTINUATION LINES`, `OPTION AUTORUN`, `OPTION DEFAULT COLOURS`, `OPTION DEFAULT MODE`, `OPTION TIMEZONE`, `OPTION KEYBOARD`, `OPTION PLATFORM`, `OPTION COMPILE`, `OPTION SCREEN KEYBOARD`, `OPTION EDIT FONT`, the function keys and a few more are written to `mmbasic.options` in MMBasic's directory (see [Running MMB4M](running.md)) the moment you set them and hold for every later start. `OPTION CODEPAGE`, `OPTION SIMULATE` and `OPTION PROFILING` last until you quit. `OPTION ESCAPE` and `OPTION MILLISECONDS` belong to the program that sets them and are cleared by the next `RUN`.
+Some options are kept. `OPTION EDITOR`, `OPTION AUDIO`, `OPTION AUTOSCALE`, `OPTION TAB`, `OPTION CONTINUATION LINES`, `OPTION AUTORUN`, `OPTION DEFAULT COLOURS`, `OPTION DEFAULT MODE`, `OPTION TIMEZONE`, `OPTION TCP SERVER PORT`, `OPTION UDP SERVER PORT`, `OPTION KEYBOARD`, `OPTION PLATFORM`, `OPTION COMPILE`, `OPTION SCREEN KEYBOARD`, `OPTION EDIT FONT`, the function keys and a few more are written to `mmbasic.options` in MMBasic's directory (see [Running MMB4M](running.md)) the moment you set them and hold for every later start. `OPTION CODEPAGE`, `OPTION SIMULATE` and `OPTION PROFILING` last until you quit. `OPTION ESCAPE` and `OPTION MILLISECONDS` belong to the program that sets them and are cleared by the next `RUN`.
 
 ```basic
 OPTION LIST
