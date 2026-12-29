@@ -200,6 +200,7 @@ void cmd_settitle(void);
 void cmd_sort(void);
 void cmd_sync(void);
 void cmd_sprite(void);
+void cmd_star(void);
 void cmd_subfun(void);
 void cmd_system(void);
 void cmd_text(void);

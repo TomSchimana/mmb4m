@@ -42,6 +42,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include "../common/gps.h"
 #include "../common/mmb4l.h"
 #include "../common/error.h"
 #include "../common/parse.h"
@@ -53,9 +54,12 @@ void cmd_close(void) {
     if ((argc & 0x01) == 0) ON_FAILURE_ERROR(kArgumentCount);
 
     for (int i = 0; i < argc; i += 2) {
-        // CLOSE [#]GPS: the PicoMite's GPS receiver.
+        // CLOSE [#]GPS: the receiver opened with OPEN ... AS GPS.
         const char *g = checkstring(argv[i] + (*argv[i] == '#'), "GPS");
-        if (g && parse_is_end(g)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+        if (g && parse_is_end(g)) {
+            gps_close();
+            continue;
+        }
         int fnbr = parse_file_number(argv[i], false);
         if (fnbr == -1) ON_FAILURE_ERROR(kFileInvalidFileNumber);
         ON_FAILURE_ERROR(streamio_close(fnbr));

@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/logger.h"
 #include "../common/display.h"
+#include "../common/gps.h"
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/streamio.h"
@@ -59,9 +60,19 @@ void cmd_print(void) {
     getargs(&cmdline, (MAX_ARG_COUNT * 2) - 1, delim);              // this is a macro and must be the first executable stmt
 
     if (argc > 0 && *argv[0] == '#') {
-        // PRINT #GPS: a command to the PicoMite's GPS receiver.
+        // PRINT #GPS: a command to the receiver opened with OPEN ... AS GPS.
         const char *g = checkstring(argv[0] + 1, "GPS");
-        if (g && parse_is_end(g)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
+        if (g && parse_is_end(g)) {
+            if (!gps_data()) error_throw_legacy("GPS not activated");
+            MMFLOAT f;
+            MMINTEGER i64;
+            char *s = NULL;
+            int t = T_NOTYPE;
+            if (argc == 3) (void) evaluate(argv[2], &f, &i64, &s, &t, true);
+            if (!(t & T_STR)) error_throw_legacy("Only a single string parameter allowed");
+            gps_send(s + 1, (unsigned char) *s);
+            return;
+        }
         // First argument is a file number.
         fnbr = parse_file_number(argv[0], true);
         if (fnbr == -1) {

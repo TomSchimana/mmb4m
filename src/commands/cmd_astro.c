@@ -43,8 +43,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 // ASTRO, LOCATION and SLEW: version 8's astronomy (Geoff Graham and Peter Mather, the PicoMite's
-// io/GPS.c, here as the CMM2 V8's Src/Astro.c has it). STAR takes its place and time from a GPS,
-// which a computer does not have.
+// io/GPS.c, here as the CMM2 V8's Src/Astro.c has it). STAR takes its place and time from the GPS
+// receiver opened with OPEN ... AS GPS.
 
 #include <ctype.h>
 #include <math.h>
@@ -53,6 +53,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <strings.h>
 
 #include "../common/error.h"
+#include "../common/gps.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
 #include "../core/funtbl.h"
@@ -1240,6 +1241,16 @@ void cmd_astro(void)
     error_throw_ex(kError, "Location data not valid");
   cmd_exec_star(locateday, locatemonth, locateyear, locatehour, locateminute, locatesecond,
                 locatelongitude, locatelatitude, cmdline);
+}
+
+/** STAR: as ASTRO, where and when the GPS receiver had its last fix. */
+void cmd_star(void)
+{
+  const GpsData *gps = gps_data();
+  if (!gps || !gps->valid)
+    error_throw_ex(kError, "GPS data not valid");
+  cmd_exec_star(gps->ut[0], gps->ut[1], gps->ut[2], gps->ut[3], gps->ut[4], gps->ut[5],
+                gps->longitude, gps->latitude, cmdline);
 }
 
 /** LOCATION datetime$, latitude, longitude [, sidereal]: where and when ASTRO computes for. */

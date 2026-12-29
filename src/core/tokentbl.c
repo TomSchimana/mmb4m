@@ -209,7 +209,7 @@ const struct s_tokentbl tokentbl[] = {
     // board alone has is a keyword only under its -s.
     { "Baudrate(",    T_FUN | T_INT, 0, fun_unsupported, T_DEV_CMM2 },
     { "Distance(",    T_FUN | T_NBR, 0, fun_unsupported },
-    { "GPS(",         T_FUN | T_NBR | T_INT | T_STR, 0, fun_unsupported },
+    { "GPS(",         T_FUN | T_NBR | T_INT | T_STR, 0, fun_gps },
     { "Pio(",         T_FUN | T_INT, 0, fun_unsupported, T_DEV_PICOMITE },
     { "Pulsin(",      T_FUN | T_INT, 0, fun_unsupported },
     { "SPI(",         T_FUN | T_INT, 0, fun_unsupported },

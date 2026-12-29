@@ -44,6 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/cstring.h"
 #include "../common/error.h"
+#include "../common/gps.h"
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/serial.h"
@@ -80,8 +81,10 @@ static void cmd_open_file(int argc, char **argv) {
 }
 
 static void cmd_open_gps(int argc, char **argv) {
-    // A GPS receiver on a serial port, read by GPS().
-    ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    // A GPS receiver on a serial port, read by GPS(). The place after GPS was a time offset once.
+    if (argc >= 5 && *argv[4] && *argv[4] != ',') error_throw_legacy("Time offset not allowed: use OPTION TIMEZONE");
+    const bool monitor = argc == 7 ? getint(argv[6], 0, 1) : false;
+    gps_open(getCstring(argv[0]), monitor);
 }
 
 static void cmd_open_serial(int argc, char **argv) {
@@ -100,7 +103,7 @@ static void cmd_open_serial(int argc, char **argv) {
 /**
  * OPEN fname$ FOR mode AS [#]fnbr
  * OPEN comspec$ AS [#]fnbr
- * OPEN comspec$ AS GPS [,timezone_offset] [,monitor]
+ * OPEN comspec$ AS GPS [, , monitor]
  */
 void cmd_open(void) {
     const DelimType delim[] = { tokenFOR, tokenAS, ',', 0 };

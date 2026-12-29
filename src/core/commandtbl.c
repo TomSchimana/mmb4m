@@ -239,7 +239,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Servo",          T_CMD,              0, cmd_unsupported },
     { "SPI",            T_CMD,              0, cmd_unsupported },
     { "SPI2",           T_CMD,              0, cmd_unsupported },
-    { "Star",           T_CMD,              0, cmd_unsupported },
+    { "Star",           T_CMD,              0, cmd_star },
     { "Stepper",        T_CMD,              0, cmd_unsupported },
     { "Tempr Start",    T_CMD,              0, cmd_unsupported },
     { "Time$",          T_CMD | T_FUN,      0, cmd_time     },

@@ -118,6 +118,7 @@ void fun_field(void);
 void fun_fix(void);
 void fun_flag(void);
 void fun_format(void);
+void fun_gps(void);
 void fun_gamepad(void);
 void fun_hex(void);
 void fun_hres(void);

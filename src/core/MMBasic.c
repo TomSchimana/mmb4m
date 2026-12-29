@@ -88,6 +88,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/keybuf.h"
 #include "../common/gamepad.h"
 #include "../common/gpio.h"
+#include "../common/gps.h"
 #include "../common/interrupt.h"
 #include "../common/logger.h"
 #include "../common/gui.h"
@@ -3845,6 +3846,7 @@ __attribute__((noinline)) static void background_pump(void) {
     events_pump();
     graphics_refresh_windows();
     watchdog_check();
+    gps_background();
     web_background();
 }
 

@@ -55,6 +55,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "cstring.h"
 #include "error.h"
 #include "file_private.h"
+#include "gps.h"
 #include "interrupt.h"
 #include "serial.h"
 #include "serial_private.h"
@@ -384,6 +385,7 @@ MmResult serial_close(int fnbr) {
     entry->serial_fd = 0;
     FreeMemory(entry->rx_buf.data);
     interrupt_disable_serial_rx(fnbr);
+    gps_port_closed(fnbr);
     return kOk;
 }
 
