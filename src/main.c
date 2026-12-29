@@ -569,12 +569,7 @@ int main(int argc, char *argv[]) {
     // Parse command line arguments
     MmResult result = cmdline_parse(argc, (const char **) argv, &mmb_args);
     if (FAILED(result)) {
-        if (result == kStringTooLong) {
-            fprintf(stderr, "Command line too long\n");
-        } else {
-            fprintf(stderr, "%s\n", mmresult_to_string(result));
-        }
-        cmdline_print_usage();
+        cmdline_print_error(&mmb_args, result);
         exit(EX_FAIL);
     }
 
@@ -584,6 +579,10 @@ int main(int argc, char *argv[]) {
     // Show usage instructions and exit, if requested
     if (mmb_args.help) {
         exit(cmdline_print_help(mmb_args.help_topic) ? EX_OK : EX_FAIL);
+    }
+    if (mmb_args.status) {
+        ON_FAILURE_EXIT(cmdline_print_status(&mmb_args));
+        exit(EX_OK);
     }
 
 #if defined(__ANDROID__)

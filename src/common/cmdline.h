@@ -56,7 +56,9 @@ typedef struct {
     char help_topic[32];
     char log[16];
     char show_prompt;
+    char status;
     char version;
+    char wrong;  // after a mistake: 's', 'l' or 'd' for that option, 'o' for an unknown one
     char run_cmd[INPBUF_SIZE];
     char directory[STRINGSIZE];
     OptionsSimulate simulate;
@@ -64,14 +66,17 @@ typedef struct {
 
 MmResult cmdline_parse(int argc, const char *argv[], CmdLineArgs *out);
 
-/** What to do after a command line that is not valid, on stderr. */
-void cmdline_print_usage(void);
+/** What was wrong with a command line, what is possible and an example, on stderr. */
+void cmdline_print_error(const CmdLineArgs *args, MmResult result);
+
+/** What is set: the machine, the editor, MMBasic's folder, the options changed. Changes nothing. */
+MmResult cmdline_print_status(const CmdLineArgs *args);
 
 /**
- * The help on stdout, in colour in a terminal.
+ * The help, in colour in a terminal.
  *
  * @param  topic  Empty for the overview.
- * @return        false if there is no such topic; the overview is shown then.
+ * @return        false if there is no such topic; the topics are shown then, on stderr.
  */
 bool cmdline_print_help(const char *topic);
 
