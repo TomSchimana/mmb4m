@@ -379,7 +379,8 @@ static void arc(float radius, MMFLOAT angle) {
     int segments = (int) (fabs(angle) / 5.0) + 1;
     if (segments < 4) segments = 4;
     const float step = angle / segments;
-    const float distance = 2.0 * radius * sin((step * M_PI / 180.0) / 2.0);
+    // fixed in CMM2 8.00.00RC7 76a3e1c: forwards both ways, a positive angle to the right
+    const float distance = 2.0 * radius * sin((fabs(step) * M_PI / 180.0) / 2.0);
     for (int i = 0; i < segments; ++i) {
         forward(distance);
         turtle.heading = normalise_heading(turtle.heading + step);
@@ -647,11 +648,11 @@ void cmd_turtle(void) {
     } else if ((p = keyword("ARCL|ARCLEFT|ARC LEFT"))) {
         numbers(p, 2, v);
         cursor_hide();
-        arc(v[0], v[1]);
+        arc(v[0], -v[1]);
     } else if ((p = keyword("ARCR|ARCRIGHT|ARC RIGHT"))) {
         numbers(p, 2, v);
         cursor_hide();
-        arc(v[0], -v[1]);
+        arc(v[0], v[1]);
     } else if ((p = keyword("ARC"))) {  // after ARC LEFT and ARC RIGHT, which it would take
         numbers(p, 2, v);
         cursor_hide();
