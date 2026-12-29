@@ -156,6 +156,7 @@ void fun_mmdisplay(void);
 void fun_mmesc(void);
 void fun_mmflags(void);
 void fun_mmpersistent(void);
+void fun_mmwatchdog(void);
 void fun_mminfo(void);
 void fun_oct(void);
 void fun_peek(void);

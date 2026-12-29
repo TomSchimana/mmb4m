@@ -73,6 +73,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/commandtbl.h"
 #include "../core/MMBasic.h"
 #include "../core/tokentbl.h"
+#include "watchdog.h"
 
 #define ON_INVALID_CURSOR_RETURN()                                                          \
     do {                                                                                    \
@@ -3319,6 +3320,7 @@ static MmResult editor_show_in_font(const char *filename, int line, bool *run_on
 }
 
 MmResult editor_show(const char *filename, int line, bool *run_on_exit) {
+    watchdog_set(0);  // a WATCHDOG left on would restart MMBasic and lose the text
     const uint32_t font = graphics_font;
     if (graphics_current && (mmb_options.console & kScreen) && mmb_options.edit_font > 1) {
         ON_FAILURE_RETURN(graphics_set_font(mmb_options.edit_font, 1));

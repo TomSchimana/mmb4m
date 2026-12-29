@@ -96,6 +96,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/serial.h"
 #include "../common/streamio.h"
 #include "../common/utility.h"
+#include "../common/watchdog.h"
 
 #define error error_throw_legacy
 
@@ -3835,6 +3836,13 @@ __attribute__((noinline)) static void leave_program(void) {
     longjmp(mark, events_quit ? JMP_QUIT : JMP_BREAK);
 }
 
+// Seldom due, and kept out of the statement loop, which gets slower with it inside.
+__attribute__((noinline)) static void background_pump(void) {
+    events_pump();
+    graphics_refresh_windows();
+    watchdog_check();
+}
+
 static void background_tasks(bool pump) {
     if (SDL_AtomicGet(&MMAbort)) leave_program();
 
@@ -3846,10 +3854,7 @@ static void background_tasks(bool pump) {
         }
     }
 
-    if (pump) {
-        events_pump();
-        graphics_refresh_windows();
-    }
+    if (pump) background_pump();
     ON_FAILURE_ERROR(audio_background_tasks());
 }
 

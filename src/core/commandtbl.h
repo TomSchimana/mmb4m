@@ -241,6 +241,9 @@ void cmd_tile(void);
 void cmd_turtle(void);
 void error_if_unimplemented(const char *p, const char *command, const char *const *names);
 void cmd_unsupported(void);
+void cmd_cpu(void);
+void cmd_rtc(void);
+void cmd_watchdog(void);
 void cmd_xmodem(void);
 void cmd_zmodem(void);
 

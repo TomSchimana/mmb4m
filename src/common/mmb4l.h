@@ -79,6 +79,7 @@ void op_equal(void);
 #define JMP_ERROR  3
 #define JMP_NEW    4
 #define JMP_QUIT   5
+#define JMP_RESTART  6
 #define JMP_UNEXPECTED  999
 
 extern Options mmb_options;

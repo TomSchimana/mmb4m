@@ -69,6 +69,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/screen_memory.h"
 #include "../common/system.h"
 #include "../common/utility.h"
+#include "../common/watchdog.h"
 
 #include "../commands/cmd_git.h"
 #include "../core/compile.h"
@@ -807,7 +808,17 @@ static void mminfo_vpos(const char *p) {
 static void mminfo_boot(const char *p) {
     if (!parse_is_end(p)) ON_FAILURE_ERROR(kUnexpectedText);
     g_string_rtn = GetTempStrMemory();
-    strcpy(g_string_rtn, "Power On");
+    static const char *const causes[] = { "Power On", "Restart", "S/W Watchdog" };
+    strcpy(g_string_rtn, causes[watchdog_start_cause()]);
+    CtoM(g_string_rtn);
+    g_rtn_type = T_STR;
+}
+
+/** MM.INFO(RESET): the CMM2's words for what started it. It can be read once. */
+static void mminfo_reset(const char *p) {
+    if (!parse_is_end(p)) ON_FAILURE_ERROR(kUnexpectedText);
+    g_string_rtn = GetTempStrMemory();
+    strcpy(g_string_rtn, watchdog_read_reset());
     CtoM(g_string_rtn);
     g_rtn_type = T_STR;
 }
@@ -829,7 +840,7 @@ static bool mminfo_is_hardware(const char *p) {
         "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "IP ADDRESS", "LCD320",
         "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
         "OVERRUN", "PIN", "PIO RX DMA", "PIO TX DMA", "PSRAM",
-        "PWM COUNT", "PWM DUTY", "PWM SLICE", "RESET", "RTC", "SCREENBUFF", "SCROLL",
+        "PWM COUNT", "PWM DUTY", "PWM SLICE", "RTC", "SCREENBUFF", "SCROLL",
         "SERIAL", "SPEAKER", "SPI SPEED", "STACK", "STACKPEAK", "SYSTEM HEAP",
         "SYSTICK", "TCP PORT", "TCP REQUEST", "TCPIP STATUS", "TELNET",
         "TLSHEAP", "TLSHEAPERR", "TLSHEAPMAX", "TOUCH", "UDP PORT", "USBDRIVE",
@@ -841,6 +852,11 @@ static bool mminfo_is_hardware(const char *p) {
 }
 
 int64_t mmb_persistent = 0;
+
+void fun_mmwatchdog(void) {
+    g_integer_rtn = watchdog_fired();
+    g_rtn_type = T_INT;
+}
 
 void fun_mmpersistent(void) {
     g_integer_rtn = mmb_persistent;
@@ -1235,6 +1251,8 @@ void fun_mminfo(void) {
         mminfo_vpos(p);
     } else if (!checkstring(ep, "BOOT COUNT") && (p = checkstring(ep, "BOOT"))) {
         mminfo_boot(p);
+    } else if ((p = checkstring(ep, "RESET"))) {
+        mminfo_reset(p);
     } else if ((p = checkstring(ep, "UPTIME"))) {
         mminfo_uptime(p);
     } else if ((p = checkstring(ep, "VARCNT"))) {

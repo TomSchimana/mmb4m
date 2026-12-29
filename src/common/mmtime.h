@@ -88,6 +88,12 @@ int64_t mmtime_clock_ns(void);
 /** Moves the clock mmtime_clock_ns() reads by delta_ns. */
 void mmtime_move_clock_ns(int64_t delta_ns);
 
+/** RTC SETTIME: keeps the reading of the clock as that of the real time clock, for this run of MMBasic. */
+void mmtime_rtc_store(void);
+
+/** RTC GETTIME: the clock reads what the real time clock does, which is the computer's unless RTC SETTIME set it. */
+void mmtime_rtc_load(void);
+
 /** Gets the current value of the Timer in nanoseconds. */
 int64_t mmtime_get_timer_ns(void);
 

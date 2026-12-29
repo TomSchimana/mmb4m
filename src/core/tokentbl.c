@@ -224,7 +224,7 @@ const struct s_tokentbl tokentbl[] = {
     { "MM.Supply",    T_FNA | T_NBR, 0, fun_unsupported },
     { "MM.Topic$",    T_FNA | T_STR, 0, fun_unsupported },
     { "MM.USB",       T_FNA | T_INT, 0, fun_unsupported },
-    { "MM.Watchdog",  T_FNA | T_INT, 0, fun_unsupported },
+    { "MM.Watchdog",  T_FNA | T_INT, 0, fun_mmwatchdog },
     // Version 8 functions not built yet: "Unimplemented: NAME" until their
     // release (fun_unimplemented.c).
     { "Click(",       T_FUN | T_INT, 0, fun_click },

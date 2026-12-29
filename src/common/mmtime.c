@@ -76,6 +76,17 @@ void mmtime_move_clock_ns(int64_t delta_ns) {
     mmtime_clock_offset_ns += delta_ns;
 }
 
+/** What RTC SETTIME has set the real time clock to, against the computer's. */
+static int64_t mmtime_rtc_offset_ns;
+
+void mmtime_rtc_store(void) {
+    mmtime_rtc_offset_ns = mmtime_clock_offset_ns;
+}
+
+void mmtime_rtc_load(void) {
+    mmtime_clock_offset_ns = mmtime_rtc_offset_ns;
+}
+
 int64_t mmtime_get_uptime_ns(void) {
     return mmtime_now_ns() - mmtime_start_ns;
 }

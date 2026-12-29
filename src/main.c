@@ -83,6 +83,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/prompt.h"
 #include "common/streamio.h"
 #include "common/utility.h"
+#include "common/watchdog.h"
 #include "core/thread.h"
 #include "core/tokentbl.h"
 
@@ -277,8 +278,21 @@ static bool prepare_autorun(void) {
     return false;
 }
 
+/** The directory MMBasic was started in, or that of -d and MMDIR. */
+static char start_directory[PATH_MAX];
+
 /** ON ERROR RESTART: set by an error, until the main loop has started again. */
 static bool restart_flag = false;
+
+/** As a board that is reset: MMBasic starts afresh, and what happens then is OPTION AUTORUN's to say. */
+static void prepare_restart(void) {
+    restart_flag = prepare_autorun();
+    if (restart_flag) mmb_state.exiting = false;
+    if (*start_directory) ON_FAILURE_LOG(file_chdir(start_directory));
+    ON_FAILURE_LOG(ClearRuntime());
+    memset(ProgMemory, 0, 4);
+    nextstmt = NULL;
+}
 
 /** Handle return via longjmp(). */
 void longjmp_handler(int jmp_state) {
@@ -290,6 +304,7 @@ void longjmp_handler(int jmp_state) {
     const bool had_threads = thread_active;
     if (jmp_state == JMP_ERROR || jmp_state == JMP_BREAK) thread_note_state();
     thread_end_all();
+    if (jmp_state != JMP_RESTART) watchdog_program_end();
     struct_write_back_count = 0;  // an END or a break in a command that had some
 
     if (mmb_args.show_prompt) {
@@ -331,13 +346,8 @@ void longjmp_handler(int jmp_state) {
             fm_program_error(mmb_error_state_ptr->message);
             mmb_state.exiting = !mmb_args.show_prompt && !fm_return_pending();
             if (mmb_normal_error_state.restart) {
-                // As a board that is reset: MMBasic starts afresh, and what
-                // happens then is OPTION AUTORUN's to say.
-                restart_flag = prepare_autorun();
-                if (restart_flag) mmb_state.exiting = false;
-                ON_FAILURE_LOG(ClearRuntime());
-                memset(ProgMemory, 0, 4);
-                nextstmt = NULL;
+                prepare_restart();
+                watchdog_note_start(kStartRestart);
             }
             break;
 
@@ -347,6 +357,18 @@ void longjmp_handler(int jmp_state) {
 
         case JMP_QUIT:
             mmb_state.exiting = true;
+            break;
+
+        case JMP_RESTART:
+            if (watchdog_fired()) display_puts("Watchdog timeout\r\n");
+            fm_cancel_return();
+            ON_FAILURE_LOG(streamio_close_all());
+            ON_FAILURE_LOG(error_init(&mmb_normal_error_state));
+            // A program that hung and is not run again has failed.
+            mmb_state.exit_code = watchdog_fired() ? EX_FAIL : EX_OK;
+            mmb_state.exiting = !mmb_args.show_prompt;
+            prepare_restart();
+            if (restart_flag) mmb_state.exit_code = EX_OK;
             break;
 
         default:
@@ -637,6 +659,7 @@ int main(int argc, char *argv[]) {
         ON_FAILURE_EXIT(init_prompt());
     }
     set_start_directory();
+    if (FAILED(file_getcwd(start_directory, sizeof(start_directory)))) *start_directory = '\0';
 
     // Note that weird restrictions on what you can do with the return value
     // from setjmp() mean we cannot simply write longjmp_handler(setjmp(mark));
@@ -647,6 +670,7 @@ int main(int argc, char *argv[]) {
         case JMP_ERROR: longjmp_handler(JMP_ERROR); break;
         case JMP_NEW:   longjmp_handler(JMP_NEW); break;
         case JMP_QUIT:  longjmp_handler(JMP_QUIT); break;
+        case JMP_RESTART: longjmp_handler(JMP_RESTART); break;
         default:        longjmp_handler(JMP_UNEXPECTED); break;
     }
 

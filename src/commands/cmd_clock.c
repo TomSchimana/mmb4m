@@ -43,13 +43,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #include "../common/mmb4l.h"
 #include "../common/error.h"
 #include "../common/mmtime.h"
+#include "../common/parse.h"
 #include "../core/tokentbl.h"
 
 // DATE$ = and TIME$ =, as on the PicoMite and the CMM2 V8, set the clock
@@ -86,6 +89,12 @@ static void clock_set(struct tm *tm, int64_t clock_ns, bool keep_fraction, const
     mmtime_move_clock_ns(SECONDS_TO_NANOSECONDS(wanted_s) + fraction_ns - clock_ns);
 }
 
+static bool day_exists(int day, int month, int year) {
+    static const int days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    const bool leap = year % 400 == 0 || (year % 4 == 0 && year % 100 != 0);
+    return day >= 1 && day <= days[month - 1] + (month == 2 && leap);
+}
+
 /** DATE$ = "dd-mm-yy[yy]" or "yyyy-mm-dd", with - or / between. */
 void cmd_date(void) {
     const char *arg = getCstring(clock_value());
@@ -103,9 +112,7 @@ void cmd_date(void) {
     if (yy >= 0 && yy < 100) yy += 2000;
     if (yy < 1900 || yy > 9999) error_throw_legacy("Year is not valid");
     if (mm < 1 || mm > 12) error_throw_legacy("Month is not valid");
-    static const int days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-    const bool leap = yy % 400 == 0 || (yy % 4 == 0 && yy % 100 != 0);
-    if (dd < 1 || dd > days[mm - 1] + (mm == 2 && leap)) error_throw_legacy("Day is invalid");
+    if (!day_exists(dd, mm, yy)) error_throw_legacy("Day is invalid");
 
     const int64_t clock_ns = mmtime_clock_ns();
     const time_t now = (time_t) NANOSECONDS_TO_SECONDS(clock_ns);
@@ -151,4 +158,62 @@ void cmd_time(void) {
     tm.tm_min = m;
     tm.tm_sec = sec;
     clock_set(&tm, clock_ns, false, "Invalid time");
+}
+
+/** Two digits at p, or -1. */
+static int two_digits(const char *p) {
+    return isdigit((unsigned char) p[0]) && isdigit((unsigned char) p[1])
+            ? (p[0] - '0') * 10 + p[1] - '0' : -1;
+}
+
+/** RTC SETTIME "dd/mm/yy[yy] hh:mm[:ss]", or year, month, day, hour, minute, second. */
+static void rtc_settime(const char *p) {
+    int year, month, day, hour, minute, second = 0;
+    getargs(&p, 11, DELIM_COMMA);
+    if (argc == 1) {
+        const char *s = getCstring(argv[0]);
+        const size_t length = strlen(s);
+        // Where the time starts tells a year of two digits from one of four.
+        const size_t hh = length >= 16 && s[13] == ':' ? 11 : 9;
+        if (length < hh + 5 || (s[2] != '/' && s[2] != '-') || s[hh + 2] != ':') {
+            error_throw_legacy("Date/time format");
+        }
+        day = two_digits(s);
+        month = two_digits(s + 3);
+        year = two_digits(s + hh - 3);
+        hour = two_digits(s + hh);
+        minute = two_digits(s + hh + 3);
+        if (s[hh + 5] == ':') second = two_digits(s + hh + 6);
+    } else {
+        if (argc != 11) ERROR_ARGUMENT_COUNT;
+        year = getint(argv[0], 0, 2099) % 100;
+        month = getint(argv[2], 1, 12);
+        day = getint(argv[4], 1, 31);
+        hour = getint(argv[6], 0, 23);
+        minute = getint(argv[8], 0, 59);
+        second = getint(argv[10], 0, 59);
+    }
+    if (year < 0 || month < 1 || month > 12 || !day_exists(day, month, year + 2000) || hour < 0 || hour > 23
+            || minute < 0 || minute > 59 || second < 0 || second > 59) {
+        error_throw_legacy("Date/time format");
+    }
+    struct tm tm = { .tm_year = year + 100, .tm_mon = month - 1, .tm_mday = day,
+                     .tm_hour = hour, .tm_min = minute, .tm_sec = second };
+    clock_set(&tm, mmtime_clock_ns(), false, "Invalid time");
+    mmtime_rtc_store();
+}
+
+// RTC, the PicoMite's clock chip: here it is the computer's clock. SETTIME
+// leaves that one alone, as DATE$ = does, and is kept until MMBasic ends. The
+// chip's registers (GETREG, SETREG) do not exist here.
+void cmd_rtc(void) {
+    const char *p;
+    if ((p = checkstring(cmdline, "GETTIME"))) {
+        if (!parse_is_end(p)) ERROR_SYNTAX;
+        mmtime_rtc_load();
+    } else if ((p = checkstring(cmdline, "SETTIME"))) {
+        rtc_settime(p);
+    } else {
+        ERROR_NOT_SUPPORTED_ON_PLATFORM;
+    }
 }

@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/interrupt.h"
 #include "../common/mmtime.h"
 #include "../core/thread.h"
+#include "cmd_pause.h"
 
 static void cmd_pause_in_interrupt(int64_t duration_ns) {
     int64_t wakeup = mmtime_now_ns() + duration_ns;
@@ -94,9 +95,12 @@ static void cmd_pause_in_main_program(int64_t duration_ns) {
 void cmd_pause(void) {
     thread_resume_statement();
     int64_t duration_ns = (int64_t) (getnumber(cmdline) * 1000000.0);
-    if (duration_ns < 0) {
-        ERROR_NUMBER_OUT_OF_BOUNDS;
-    } else if (duration_ns < 50000) {
+    if (duration_ns < 0) ERROR_NUMBER_OUT_OF_BOUNDS;
+    pause_for_ns(duration_ns);
+}
+
+void pause_for_ns(int64_t duration_ns) {
+    if (duration_ns < 50000) {
         // Do nothing.
     } else if (duration_ns < 1500000) {
         // If less than 1.5ms do the pause right now and exit.
