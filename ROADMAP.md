@@ -110,10 +110,15 @@ Language features both machines have and a program may use anywhere.
 - [x] Help with topics: `mmbasic --help`. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
 - [x] Experimental programs for Linux to download, for Intel and AMD processors and for 64-bit ARM. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
 
-## Still to come from version 8
+## 0.9.3: the network, voices, and help when you start it
 
-- [ ] The network: the `WEB` commands.
-- [ ] GIF images opened from the file manager.
+- [x] A mistake on the command line is explained, with what is possible. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
+- [x] `mmbasic --status` shows what is set, and `--help` has more topics. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
+- [x] The network: the `WEB` commands. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
+- [x] `PLAY TTS` in six languages. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
+- [x] A GPS receiver on a serial port, and `STAR`. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
+- [x] `CPU`, `WATCHDOG` and `RTC`. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
+- [x] GIF images opened from the file manager. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
 
 ## 1.0: MMBasic version 8
 
