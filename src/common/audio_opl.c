@@ -550,6 +550,7 @@ static void set_controller(int channel, int controller, int value) {
             c->expression = 127;
             c->bend = MIDI_BEND_CENTRE;
             c->sustain = false;
+            stop_channel(channel, true);  // what the pedal held; fixed in CMM2 8.00.00RC7 1fa3071
             set_channel_level(channel);
             break;
         default:
