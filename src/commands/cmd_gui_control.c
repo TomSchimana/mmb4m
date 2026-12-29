@@ -548,7 +548,11 @@ void cmd_ctrlval(void) {
             const char *text = getCstring(cmdline);
             c = still_there(n, type);
             strcpy(c->format, text);
-            memset(c->text, ' ', strlen(c->text));
+            // fixed in CMM2 8.00.00RC7 76a3e1c: the line splits stay, so every line goes
+            int lines = 1;
+            for (char *t = c->text; *t; ++t) {
+                if (*t != '~' || ++lines > GUI_CAPTION_LINES) *t = ' ';
+            }
             gui_update(n);
             strcpy(c->text, c->format);
             break;

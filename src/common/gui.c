@@ -70,7 +70,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define DISABLED     -55
 
 #define CAPTION_SHIFT  2  // of a button that is down
-#define MAX_LINES  10     // of a caption
+#define MAX_LINES  GUI_CAPTION_LINES
 
 #define LIST_NOTHING     -1
 #define LIST_OPENING     -2  // the touch that opened it is still held

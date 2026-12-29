@@ -59,6 +59,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define GUI_MAX_PAGES  32
 #define GUI_SIDE_WIDTH  4  // of a button, and the smallest control
 #define GUI_UNITS_SIZE  32
+#define GUI_CAPTION_LINES  10  // the last one holds the rest
 
 typedef enum {
     kGuiNone = 0,
