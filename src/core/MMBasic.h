@@ -281,6 +281,7 @@ MMFLOAT getnumber(const char *p);
 MMINTEGER getinteger(const char *p);
 MMINTEGER getint(const char *p, MMINTEGER min, MMINTEGER max);
 char *getstring(const char *p);
+#define TOKENISE_PROMPT  2  // for tokenise(): a line typed at the prompt
 void tokenise(int console);
 void ExecuteProgram(const char *);
 void SaveProgramToFlash(char *pm, int msg);

@@ -410,6 +410,7 @@ void longjmp_handler(int jmp_state) {
 /**
  * An expression typed on its own at the prompt is version 8's CALC, one that starts with an operator
  * goes on from the last answer: "2 + 3", then "* 4". "*name" stays RUN, also for a file called "4".
+ * What starts with a name, and what follows a colon, is left to tokenise().
  */
 static MmResult prompt_implied_calc(char *input) {
     const char *p = input;
@@ -752,7 +753,7 @@ int main(int argc, char *argv[]) {
         }
 
         if (!*inpbuf) continue;  // ignore an empty line
-        tokenise(true);          // turn into executable code
+        tokenise(end_command ? true : TOKENISE_PROMPT);  // turn into executable code
         if (*tknbuf == T_LINENBR)  // don't let someone use line numbers at the prompt
             tknbuf[0] = tknbuf[1] = tknbuf[2] = ' '; // convert the line number into spaces
         CurrentLinePtr = NULL;  // do not use the line number in error reporting

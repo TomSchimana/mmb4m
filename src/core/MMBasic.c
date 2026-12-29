@@ -1222,6 +1222,56 @@ static char tokenise_ascii(char c) {
     return (c < ' ' || c == 0x7f) ? ' ' : c;
 }
 
+// Does an expression begin at p with a function, or with NOT or INV? "PI = 3" does not count.
+static bool starts_with_function(const char *p) {
+    if (checkstring(p, "NOT") || checkstring(p, "INV")) return true;
+    for (int i = 0; i < tokentbl_size - 1; i++) {
+        if (!(tokentbl[i].type & (T_FUN | T_FNA)) || !keyword_on_device(tokentbl[i].devices)) continue;
+        const char *tp = tokentbl[i].name, *tp2 = p;
+        while (toupper(*tp2) == toupper(*tp) && *tp != 0) {
+            tp++; tp2++;
+            if (*tp == '(') skipspace(tp2);
+        }
+        if (*tp != 0 || (isnameend(*(tp - 1)) && isnamechar(*tp2))) continue;
+        skipspace(tp2);
+        return *tp2 != '=' || !(tokentbl[i].type & T_FNA);
+    }
+    return false;
+}
+
+// Is there an operator at p, which goes on from what stands before it?
+static bool starts_with_operator(const char *p) {
+    if (strncmp(p, "/*", 2) == 0 || strncmp(p, "*/", 2) == 0) return false;
+    return (*p && strchr("+-*/\\^<>", *p)) || checkstring(p, "MOD") || checkstring(p, "AND")
+            || checkstring(p, "OR") || checkstring(p, "XOR");
+}
+
+// Is the name at p a SUB of the program? One of these is called, whatever follows its name.
+static bool names_sub(const char *p) {
+    const int i = FindSubFun(p, kSub | kFunction);
+    return i >= 0 && funtbl[i].type == kSub;
+}
+
+// Is there nothing but a number at p, up to the end of the statement or an ELSE? THEN and ELSE jump to it.
+static bool is_line_number(const char *p) {
+    if (!isdigit(*p)) return false;
+    while (isdigit(*p)) p++;
+    skipspace(p);
+    return *p == '\0' || *p == ':' || *p == '\'' || checkstring(p, "ELSE");
+}
+
+// Writes the CALC an expression at the prompt stands for, and MM.ANSWER if it goes on from the last one.
+// What is left of the line, at p, needs up to two bytes a character without a CALC of its own.
+static void implied_calc(char **op, const char *p, bool goes_on) {
+    if (*op + 2 * strlen(p) > tknbuf + TKNBUF_SIZE - 32) ERROR_STRING_TOO_LONG;
+    commandtbl_encode(op, commandtbl_get("Calc"));
+    if (goes_on) {
+        memcpy(*op, "MM.ANSWER", 9);
+        *op += 9;
+    }
+}
+
+
 void tokenise(int console) {
     char *p, *op;
     int i;
@@ -1263,6 +1313,7 @@ void tokenise(int console) {
     // process the rest of the line
     firstnonwhite = true;
     labelvalid = true;
+    bool after_then = false;                                        // the statement follows a THEN or ELSE
     while(*p) {
 
         // just copy a space
@@ -1303,6 +1354,7 @@ void tokenise(int console) {
                 p++;
             }
             firstnonwhite = true;
+            after_then = false;
             continue;
         }
 
@@ -1315,6 +1367,16 @@ void tokenise(int console) {
             firstnonwhite = false;
             labelvalid = false;
             continue;
+        }
+
+        // An expression at the prompt is CALC, as in PicoMite core/MMBasic.c tokenise(); main.c sees to one at
+        // the start of the line that has no name there.
+        if (firstnonwhite && console == TOKENISE_PROMPT) {
+            const bool goes_on = !isnamestart(*p) && starts_with_operator(p);
+            if (goes_on || (isdigit(*p) && !(after_then && is_line_number(p))) || *p == '(' || (*p == '.' && isdigit(p[1]))) {
+                implied_calc(&op, p, goes_on);
+                firstnonwhite = labelvalid = false;
+            }
         }
 
         // not whitespace or string or comment - try a number
@@ -1406,6 +1468,12 @@ void tokenise(int console) {
                     continue;
                 }
             }
+
+            if (console == TOKENISE_PROMPT && isnamestart(*p) && starts_with_function(p) && !names_sub(p)) {
+                implied_calc(&op, p, false);
+                firstnonwhite = labelvalid = false;
+                continue;
+            }
         } else {
             // >>> is the Colour Maximite 2's shift right keeping the sign. It is
             // read here, ahead of the table search that would take it for >>.
@@ -1438,7 +1506,7 @@ void tokenise(int console) {
 //                    p++;                                          // skip over it (llist will restore the space)
 //                }
                 if (funtok == tokenTHEN || funtok == tokenELSE)
-                    firstnonwhite = true;                           // a command is valid after a THEN or ELSE
+                    firstnonwhite = after_then = true;              // a command is valid after a THEN or ELSE
                 else
                     firstnonwhite = false;
                 continue;
@@ -1453,6 +1521,8 @@ void tokenise(int console) {
                 skipspace(tp);
                 if (*tp == '=') {
                     commandtbl_encode(&op, cmdLET);
+                } else if (console == TOKENISE_PROMPT && starts_with_operator(tp) && !names_sub(p)) {
+                    implied_calc(&op, p, false);  // a SUB is called: "show -1, 2" is no expression
                 }
             }
             while(isnamechar(*p)) *op++ = *p++;                     // copy the variable name
