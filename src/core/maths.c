@@ -227,7 +227,20 @@ void PIntHComma(int64_t n) {
 
 void cmd_SensorFusion(char *passcmdline);
 
-void MadgwickQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MMFLOAT gy, MMFLOAT gz, MMFLOAT mx, MMFLOAT my, MMFLOAT mz, MMFLOAT beta, MMFLOAT deltat, MMFLOAT *pitch, MMFLOAT *yaw, MMFLOAT *roll)
+// Normalised in place too, as the angles are made from these; from UKTailwind/CMM2V1.5 StoreQuaternion().
+static void store_quaternion(MMFLOAT *q1, MMFLOAT *q2, MMFLOAT *q3, MMFLOAT *q4) {
+    MMFLOAT norm = sqrt(*q1 * *q1 + *q2 * *q2 + *q3 * *q3 + *q4 * *q4);
+    if (norm == 0.0 || !isfinite(norm)) {  // diverged: from the start again
+        *q1 = norm = 1.0;
+        *q2 = *q3 = *q4 = 0.0;
+    }
+    q[0] = *q1 /= norm;
+    q[1] = *q2 /= norm;
+    q[2] = *q3 /= norm;
+    q[3] = *q4 /= norm;
+}
+
+void MadgwickQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MMFLOAT gy, MMFLOAT gz, MMFLOAT mx, MMFLOAT my, MMFLOAT mz, MMFLOAT beta, MMFLOAT deltat, bool usemag, MMFLOAT *pitch, MMFLOAT *yaw, MMFLOAT *roll)
         {
             MMFLOAT q1 = q[0], q2 = q[1], q3 = q[2], q4 = q[3];   // short name local variable for readability
             MMFLOAT norm;
@@ -267,6 +280,7 @@ void MadgwickQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MM
             ay *= norm;
             az *= norm;
 
+            if (usemag) {
             // Normalise magnetometer measurement
             norm = sqrt(mx * mx + my * my + mz * mz);
             if (norm == 0.0) return; // handle NaN
@@ -292,6 +306,15 @@ void MadgwickQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MM
             s2 = _2q4 * (2.0 * q2q4 - _2q1q3 - ax) + _2q1 * (2.0 * q1q2 + _2q3q4 - ay) - 4.0 * q2 * (1.0 - 2.0 * q2q2 - 2.0 * q3q3 - az) + _2bz * q4 * (_2bx * (0.5 - q3q3 - q4q4) + _2bz * (q2q4 - q1q3) - mx) + (_2bx * q3 + _2bz * q1) * (_2bx * (q2q3 - q1q4) + _2bz * (q1q2 + q3q4) - my) + (_2bx * q4 - _4bz * q2) * (_2bx * (q1q3 + q2q4) + _2bz * (0.5 - q2q2 - q3q3) - mz);
             s3 = -_2q1 * (2.0 * q2q4 - _2q1q3 - ax) + _2q4 * (2.0 * q1q2 + _2q3q4 - ay) - 4.0 * q3 * (1.0 - 2.0 * q2q2 - 2.0 * q3q3 - az) + (-_4bx * q3 - _2bz * q1) * (_2bx * (0.5 - q3q3 - q4q4) + _2bz * (q2q4 - q1q3) - mx) + (_2bx * q2 + _2bz * q4) * (_2bx * (q2q3 - q1q4) + _2bz * (q1q2 + q3q4) - my) + (_2bx * q1 - _4bz * q3) * (_2bx * (q1q3 + q2q4) + _2bz * (0.5 - q2q2 - q3q3) - mz);
             s4 = _2q2 * (2.0 * q2q4 - _2q1q3 - ax) + _2q3 * (2.0 * q1q2 + _2q3q4 - ay) + (-_4bx * q4 + _2bz * q2) * (_2bx * (0.5 - q3q3 - q4q4) + _2bz * (q2q4 - q1q3) - mx) + (-_2bx * q1 + _2bz * q3) * (_2bx * (q2q3 - q1q4) + _2bz * (q1q2 + q3q4) - my) + _2bx * q2 * (_2bx * (q1q3 + q2q4) + _2bz * (0.5 - q2q2 - q3q3) - mz);
+            } else {
+                // The accelerometer alone, as in PicoMite and CMM2 8.00.00RC7.
+                const MMFLOAT _4q1 = 4.0 * q1, _4q2 = 4.0 * q2, _4q3 = 4.0 * q3;
+                const MMFLOAT _8q2 = 8.0 * q2, _8q3 = 8.0 * q3;
+                s1 = _4q1 * q3q3 + _2q3 * ax + _4q1 * q2q2 - _2q2 * ay;
+                s2 = _4q2 * q4q4 - _2q4 * ax + 4.0 * q1q1 * q2 - _2q1 * ay - _4q2 + _8q2 * q2q2 + _8q2 * q3q3 + _4q2 * az;
+                s3 = 4.0 * q1q1 * q3 + _2q1 * ax + _4q3 * q4q4 - _2q4 * ay - _4q3 + _8q3 * q2q2 + _8q3 * q3q3 + _4q3 * az;
+                s4 = 4.0 * q2q2 * q4 - _2q2 * ax + 4.0 * q3q3 * q4 - _2q3 * ay;
+            }
             norm = sqrt(s1 * s1 + s2 * s2 + s3 * s3 + s4 * s4);    // normalise step magnitude
             // fixed in PicoMite ee680d4
             if (norm != 0.0) {  // 0 at rest: no correction, and 1/0 would make q[] NaN for good
@@ -313,12 +336,7 @@ void MadgwickQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MM
             q2 += qDot2 * deltat;
             q3 += qDot3 * deltat;
             q4 += qDot4 * deltat;
-            norm = sqrt(q1 * q1 + q2 * q2 + q3 * q3 + q4 * q4);    // normalise quaternion
-            norm = 1.0/norm;
-            q[0] = q1 * norm;
-            q[1] = q2 * norm;
-            q[2] = q3 * norm;
-            q[3] = q4 * norm;
+            store_quaternion(&q1, &q2, &q3, &q4);
 
             MMFLOAT ysqr = q3 * q3;
 
@@ -341,13 +359,13 @@ void MadgwickQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MM
             *yaw = atan2(t3, t4) * ANGLE_CONVERSION;
 
 }
-void MahonyQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MMFLOAT gy, MMFLOAT gz, MMFLOAT mx, MMFLOAT my, MMFLOAT mz, MMFLOAT Ki, MMFLOAT Kp, MMFLOAT deltat, MMFLOAT *yaw, MMFLOAT *pitch, MMFLOAT *roll)        {
+void MahonyQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MMFLOAT gy, MMFLOAT gz, MMFLOAT mx, MMFLOAT my, MMFLOAT mz, MMFLOAT Ki, MMFLOAT Kp, MMFLOAT deltat, bool usemag, MMFLOAT *yaw, MMFLOAT *pitch, MMFLOAT *roll)        {
             MMFLOAT q1 = q[0], q2 = q[1], q3 = q[2], q4 = q[3];   // short name local variable for readability
             MMFLOAT norm;
             MMFLOAT hx, hy, bx, bz;
             MMFLOAT vx, vy, vz, wx, wy, wz;
             MMFLOAT ex, ey, ez;
-            MMFLOAT pa, pb, pc;
+            MMFLOAT p1, pa, pb, pc;
 
             // Auxiliary variables to avoid repeated arithmetic
             MMFLOAT q1q1 = q1 * q1;
@@ -369,6 +387,15 @@ void MahonyQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MMFL
             ay *= norm;
             az *= norm;
 
+            // Estimated direction of gravity, and its error against the measured one
+            vx = 2.0 * (q2q4 - q1q3);
+            vy = 2.0 * (q1q2 + q3q4);
+            vz = q1q1 - q2q2 - q3q3 + q4q4;
+            ex = (ay * vz - az * vy);
+            ey = (az * vx - ax * vz);
+            ez = (ax * vy - ay * vx);
+
+            if (usemag) {
             // Normalise magnetometer measurement
             norm = sqrt(mx * mx + my * my + mz * mz);
             if (norm == 0.0) return; // handle NaN
@@ -383,18 +410,15 @@ void MahonyQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MMFL
             bx = sqrt((hx * hx) + (hy * hy));
             bz = 2.0 * mx * (q2q4 - q1q3) + 2.0 * my * (q3q4 + q1q2) + 2.0 * mz * (0.5 - q2q2 - q3q3);
 
-            // Estimated direction of gravity and magnetic field
-            vx = 2.0 * (q2q4 - q1q3);
-            vy = 2.0 * (q1q2 + q3q4);
-            vz = q1q1 - q2q2 - q3q3 + q4q4;
+            // Estimated direction of the magnetic field
             wx = 2.0 * bx * (0.5 - q3q3 - q4q4) + 2.0 * bz * (q2q4 - q1q3);
             wy = 2.0 * bx * (q2q3 - q1q4) + 2.0 * bz * (q1q2 + q3q4);
             wz = 2.0 * bx * (q1q3 + q2q4) + 2.0 * bz * (0.5 - q2q2 - q3q3);
 
-            // Error is cross product between estimated direction and measured direction of gravity
-            ex = (ay * vz - az * vy) + (my * wz - mz * wy);
-            ey = (az * vx - ax * vz) + (mz * wx - mx * wz);
-            ez = (ax * vy - ay * vx) + (mx * wy - my * wx);
+            ex += (my * wz - mz * wy);
+            ey += (mz * wx - mx * wz);
+            ez += (mx * wy - my * wx);
+            }
             if (Ki > 0.0)
             {
                 eInt[0] += ex;      // accumulate integral error
@@ -414,21 +438,17 @@ void MahonyQuaternionUpdate(MMFLOAT ax, MMFLOAT ay, MMFLOAT az, MMFLOAT gx, MMFL
             gz = gz + Kp * ez + Ki * eInt[2];
 
             // Integrate rate of change of quaternion
+            // fixed in CMM2 8.00.00RC7 ee1341a: all four from the old ones
+            p1 = q1;
             pa = q2;
             pb = q3;
             pc = q4;
-            q1 = q1 + (-q2 * gx - q3 * gy - q4 * gz) * (0.5 * deltat);
-            q2 = pa + (q1 * gx + pb * gz - pc * gy) * (0.5 * deltat);
-            q3 = pb + (q1 * gy - pa * gz + pc * gx) * (0.5 * deltat);
-            q4 = pc + (q1 * gz + pa * gy - pb * gx) * (0.5 * deltat);
+            q1 = p1 + (-pa * gx - pb * gy - pc * gz) * (0.5 * deltat);
+            q2 = pa + (p1 * gx + pb * gz - pc * gy) * (0.5 * deltat);
+            q3 = pb + (p1 * gy - pa * gz + pc * gx) * (0.5 * deltat);
+            q4 = pc + (p1 * gz + pa * gy - pb * gx) * (0.5 * deltat);
 
-            // Normalise quaternion
-            norm = sqrt(q1 * q1 + q2 * q2 + q3 * q3 + q4 * q4);
-            norm = 1.0 / norm;
-            q[0] = q1 * norm;
-            q[1] = q2 * norm;
-            q[2] = q3 * norm;
-            q[3] = q4 * norm;
+            store_quaternion(&q1, &q2, &q3, &q4);
             MMFLOAT ysqr = q3 * q3;
 
 
@@ -3515,9 +3535,11 @@ void cmd_SensorFusion(char *passcmdline){
         gx=getnumber(argv[6])/ANGLE_CONVERSION;  // the gyro in radians/s under any OPTION ANGLE
         gy=getnumber(argv[8])/ANGLE_CONVERSION;
         gz=getnumber(argv[10])/ANGLE_CONVERSION;
-        mx=getnumber(argv[12]);
-        my=getnumber(argv[14]);
-        mz=getnumber(argv[16]);
+        // Without a magnetometer its values are left out.
+        const bool usemag = *argv[12];
+        mx = usemag ? getnumber(argv[12]) : 0.0;
+        my = *argv[14] ? getnumber(argv[14]) : 0.0;
+        mz = *argv[16] ? getnumber(argv[16]) : 0.0;
         pitch = findvar(argv[18], V_FIND);
         if(!(vartbl[VarIndex].type & T_NBR)) error_throw_legacy("Invalid variable");
         roll = findvar(argv[20], V_FIND);
@@ -3527,7 +3549,7 @@ void cmd_SensorFusion(char *passcmdline){
         beta = 0.5;
         if(argc == 25) beta=getnumber(argv[24]);
         t=sensorfusion_seconds();
-        MadgwickQuaternionUpdate(ax, ay, az, gx, gy, gz, mx, my, mz, beta, t, pitch, yaw, roll);
+        MadgwickQuaternionUpdate(ax, ay, az, gx, gy, gz, mx, my, mz, beta, t, usemag, pitch, yaw, roll);
         return;
     }
     if((p = checkstring( passcmdline,  "MAHONY")) != NULL) {
@@ -3544,9 +3566,11 @@ void cmd_SensorFusion(char *passcmdline){
         gx=getnumber(argv[6])/ANGLE_CONVERSION;  // the gyro in radians/s under any OPTION ANGLE
         gy=getnumber(argv[8])/ANGLE_CONVERSION;
         gz=getnumber(argv[10])/ANGLE_CONVERSION;
-        mx=getnumber(argv[12]);
-        my=getnumber(argv[14]);
-        mz=getnumber(argv[16]);
+        // Without a magnetometer its values are left out.
+        const bool usemag = *argv[12];
+        mx = usemag ? getnumber(argv[12]) : 0.0;
+        my = *argv[14] ? getnumber(argv[14]) : 0.0;
+        mz = *argv[16] ? getnumber(argv[16]) : 0.0;
         pitch = findvar(argv[18], V_FIND);
         if(!(vartbl[VarIndex].type & T_NBR)) error_throw_legacy("Invalid variable");
         roll = findvar(argv[20], V_FIND);
@@ -3557,7 +3581,7 @@ void cmd_SensorFusion(char *passcmdline){
         if(argc >= 25)Kp=getnumber(argv[24]);
         if(argc == 27)Ki=getnumber(argv[26]);
         t=sensorfusion_seconds();
-        MahonyQuaternionUpdate(ax, ay, az, gx, gy, gz, mx, my, mz, Ki, Kp, t, yaw, pitch, roll) ;
+        MahonyQuaternionUpdate(ax, ay, az, gx, gy, gz, mx, my, mz, Ki, Kp, t, usemag, yaw, pitch, roll) ;
         return;
     }
     error_throw_legacy("Invalid command");
