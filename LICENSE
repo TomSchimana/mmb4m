@@ -26,7 +26,13 @@ Thomas Hugo Williams as MMB4L, https://github.com/thwill1000/mmb4l. MMB4L was
 derived with permission from MMBasic for DOS and takes code and ideas from the
 PicoMite, PicoMite VGA, Colour Maximite 2 and Windows versions.
 
-The last line above is this port's, and it is an addition to the startup banner
+Many commands of version 8 follow Peter Mather's code for the PicoMite and the
+Colour Maximite 2, https://github.com/UKTailwind, which is under the same five
+conditions. The Colour Maximite 2's code and the threads of both are
+
+  Copyright 2011-2026 Geoff Graham, Peter Mather and Gerry Allardice
+
+Thomas Schimana's line is this port's, and it is an addition to the startup banner
 rather than a replacement, which clause 4 of licenses/MMB4L/LICENSE.MMBasic
 allows. The original message stays. What this port changes is the macOS build
 target, PATH_MAX from the macOS header, the baud rates macOS termios does not
@@ -46,21 +52,33 @@ Compiled into the released binaries, each under its own licence:
   uPNG by Sean Middleditch and Lode Vandevenne        zlib
   TooJpeg by Stephan Brumme                           zlib
   tiny-AES-c by kokke                                 public domain
-  dr_flac, dr_mp3, dr_wav by David Reid               public domain or MIT-0
+  dr_flac, dr_mp3 and dr_wav by David Reid            public domain or MIT-0
   picojpeg by Rich Geldreich                          public domain
   HxCMOD player by Jean-François Del Nero             free to use
+  SAM, Software Automatic Mouth, see better-sam       Unlicense
+  PicoTTS by SVOX AG, the other voices of PLAY TTS    Apache 2.0
+  Peter Mather's side of PicoTTS                      MIT
+  Fonts from Rinky-Dink Electronics                   public domain
 
-Their texts are in the files under src/, and all together in LICENSES.txt beside
-the binary in each released archive.
+SAM is a program from 1982 by Don't Ask Software, now SoftVoice, Inc. It is here
+as in the Colour Maximite 2, under the Unlicense, as https://github.com/Imrane03/better-sam.
+
+SQL uses the SQLite library of your system, https://sqlite.org, public domain. It
+is not part of MMB4M.
+
+The voices of PLAY TTS in tts/, a download of their own, are from PicoTTS by SVOX
+AG, under Apache 2.0, see tts/LICENSE.txt.
+
+The texts of the others are in the files under src/, and all together in
+LICENSES.txt beside the binary in each released archive.
 
 
 Two clauses that matter to a port
 ---------------------------------
 
 Clause 4: the name "MMBasic" is used when referring to the interpreter, and the
-original copyright message is displayed on the console at startup. These two are
-also the conditions under which Geoff Graham gave permission for this port, in
-correspondence of 2026-08-25.
+original copyright message is displayed on the console at startup. This port
+does both.
 
 Clause 5: advertising material mentioning features or use of this software must
 acknowledge that it includes software developed by Geoff Graham, Peter Mather and
