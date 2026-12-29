@@ -77,6 +77,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../commands/cmd_ray.h"
 #include "../commands/cmd_tilemap.h"
 #include "../common/audio.h"
+#include "../common/audio_speech.h"
 #include "../common/cstring.h"
 #include "../common/console.h"
 #include "../common/display.h"
@@ -3097,6 +3098,7 @@ MmResult ClearRuntime(void) {
     sql_close();
     ON_FAILURE_RETURN(gamepad_term());
     ON_FAILURE_RETURN(audio_term());
+    audio_speech_close();  // the voice chosen too
     ON_FAILURE_RETURN(gpio_term());
     ClearStack();
     mmb_options.explicit_type = false;

@@ -57,6 +57,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "audio_opl.h"
 #include "audio_tables.h"
 #include "cstring.h"
+#include "audio_speech.h"
 #include "display.h"
 #include "error.h"
 #include "events.h"
@@ -102,7 +103,9 @@ typedef enum {
     P_MOD,
     P_PAUSE_MOD,
     P_PAUSE_FLAC,
-    P_TTS,
+    P_TTS,     // SAM
+    P_SPEECH,  // a voice of PicoTTS
+    P_PAUSE_SPEECH,
     P_DAC,
     P_PAUSE_MP3,
     P_ARRAY,
@@ -417,6 +420,7 @@ static bool audio_is_sounding(void) {
         case P_MP3:
         case P_MOD:
         case P_TTS:
+        case P_SPEECH:
         case P_ARRAY:
         case P_SAMPLE:
         case P_BBC:
@@ -459,6 +463,7 @@ MmResult audio_stop() {
     audio_free_mod_buf();
     audio_bbc_reset();
     audio_opl_stop();
+    audio_speech_stop();
     for (int snd = 0; snd < MAXSOUNDS; ++snd) {
         for (int channel = LEFT_CHANNEL; channel <= RIGHT_CHANNEL; ++channel) {
             audio_phase_m[channel][snd] = 0.0f;
@@ -493,6 +498,7 @@ MmResult audio_term() {
     }
     audio_fade_pos = FADE_FRAMES;
     audio_bbc_clear();
+    audio_speech_free();
     audio_initialised = false;
     return result;
 }
@@ -619,6 +625,12 @@ static float audio_callback_sound(int channel) {
 
 /** Makes the next frame of what is playing. */
 static void audio_render_frame(float frame[2]) {
+    if (audio_state == P_SPEECH) {
+        audio_speech_frame(frame);
+        for (int c = LEFT_CHANNEL; c <= RIGHT_CHANNEL; ++c) frame[c] *= audio_filter_volume[c];
+        return;
+    }
+
     if (audio_state == P_ARRAY || audio_state == P_TTS || audio_state == P_SAMPLE
         || audio_state == P_BBC || audio_state == P_OPL) {
         const bool more = audio_state == P_ARRAY    ? audio_array_frame(frame)
@@ -676,6 +688,7 @@ static void audio_callback(void *userdata, Uint8 *stream, int len) {
 
     float *fstream = (float *) stream;
     const int num_frames = len / (2 * (int) sizeof(float));
+    if (audio_state == P_SPEECH) audio_speech_fill(AUDIO_SAMPLE_RATE);
 
     for (int frame = 0; frame < num_frames; ++frame) {
         float *out = &fstream[frame * 2];
@@ -753,6 +766,9 @@ MmResult audio_pause() {
             break;
         case P_MP3:
             audio_state = P_PAUSE_MP3;
+            break;
+        case P_SPEECH:
+            audio_state = P_PAUSE_SPEECH;
             break;
         case P_ARRAY:
             audio_state = P_PAUSE_ARRAY;
@@ -1342,6 +1358,42 @@ MmResult audio_play_speech(const int16_t *samples, size_t count, float rate, con
     return result;
 }
 
+MmResult audio_speak(const char *text, size_t length, const char *interrupt) {
+    ON_FAILURE_RETURN(audio_init());
+
+    MmResult result = kOk;
+    LOCK_AUDIO("audio_speak");
+
+    const bool speaking = audio_state == P_SPEECH || audio_state == P_PAUSE_SPEECH;
+    if (!speaking && audio_state != P_NOTHING) result = kAudioInUse;
+    if (SUCCEEDED(result) && !speaking) {
+        // Not the interrupt of a sound that has ended.
+        if (!interrupt_pending(kInterruptAudio1)) interrupt_disable(kInterruptAudio1);
+        result = audio_configure(AUDIO_SAMPLE_RATE, 2);
+    }
+    if (SUCCEEDED(result)) result = audio_speech_add(text, length, interrupt);
+    if (SUCCEEDED(result) && !speaking) audio_state = P_SPEECH;
+
+    UNLOCK_AUDIO("audio_speak");
+    return result;
+}
+
+MmResult audio_speak_with(const char *name, int speed, int pitch) {
+    ON_FAILURE_RETURN(audio_init());
+    LOCK_AUDIO("audio_speak_with");
+    MmResult result = audio_speech_set_voice(name, speed, pitch);
+    UNLOCK_AUDIO("audio_speak_with");
+    return result;
+}
+
+MmResult audio_speak_close(void) {
+    LOCK_AUDIO("audio_speak_close");
+    if (audio_state == P_SPEECH || audio_state == P_PAUSE_SPEECH) (void) audio_stop();
+    audio_speech_close();
+    UNLOCK_AUDIO("audio_speak_close");
+    return kOk;
+}
+
 MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length,
                            const float frequency[2], const AudioEnvelope envelope[2],
                            const char *interrupt) {
@@ -1590,6 +1642,9 @@ MmResult audio_resume() {
         case P_PAUSE_MP3:
             audio_state = P_MP3;
             break;
+        case P_PAUSE_SPEECH:
+            audio_state = P_SPEECH;
+            break;
         case P_PAUSE_ARRAY:
             audio_state = P_ARRAY;
             break;
@@ -1659,6 +1714,10 @@ MmResult audio_background_tasks() {
                 interrupt_fire(kInterruptAudio1);
                 (void) audio_stop();
             }
+            SDL_UnlockAudio();
+            return kOk;
+        case P_SPEECH:
+            if (!audio_speech_tasks()) (void) audio_stop();
             SDL_UnlockAudio();
             return kOk;
         case P_ARRAY:
@@ -1796,7 +1855,9 @@ const char *audio_state_name(void) {
         case P_PAUSE_MP3:   return "PAUSED MP3";
         case P_MOD:         return "MOD";
         case P_PAUSE_MOD:   return "PAUSED MOD";
-        case P_TTS:         return "TTS";
+        case P_TTS:
+        case P_SPEECH:      return "TTS";
+        case P_PAUSE_SPEECH: return "PAUSED TTS";
         case P_ARRAY:       return "ARRAY";
         case P_PAUSE_ARRAY: return "PAUSED ARRAY";
         case P_SAMPLE:      return "SAMPLE";

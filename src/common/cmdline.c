@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <ctype.h>
 #include <unistd.h>
 
+#include "audio_speech.h"
 #include "cmdline.h"
 #include "cstring.h"
 #include "error.h"
@@ -60,6 +61,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "path.h"
 #include "utility.h"
 #include "../Version.h"
+#include "../third_party/picotts/speech.h"
 
 #if defined(__APPLE__)
 #define MM_HELP_HOST "MacOS (MMB4M)"
@@ -485,6 +487,29 @@ static void help_tips(void) {
 #endif
 }
 
+static void help_voices(void) {
+    help_text("PLAY TTS speaks English with the voice of SAM. It speaks six languages with the\n"
+              "voices of PicoTTS, as the Colour Maximite 2 does. You get them once:\n");
+    help_heading("Where they are");
+    help_text("  " SPEECH_VOICES_FROM "\n");
+    help_heading("Two files for each voice");
+    for (int i = 0; i < speech_nvoices; ++i) {
+        char files[64];
+        snprintf(files, sizeof(files), "%s  %s", speech_voices[i].ta, speech_voices[i].sg);
+        char type[64];
+        snprintf(type, sizeof(type), "%s, %s", speech_voices[i].country, speech_voices[i].language);
+        help_line(type, files);
+    }
+    help_text("");
+    help_heading("Where they go");
+    fprintf(help_to, "  %s\n\n", audio_speech_folder());
+    help_text("  Unpack the download and copy the files of its folder tts there.\n");
+    help_heading("Then");
+    help_line("PLAY TTS \"Hello\"", "Speaks with the first voice there is.");
+    help_line("PLAY TTS VOICE \"de\"", "Another one, for what follows.");
+    help_line("PLAY TTS FILE \"a.txt\"", "Reads a text file out.");
+}
+
 static void help_files(void) {
     help_line("~/.config/mmbasic", "MMBasic's folder, or under $XDG_CONFIG_HOME, or");
     help_line("", "~/.mmbasic if you have that. In it are:");
@@ -492,6 +517,7 @@ static void help_files(void) {
     help_line("  mmbasic.history", "what you typed at the prompt,");
     help_line("  AUTORUN.BAS", "runs at the start after OPTION AUTORUN ON,");
     help_line("  A, B, C", "the drives A:/, B:/ and C:/,");
+    help_line("  tts", "voices for PLAY TTS, see --help voices,");
     help_line("  mmb4l.log", "the log, only with -l.");
 }
 
@@ -505,6 +531,7 @@ static const struct {
     { "editor", "Its keys, and how to use your own editor.", help_editor },
     { "run", "Arguments, exit codes, programs as commands.", help_run },
     { "files", "Where your settings, drives and log are.", help_files },
+    { "voices", "Voices for PLAY TTS: where to get them.", help_voices },
     { "tips", "More speed, and what is good to know here.", help_tips },
 };
 #define HELP_TOPICS  (sizeof(help_topics) / sizeof(help_topics[0]))
@@ -668,6 +695,14 @@ MmResult cmdline_print_status(const CmdLineArgs *args) {
     status_editor(options.editor);
     snprintf(text, sizeof(text), "%s%s", folder, path_is_directory(folder) ? "" : ", made at the first start");
     help_line("MMBasic's folder", text);
+    const char *voices[8];
+    size_t there = 0;
+    for (int i = 0; i < speech_nvoices; ++i) {
+        if (audio_speech_is_there(&speech_voices[i])) voices[there++] = speech_voices[i].country;
+    }
+    voices[there] = NULL;
+    if (there) help_names("Voices of PLAY TTS", voices);
+    else help_line("Voices of PLAY TTS", "SAM. More: mmbasic --help voices");
     const char *mmdir = getenv("MMDIR");
     if (*args->directory || (mmdir && *mmdir)) help_line("Starts in", *args->directory ? args->directory : mmdir);
 

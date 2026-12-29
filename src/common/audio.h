@@ -179,6 +179,18 @@ MmResult audio_play_array(const int16_t *left, const int16_t *right, int64_t sta
  */
 MmResult audio_play_speech(const int16_t *samples, size_t count, float rate, const char *interrupt);
 
+/**
+ * PLAY TTS with a voice of PicoTTS: says the text, or adds it behind those that
+ * are waiting to be said.
+ */
+MmResult audio_speak(const char *text, size_t length, const char *interrupt);
+
+/** PLAY TTS VOICE: the voice, speed and pitch for the texts that follow. */
+MmResult audio_speak_with(const char *name, int speed, int pitch);
+
+/** PLAY TTS CLOSE. */
+MmResult audio_speak_close(void);
+
 /** Repeats one cycle of a waveform under an envelope, until audio_release_sample(). */
 MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length,
                            const float frequency[2], const AudioEnvelope envelope[2],

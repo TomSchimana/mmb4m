@@ -46,9 +46,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../common/audio.h"
+#include "../common/audio_speech.h"
 #include "../common/audio_tables.h"
 #include "../common/cstring.h"
 #include "../common/display.h"
@@ -56,6 +58,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/mmtime.h"
 #include "../common/parse.h"
+#include "../common/path.h"
 #include "../common/utility.h"
 #include "../core/MMBasic.h"
 #include "../core/maths.h"
@@ -568,11 +571,110 @@ static MmResult cmd_play_mp3(const char *p) {
     return audio_play_mp3(filename, interrupt);
 }
 
+/** PLAY TTS FILE file$ [, interrupt] */
+static MmResult cmd_play_tts_file(const char *p, const char *interrupt) {
+    char *filename = GetTempStrMemory();
+    ON_FAILURE_RETURN(parse_filename(p, filename, STRINGSIZE));
+    FILE *file = path_is_regular(filename) ? fopen(filename, "rb") : NULL;
+    if (!file) return kFileNotFound;
+    char *text = NULL;
+    size_t length = 0, size = 0;
+    for (;;) {
+        if (length == size) {
+            char *bigger = realloc(text, size = size * 2 + 65536);
+            if (!bigger) break;
+            text = bigger;
+        }
+        const size_t n = fread(text + length, 1, size - length, file);
+        if (n == 0) break;
+        length += n;
+    }
+    const bool complete = feof(file) && !ferror(file);
+    fclose(file);
+    MmResult result = complete ? audio_speak(text, length, interrupt)
+                               : mmresult_ex(kError, "Cannot read %s", filename);
+    free(text);
+    return result;
+}
+
+/** What follows a word of PLAY TTS, or NULL, also if it is a variable's name: VOICE$, FILE(1). */
+static const char *tts_word(const char *p, const char *word) {
+    p = checkstring(p, word);
+    return p && *p && strchr("$%!(+", *p) ? NULL : p;
+}
+
+/** Whether what follows the text is the interrupt; a number, also a variable or a function, is SAM's speed. */
+static bool tts_is_interrupt(const char *p) {
+    if (!isnamestart(*p)) return false;
+    const char *end = p;
+    char name[MAXVARLEN + 1];
+    int fun_idx = -1;
+    if (FAILED(parse_name(&end, name))) return true;  // GetIntAddress() says what is wrong
+    if (SUCCEEDED(funtbl_find(name, kLabel | kSub, &fun_idx))) return true;
+    if (SUCCEEDED(funtbl_find(name, kFunction, &fun_idx))) return false;
+    return !findvar(p, V_FIND | V_NOFIND_NULL);
+}
+
+/**
+ * PLAY TTS with the voices of PicoTTS, as the CMM2 V8 and the PicoMite have it:
+ *   PLAY TTS text$ | text%() [, interrupt]
+ *   PLAY TTS FILE file$ [, interrupt]
+ *   PLAY TTS VOICE voice$ [, speed [, pitch]]
+ *   PLAY TTS CLOSE
+ * Returns kUnimplemented for what is SAM's: PHONETIC, his parameters, and a
+ * text when no voice is there.
+ */
+static MmResult cmd_play_tts_voices(const char *tp) {
+    const char *p;
+    if (checkstring(tp, "PHONETIC")) return kUnimplemented;
+    if ((p = tts_word(tp, "CLOSE"))) {
+        if (!parse_is_end(p)) return kUnexpectedText;
+        return audio_speak_close();
+    }
+    if ((p = tts_word(tp, "VOICE"))) {
+        getargs(&p, 5, DELIM_COMMA);
+        if (!(argc & 1)) return kArgumentCount;
+        const char *name = has_arg(0) ? getCstring(argv[0]) : "";
+        const int speed = has_arg(2) ? getint(argv[2], 20, 500) : 100;
+        const int pitch = has_arg(4) ? getint(argv[4], 50, 200) : 100;
+        return audio_speak_with(name, speed, pitch);
+    }
+
+    const char *file = tts_word(tp, "FILE");
+    if (file) tp = file;
+    getargs(&tp, 11, DELIM_COMMA);
+    if (!(argc & 1)) return kArgumentCount;
+    const bool long_text = !file && parse_matches_longstring_pattern(argv[0]);
+    if (!file && !long_text) {
+        if (argc > 3 || !audio_speech_any()) return kUnimplemented;
+        if (argc == 3 && *argv[2] && !tts_is_interrupt(argv[2])) return kUnimplemented;
+    }
+    if (argc > 3) return kArgumentCount;
+    const char *interrupt = has_arg(2) ? GetIntAddress(argv[2]) : NULL;
+    if (file) return cmd_play_tts_file(argv[0], interrupt);
+    if (long_text) {
+        int64_t *text = findvar(argv[0], V_FIND | V_EMPTY_OK);
+        ERROR_ON_LONGSTRING_ELEMENT(text);
+        if (!(vartbl[VarIndex].type & T_INT) || vartbl[VarIndex].dims[0] <= 0
+                || vartbl[VarIndex].dims[1] != 0) {
+            ERROR_ARG_NOT_INTEGER_ARRAY(1);
+        }
+        const int64_t room = (int64_t) (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
+        if (text[0] < 0 || text[0] > room) return mmresult_ex(kError, "Invalid long string");
+        return audio_speak((const char *) (text + 1), (size_t) text[0], interrupt);
+    }
+    const char *text = getstring(argv[0]);
+    return audio_speak(text + 1, (unsigned char) *text, interrupt);
+}
+
 /**
  * PLAY TTS text$ [, speed] [, pitch] [, mouth] [, throat] [, interrupt]
  * PLAY TTS PHONETIC phonemes$ [, speed] [, pitch] [, mouth] [, throat] [, interrupt]
  */
 static MmResult cmd_play_tts(const char *p) {
+    MmResult result = cmd_play_tts_voices(p);
+    if (result != kUnimplemented) return result;
+
     // The samples of the speech that plays are read by the audio callback.
     if (strcmp(audio_state_name(), "OFF") != 0) return kAudioInUse;
 
