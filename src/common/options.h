@@ -104,7 +104,9 @@ typedef enum {
     kOptionSimulate,
     kOptionSyntaxHighlight,
     kOptionTab,
+    kOptionTcpServerPort,
     kOptionTimezone,
+    kOptionUdpServerPort,
 #if defined(OPTION_TESTS)
     kOptionZBoolean,
     kOptionZFloat,
@@ -181,6 +183,9 @@ static inline bool simulate_is_host(OptionsSimulate simulate) {
 
 typedef enum { kTitle, kLower, kUpper } OptionsListCase;
 
+/** Milliseconds a program has to answer a request, unless OPTION TCP SERVER PORT says otherwise. */
+#define OPTIONS_TCP_TIMEOUT  5000
+
 /** OPTION TIMEZONE OFF; otherwise -48 to 56 quarter hours. */
 #define OPTIONS_TIMEZONE_OFF  127
 
@@ -237,6 +242,8 @@ typedef struct {
     bool syntax_highlight;
     char tab;
     int timezone;             // OPTION TIMEZONE in quarter hours from UTC, or OPTIONS_TIMEZONE_OFF
+    int tcp_port, udp_port;    // OPTION TCP SERVER PORT, UDP SERVER PORT; 0: none
+    int tcp_timeout;           // ms the program has to answer a request
     char timezone_rule[32];   // its daylight saving rule: EU, US, AU, NZ, a quoted one, or ""
     bool continuation_lines;  // OPTION CONTINUATION LINES, as on the PicoMite
     bool default_colours;     // OPTION DEFAULT COLOURS set: default_fc and default_bc replace the device's

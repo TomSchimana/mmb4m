@@ -72,6 +72,9 @@ typedef enum {
   kInterruptGuiUp,
   kInterruptSpriteCollision,
   kInterruptSpriteStatic,
+  kInterruptWebTcp,
+  kInterruptWebMqtt,
+  kInterruptWebUdp,
   kInterruptLast
 } InterruptType;
 

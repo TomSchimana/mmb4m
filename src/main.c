@@ -84,6 +84,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/streamio.h"
 #include "common/utility.h"
 #include "common/watchdog.h"
+#include "common/web.h"
 #include "core/thread.h"
 #include "core/tokentbl.h"
 
@@ -300,6 +301,7 @@ void longjmp_handler(int jmp_state) {
     (void) display_print_mode(0);  // an end inside PRINT @(x, y, 2) leaves it set
     graphics_merge_stop();
     gif_stop();
+    web_statement_end();
     if (jmp_state != JMP_BREAK) graphics_y_up = false;  // CONTINUE goes on with it
     const bool had_threads = thread_active;
     if (jmp_state == JMP_ERROR || jmp_state == JMP_BREAK) thread_note_state();

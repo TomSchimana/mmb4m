@@ -216,8 +216,7 @@ const char *const options_hardware[] = {
     "LCDPANEL", "LOCAL KEYBOARD", "MODBUFF", "MOUSE", "OVERCLOCK", "PICO", "PIN",
     "POWER", "PS2 PINS", "PSRAM PIN", "RADIO", "RAM", "RESOLUTION", "RTC", "SD",
     "SDCARD", "SERIAL", "SLEEP", "STATUS", "SYSTEM I2C", "SYSTEM SPI",
-    "TCP SERVER PORT", "TELNET CONSOLE", "TFTP", "TOUCH", "UDP SERVER PORT",
-    "USB", "USBKEYBOARD", "VCC", "VGA", "WEB", "WIFI",
+    "TELNET CONSOLE", "TFTP", "TOUCH", "USB", "USBKEYBOARD", "VCC", "VGA", "WIFI",
     NULL
 };
 
@@ -270,7 +269,9 @@ OptionsDefinition options_definitions[] = {
     { "Simulate",    kOptionSimulate,     kOptionTypeString,  false, SIMULATE_HOST_NAME,        options_simulate_map },
     { "Syntax Highlight", kOptionSyntaxHighlight, kOptionTypeBoolean, true, "On",               NULL },
     { "Tab",         kOptionTab,          kOptionTypeInteger, true,  "4",                       NULL },
+    { "TCP Server Port", kOptionTcpServerPort, kOptionTypeString, true, "0",                    NULL },
     { "Timezone",    kOptionTimezone,     kOptionTypeString,  true,  "0",                       NULL },
+    { "UDP Server Port", kOptionUdpServerPort, kOptionTypeString, true, "0",                    NULL },
 #if defined(OPTION_TESTS)
     { "ZBoolean",    kOptionZBoolean,     kOptionTypeBoolean, true,  "On",                      NULL },
     { "ZFloat",      kOptionZFloat,       kOptionTypeFloat,   true,  "2.71828",                 NULL },
@@ -937,6 +938,15 @@ MmResult options_get_string_value(const Options *options, OptionsId id, char *sv
             }
             break;
 
+        case kOptionTcpServerPort:
+            if (options->tcp_timeout == OPTIONS_TCP_TIMEOUT) sprintf(svalue, "%d", options->tcp_port);
+            else sprintf(svalue, "%d, %d", options->tcp_port, options->tcp_timeout);
+            break;
+
+        case kOptionUdpServerPort:
+            sprintf(svalue, "%d", options->udp_port);
+            break;
+
         case kOptionTimezone:
             // As the PicoMite lists it: -5.75, 5.5, 1 or Off.
             if (options->timezone == OPTIONS_TIMEZONE_OFF) {
@@ -1324,6 +1334,20 @@ static const char *options_timezone_rule_part(const char *p) {
 
 // Off, or hours from UTC, -12 to 14, in whole quarters, and a daylight saving
 // rule: EU, US, AU, NZ or one written out, M3.5.0,M10.5.0.
+/** "port" or "port, timeout"; the timeout only with a place for it. */
+static MmResult options_set_port(const char *svalue, int *port, int *timeout) {
+    int p = 0, t = OPTIONS_TCP_TIMEOUT, end = 0;
+    if (sscanf(svalue, "%d%n", &p, &end) != 1) return kInvalidValue;
+    if (svalue[end]) {
+        int more = 0;
+        if (!timeout || sscanf(svalue + end, " , %d%n", &t, &more) != 1 || svalue[end + more]) return kInvalidValue;
+    }
+    if (p < 0 || p > 65535 || t < 1000 || t > 20000) return kInvalidValue;
+    *port = p;
+    if (timeout) *timeout = t;
+    return kOk;
+}
+
 static MmResult options_set_timezone(Options *options, const char *svalue) {
     if (cstring_casecmp(svalue, "Off") == 0) {
         options->timezone = OPTIONS_TIMEZONE_OFF;
@@ -1488,7 +1512,9 @@ MmResult options_set_string_value(Options *options, OptionsId id, const char *sv
         case kOptionSimulate:     return options_set_simulate(options, svalue);
         case kOptionKeyboard:     return options_set_keyboard(options, svalue);
         case kOptionPlatform:     return options_set_platform(options, svalue);
+        case kOptionTcpServerPort: return options_set_port(svalue, &options->tcp_port, &options->tcp_timeout);
         case kOptionTimezone:     return options_set_timezone(options, svalue);
+        case kOptionUdpServerPort: return options_set_port(svalue, &options->udp_port, NULL);
 
 #if defined(OPTION_TESTS)
         case kOptionZString:

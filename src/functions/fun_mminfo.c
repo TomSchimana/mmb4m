@@ -70,6 +70,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/system.h"
 #include "../common/utility.h"
 #include "../common/watchdog.h"
+#include "../common/web.h"
 
 #include "../commands/cmd_git.h"
 #include "../core/compile.h"
@@ -831,20 +832,50 @@ static void mminfo_hardware(const char *p) {
     g_rtn_type = T_INT;
 }
 
-// The PicoMite's and the CMM2's hardware, firmware memory and network: their
+/** MM.INFO(IP ADDRESS), (TCP REQUEST n) and the others of WEB. Is it one of them? */
+static bool mminfo_web(const char *ep) {
+    const char *p;
+    if ((p = checkstring(ep, "TCP REQUEST"))) {
+        const int number = getint(p, 1, WEB_CONNECTIONS);
+        web_listen();
+        g_integer_rtn = web_request_waits(number);
+    } else if (checkstring(ep, "TCP PORT")) {
+        g_integer_rtn = mmb_options.tcp_port;
+    } else if (checkstring(ep, "UDP PORT")) {
+        g_integer_rtn = mmb_options.udp_port;
+    } else if (checkstring(ep, "MAX CONNECTIONS")) {
+        g_integer_rtn = WEB_CONNECTIONS;
+    } else if (checkstring(ep, "WIFI STATUS") || checkstring(ep, "TCPIP STATUS")) {
+        // The devices' numbers: 3 for connected, 0 for not.
+        const bool wifi = checkstring(ep, "WIFI STATUS") != NULL;
+        g_integer_rtn = strcmp(net_own_address(), "0.0.0.0") == 0 ? 0 : wifi ? 1 : 3;
+    } else if (checkstring(ep, "IP ADDRESS")) {
+        g_string_rtn = GetTempStrMemory();
+        strcpy(g_string_rtn, net_own_address());
+        CtoM(g_string_rtn);
+        g_rtn_type = T_STR;
+        return true;
+    } else {
+        return false;
+    }
+    g_rtn_type = T_INT;
+    return true;
+}
+
+// The PicoMite's and the CMM2's hardware and firmware memory: their
 // MM.INFO selectors stop with "Not supported on this platform".
 static bool mminfo_is_hardware(const char *p) {
     static const char *const hardware[] = {
         "ADC DMA", "ADC", "BATTERY", "BIOS", "BLUETOOTH", "BOOT COUNT",
         "CALLTABLE", "CHARGING", "CHEAPMAX", "CHEAPTOTAL", "DEBUG", "FLASHTOP",
-        "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "IP ADDRESS", "LCD320",
-        "MAX CONNECTIONS", "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
+        "HEAPEND", "I2C", "ID", "ID48", "INTERRUPTS", "LCD320",
+        "MAX GP", "MODBUFF ADDRESS", "ONEWIRE",
         "OVERRUN", "PIN", "PIO RX DMA", "PIO TX DMA", "PSRAM",
         "PWM COUNT", "PWM DUTY", "PWM SLICE", "RTC", "SCREENBUFF", "SCROLL",
         "SERIAL", "SPEAKER", "SPI SPEED", "STACK", "STACKPEAK", "SYSTEM HEAP",
-        "SYSTICK", "TCP PORT", "TCP REQUEST", "TCPIP STATUS", "TELNET",
-        "TLSHEAP", "TLSHEAPERR", "TLSHEAPMAX", "TOUCH", "UDP PORT", "USBDRIVE",
-        "VALID CPUSPEED", "WIFI STATUS", NULL };
+        "SYSTICK", "TELNET",
+        "TLSHEAP", "TLSHEAPERR", "TLSHEAPMAX", "TOUCH", "USBDRIVE",
+        "VALID CPUSPEED", NULL };
     for (const char *const *h = hardware; *h; h++) {
         if (checkstring(p, (char *) *h)) return true;
     }
@@ -1323,6 +1354,8 @@ void fun_mminfo(void) {
         // THREAD ..., STACK FREE
     } else if ((p = checkstring(ep, "HARDWARE"))) {
         mminfo_hardware(p);
+    } else if (mminfo_web(ep)) {
+        return;
     } else if (mminfo_is_hardware(ep)) {
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {

@@ -98,6 +98,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/streamio.h"
 #include "../common/utility.h"
 #include "../common/watchdog.h"
+#include "../common/web.h"
 
 #define error error_throw_legacy
 
@@ -3096,6 +3097,7 @@ MmResult ClearRuntime(void) {
 
     thread_end_all();
     sql_close();
+    web_clear();
     ON_FAILURE_RETURN(gamepad_term());
     ON_FAILURE_RETURN(audio_term());
     audio_speech_close();  // the voice chosen too
@@ -3843,6 +3845,7 @@ __attribute__((noinline)) static void background_pump(void) {
     events_pump();
     graphics_refresh_windows();
     watchdog_check();
+    web_background();
 }
 
 static void background_tasks(bool pump) {

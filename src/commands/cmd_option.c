@@ -59,6 +59,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/gui.h"
 #include "../common/parse.h"
 #include "../common/utility.h"
+#include "../common/web.h"
 #include "../core/Commands.h"
 
 #define ERROR_INVALID_OPTION_BASE  error_throw_ex(kError, "Must be before DIM or LOCAL")
@@ -524,6 +525,28 @@ static void cmd_option_picomite(const char *p) {
     }
 }
 
+// OPTION TCP SERVER PORT port [, timeout] and OPTION UDP SERVER PORT port [, timeout], as on the PicoMite and the
+// CMM2 V8, where they need a restart: here a program may set them too. The UDP timeout has no effect there either.
+static void cmd_option_server_port(const char *p, OptionsId id) {
+    getargs(&p, 3, DELIM_COMMA);
+    if (argc != 1 && argc != 3) ERROR_SYNTAX;
+    const int port = getint(argv[0], 0, 65535);
+    const int timeout_ms = argc == 3 ? getint(argv[2], 1000, 20000) : OPTIONS_TCP_TIMEOUT;
+    char before[STRINGSIZE], after[STRINGSIZE], svalue[32];
+    if (id == kOptionTcpServerPort) sprintf(svalue, "%d,%d", port, timeout_ms); else sprintf(svalue, "%d", port);
+    ON_FAILURE_ERROR(options_get_string_value(&mmb_options, id, before));
+    ON_FAILURE_ERROR(options_set_string_value(&mmb_options, id, svalue));
+    ON_FAILURE_ERROR(options_get_string_value(&mmb_options, id, after));
+    if (strcmp(before, after) == 0) return;
+    web_stop_listening();
+    MmResult result = options_save(&mmb_options, options_filename);
+    if (FAILED(result)) {
+        display_puts("Warning: failed to save options: ");
+        display_puts(mmresult_to_string(result));
+        display_puts("\r\n");
+    }
+}
+
 // OPTION TIMEZONE hours [, rule] | OFF, as in version 8: the offset of standard
 // time from UTC, -12 to 14 hours in whole quarters, and a daylight saving rule,
 // saved. The boards' clock holds UTC and is shown in it; the clock here is the
@@ -655,6 +678,21 @@ void cmd_option(void) {
         cmd_option_autorun(p);
     } else if ((p = checkstring(cmdline, "TIMEZONE"))) {
         cmd_option_timezone(p);
+    } else if ((p = checkstring(cmdline, "TCP SERVER PORT"))) {
+        cmd_option_server_port(p, kOptionTcpServerPort);
+    } else if ((p = checkstring(cmdline, "UDP SERVER PORT"))) {
+        cmd_option_server_port(p, kOptionUdpServerPort);
+    } else if ((p = checkstring(cmdline, "WEB MESSAGES"))) {
+        // As on the PicoMite: until the program ends.
+        const char *q;
+        if ((q = checkstring(p, "OFF"))) {
+            web_quiet = true;
+        } else if ((q = checkstring(p, "ON"))) {
+            web_quiet = false;
+        } else {
+            ERROR_SYNTAX;
+        }
+        if (!parse_is_end(q)) ERROR_SYNTAX;
     } else if ((p = checkstring(cmdline, "LOCAL VARIABLES"))) {
         // As on the CMM2 V8: the PicoMite's size of its region for local
         // variables; MMB4M's table is not split, so it has no effect.

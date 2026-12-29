@@ -247,7 +247,7 @@ const struct s_tokentbl commandtbl[] = {
     { "Update Firmware", T_CMD,              0, cmd_unsupported },
     { "User",           T_CMD,              0, cmd_unsupported },
     { "WatchDog",       T_CMD,              0, cmd_watchdog },
-    { "Web",            T_CMD,              0, cmd_unsupported },
+    { "Web",            T_CMD,              0, cmd_web },
     { "WS2812",         T_CMD,              0, cmd_unsupported },
     // Version 8 commands. What one board alone has is a keyword only under
     // its -s.

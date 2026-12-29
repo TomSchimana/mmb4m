@@ -244,6 +244,7 @@ void cmd_unsupported(void);
 void cmd_cpu(void);
 void cmd_rtc(void);
 void cmd_watchdog(void);
+void cmd_web(void);
 void cmd_xmodem(void);
 void cmd_zmodem(void);
 
