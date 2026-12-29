@@ -2960,7 +2960,8 @@ void FloatToStr(char *p, MMFLOAT f, int m, int n, unsigned char ch) {
         exp = 0;
     else
         exp = floor(log10(fabs(f)));                                // get the exponent part
-    if(((fabs(f) < 0.0001 || fabs(f) >= 1000000) && f != 0 && n == STR_AUTO_PRECISION) || n < 0) {
+    if(((fabs(f) < 0.0001 || fabs(f) >= 1000000) && f != 0 && n == STR_AUTO_PRECISION) || n < 0
+            || fabs(f) >= 9223372036854775808.0) {  // fixed in CMM2 8.00.00RC7 ee1341a: 2^63 does not fit an integer
         // we must use scientific notation
         f /= pow(10, exp);                                          // scale the number to 1.2345
         if(f >= 10) { f /= 10; exp++; }

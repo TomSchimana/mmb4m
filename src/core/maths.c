@@ -1421,7 +1421,7 @@ void cmd_math(void){
 			card1=parsenumberarray(argv[0],&a1float,&a1int,1,0, dims, false);
 		    evaluate(argv[2], &f, &i64, &s, &t, false);
 		    if(t & T_STR) ERROR_SYNTAX;
-		    scale=getnumber(argv[2]);
+		    scale=(t & T_INT) ? (MMFLOAT)i64 : f;  // fixed in CMM2 8.00.00RC7 ee1341a: evaluated once
 			card2=parsenumberarray(argv[4],&a2float,&a2int,3,0, dims, true);
 			if(card1 != card2)error_throw_legacy("Size mismatch");
 			if(scale!=1.0){
@@ -1460,8 +1460,7 @@ void cmd_math(void){
 			// The 4th argument can only be U; anything else was ignored.
 			if(argc==7 && !checkstring(argv[6], "U")) ERROR_SYNTAX;
 			card1=parseintegerarray(argv[0],&a1int,1,0, dims, false);
-		    evaluate(argv[2], &f, &i64, &s, &t, false);
-		    int shift=getint(argv[2], -63,63);
+		    int shift=getint(argv[2], -63,63);  // fixed in CMM2 8.00.00RC7 ee1341a: evaluated once
 			card2=parseintegerarray(argv[4],&a2int,3,0, dims, true);
 			if(card1 != card2)error_throw_legacy("Size mismatch");
 				if(shift>0)for(i=0; i< card1;i++)*a2int++ = (((uint64_t)*a1int++)<<shift);
@@ -2146,7 +2145,7 @@ void cmd_math(void){
 			card1=parsenumberarray(argv[0], &a1float, &a1int, 1, 0,dims, false);
 		    evaluate(argv[2], &f, &i64, &s, &t, false);
 		    if(t & T_STR) ERROR_SYNTAX;
-		    scale=getnumber(argv[2]);
+		    scale=(t & T_INT) ? (MMFLOAT)i64 : f;  // fixed in CMM2 8.00.00RC7 ee1341a: evaluated once
 			card2=parsenumberarray(argv[4], &a2float, &a2int, 3, 0,dims, true);
 			if(card1 != card2)error_throw_legacy("Array size mismatch");
 			if(scale!=0.0){
@@ -2184,7 +2183,7 @@ void cmd_math(void){
 			card1=parsenumberarray(argv[0], &a1float, &a1int, 1, 0,dims, false);
 		    evaluate(argv[2], &f, &i64, &s, &t, false);
 		    if(t & T_STR) ERROR_SYNTAX;
-		    scale=getnumber(argv[2]);
+		    scale=(t & T_INT) ? (MMFLOAT)i64 : f;  // fixed in CMM2 8.00.00RC7 ee1341a: evaluated once
 			card2=parsenumberarray(argv[4], &a2float, &a2int, 3, 0,dims, true);
 			if(card1 != card2)error_throw_legacy("Array size mismatch");
 			if(scale!=1.0){
@@ -2295,7 +2294,7 @@ void cmd_math(void){
 			card1=parsenumberarray(argv[0], &a1float, &a1int, 1, 0, dims, false);
 		    evaluate(argv[4], &f, &i64, &s, &t, false);
 		    if(t & T_STR) ERROR_SYNTAX;
-		    scale=getnumber(argv[4]);
+		    scale=(t & T_INT) ? (MMFLOAT)i64 : f;  // fixed in CMM2 8.00.00RC7 ee1341a: evaluated once
 			card2=parsenumberarray(argv[2], &a2float, &a2int, 3, 0, dims, false);
 			card3=parsenumberarray(argv[6], &a3float, &a3int, 4, 0, dims, true);
 			if((card1 != card2) || (card1!=card3))error_throw_legacy("Size mismatch");
