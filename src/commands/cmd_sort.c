@@ -281,10 +281,11 @@ void cmd_sort(void) {
     }
     if (argc >= 5 && *argv[4]) flags = getint(argv[4], 0b0, 0b111);
     if (argc >= 7 && *argv[6])
-        startpoint = getint(argv[6], mmb_options.base, size + mmb_options.base);
+        // fixed in CMM2 8.00.00RC7 33dfe4f
+        // Counted from 0 before the size is taken from it.
+        startpoint = getint(argv[6], mmb_options.base, size + mmb_options.base) - mmb_options.base;
     size -= startpoint;
-    if (argc == 9) size = getint(argv[8], 1, size + 1 + mmb_options.base) - 1;
-    if (startpoint) startpoint -= mmb_options.base;
+    if (argc == 9) size = getint(argv[8], 1, size + 1) - 1;
     if (a3float != NULL) {
         a3float += startpoint;
         if (a4int != NULL)

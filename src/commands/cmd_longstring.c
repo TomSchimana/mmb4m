@@ -436,7 +436,7 @@ void longstring_setbyte(const char *tp) {
         dest = (int64_t *)ptr1;
         q = (uint8_t *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    p = getint(argv[2], mmb_options.base, j - mmb_options.base);
+    p = getint(argv[2], mmb_options.base, j + mmb_options.base);  // fixed in CMM2 8.00.00RC7 33dfe4f
     nbr = getint(argv[4], 0, 255);
     q[p - mmb_options.base] = nbr;
     return;

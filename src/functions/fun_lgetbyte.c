@@ -64,7 +64,7 @@ void fun_lgetbyte(void) {
     }
 
     int j = (DimUpper(g_var_tbl[g_current_var_idx ].dims[0]) - mmb_options.base) * 8 - 1;
-    int start = getint(argv[2], mmb_options.base, j - mmb_options.base);
+    int start = getint(argv[2], mmb_options.base, j + mmb_options.base);  // fixed in CMM2 8.00.00RC7 33dfe4f
     g_integer_rtn = s[start - mmb_options.base];
     g_rtn_type = T_INT;
 }
