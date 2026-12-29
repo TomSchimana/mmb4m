@@ -89,7 +89,7 @@ void cmd_rbox(void) {
     } else {
         MmGraphicsColour c = graphics_fcolour;
         MmGraphicsColour f = -1;
-        w = 1;
+        w = 10;  // the radius, as for one box; fixed in CMM2 8.00.00RC7 acee33c
         if (argc > 7 && *argv[8]) {
             getargaddress(argv[8], &wptr, &wfptr, &nw);
             if (nw == 1)
