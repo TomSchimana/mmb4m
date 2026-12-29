@@ -52,11 +52,15 @@ void fun_eval(void) {
     char *temp_tknbuf = GetTempMemory(TKNBUF_SIZE);
     memcpy(temp_tknbuf, tknbuf, TKNBUF_SIZE);                                    // first save the current token buffer in case we are in immediate mode
     // we have to fool the tokeniser into thinking that it is processing a program line entered at the console
-    st = GetTempStrMemory();
-    strcpy(st, getstring(ep));                                      // then copy the argument
-    MtoC(st);                                                       // and convert to a C string
+    // fixed in CMM2 8.00.00RC7 cfdac69
+    st = GetTempMemory(TKNBUF_SIZE);
+    s = getstring(ep);
+    const int length = (unsigned char) *s;
+    if (length > STRINGSIZE - 3) ERROR_STRING_TOO_LONG;
     inpbuf[0] = 'r'; inpbuf[1] = '=';                               // place a dummy assignment in the input buffer to keep the tokeniser happy
-    strcpy(inpbuf + 2, st);
+    // The argument by its length; a zero in it is a space, as the tokeniser makes other control characters.
+    for (int i = 0; i < length; ++i) inpbuf[i + 2] = s[i + 1] ? s[i + 1] : ' ';
+    inpbuf[length + 2] = '\0';
     tokenise(true);                                                 // and tokenise it (the result is in tknbuf)
     strcpy(st, tknbuf + 1 + tokensize(tokenEQUAL) + sizeof(CommandToken));
     // All of the line is given back, and before the expression runs: a function in it may use EXECUTE.
