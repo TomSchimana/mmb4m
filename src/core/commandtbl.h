@@ -58,7 +58,7 @@ struct s_tokentbl {      // structure of the command and token tables.
 };
 
 // A keyword only one board has is read as one only under that board's -s;
-// elsewhere it is a name like any other (DECISIONS 2026-12-06).
+// elsewhere it is a name like any other.
 #define T_DEV_PICOMITE  0x01  // -s GameMite, PicoCalc, PicoMiteHDMI, PicoMiteVGA, PicoMiteVGAUSB
 #define T_DEV_CMM2      0x02  // -s CMM2
 

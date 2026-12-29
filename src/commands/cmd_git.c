@@ -104,7 +104,7 @@ void cmd_git_info(const char *p) {
 #else
 
 #if !defined(GIT_API)
-#define GIT_API     "https://api.github.com"  // another one only for workshop/tools/git-test.py
+#define GIT_API     "https://api.github.com"  // another one only for a test
 #endif
 #define TOKEN_FILE  "git-token"
 #define STATE_FILE  ".cmm2git"

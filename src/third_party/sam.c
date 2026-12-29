@@ -4,8 +4,7 @@
  * The program is from 1982, by Don't Ask Software (now SoftVoice, Inc.). This is
  * the C version of github.com/s-macke/SAM as Peter Mather has it in the firmware
  * of the Colour Maximite 2 (UKTailwind/CMM2V1.5: Src/sam.c, render.c, reciter.c).
- * For the licence Peter Mather names github.com/Imrane03/better-sam, which carries
- * the Unlicense; its text is in LICENSE-sam.
+ * Licence: the Unlicense, as github.com/Imrane03/better-sam; its text is in LICENSE-sam.
  *
  * Changed for MMB4M: one file with nothing global; the sound goes into a buffer that
  * grows; no reading or writing past an array and no loop without an end, whatever
