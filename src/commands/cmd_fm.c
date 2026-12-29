@@ -72,6 +72,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/display.h"
 #include "../common/editor.h"
 #include "../common/error.h"
+#include "../common/gif.h"
 #include "../common/graphics.h"
 #include "../common/image.h"
 #include "../common/keybuf.h"
@@ -982,6 +983,8 @@ static void fm_preview(const char *path) {
         result = image_load_bmp(graphics_current, name, 0, 0);
     } else if (strcasecmp(extension, ".png") == 0) {
         result = image_load_png(graphics_current, name, 0, 0, &(ImagePngOptions) { .cutoff = -1, .transparent = -1 });
+    } else if (strcasecmp(extension, ".gif") == 0) {
+        result = gif_load(graphics_current->id, name, 0, 0);  // plays until a key
     } else {
         result = image_load_jpg(graphics_current, name, 0, 0, (ImageDitherMode) -1, 0, 0, 1);
     }
@@ -990,6 +993,7 @@ static void fm_preview(const char *path) {
         return;
     }
     (void) fm_key();
+    gif_stop();
 }
 
 static void fm_play(const char *path) {
@@ -1067,7 +1071,7 @@ static FmAction fm_edit(const char *path) {
 /** ENTER or F2 on the selected entry. */
 static FmAction fm_open(char *path) {
     static const char *const audio[] = { ".wav", ".flac", ".mp3", ".mod", NULL };
-    static const char *const images[] = { ".bmp", ".png", ".jpg", ".jpeg", NULL };
+    static const char *const images[] = { ".bmp", ".png", ".jpg", ".jpeg", ".gif", NULL };
     FmPanel *panel = &fm.panels[fm.active];
     FmEntry *entry = fm_current(panel);
     if (!entry) return kStay;
