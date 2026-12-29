@@ -2,7 +2,7 @@
 // toojpeg_streaming.h
 //
 // Derivative of toojpeg.h (https://create.stephan-brumme.com/toojpeg/),
-// written by Stephan Brumme, 2018-2019, zlib licensed (see third_party/LICENSE).
+// written by Stephan Brumme, 2018-2019, zlib licensed (see LICENSE-toojpeg).
 //
 // A row-streaming baseline JPEG encoder, callable directly from C. Unlike
 // toojpeg.h's writeJpeg(), which needs the entire image as one flat

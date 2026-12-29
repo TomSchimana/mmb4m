@@ -3,6 +3,7 @@
 // Font size    : 12x20 pixels
 // Memory usage : 2854 bytes
 // Font adapted from: http://www.rinkydinkelectronics.com/r_fonts.php
+// Public domain: "All fonts on this page are considered Public Domain" (that page).
 
 const unsigned char CMMfontOne[] ={
 0x0C,0x14,0x20,0x5F,

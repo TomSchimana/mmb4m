@@ -4,6 +4,7 @@
 // Font size    : 8x12 pixels
 // Memory usage : 2680 bytes
 // Font adapted from: http://www.rinkydinkelectronics.com/r_fonts.php
+// Public domain: "All fonts on this page are considered Public Domain" (that page).
 
 const unsigned char font1[] ={
 		0x08,0x0C,0x20,0xE0,

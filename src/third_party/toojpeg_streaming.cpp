@@ -2,7 +2,7 @@
 // toojpeg_streaming.cpp
 //
 // Derivative of toojpeg.cpp (https://create.stephan-brumme.com/toojpeg/),
-// written by Stephan Brumme, 2018-2019, zlib licensed (see third_party/LICENSE).
+// written by Stephan Brumme, 2018-2019, zlib licensed (see LICENSE-toojpeg).
 //
 // This file is NOT the original vendored library - see toojpeg.cpp/toojpeg.h
 // for that. It is a modified copy that (a) replaces writeJpeg()'s single

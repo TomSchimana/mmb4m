@@ -7,6 +7,9 @@ thread.h
 Copyright 2011-2026 Geoff Graham, Peter Mather and Thomas Hugo Williams.
 Copyright 2026 Thomas Schimana.
 
+After core/Thread.c of the PicoMite and the Colour Maximite 2:
+Copyright 2011-2026 Geoff Graham, Peter Mather and Gerry Allardice.
+
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
 
