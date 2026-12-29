@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.9.3
+
+Your programs are online. `WEB` fetches pages, runs a web server and copies files to a Colour Maximite 2 or a PicoMite, over the network your computer already has. And `PLAY TTS` speaks six languages.
+
+```basic
+OPTION TCP SERVER PORT 8080
+PLAY TTS VOICE "de"
+PLAY TTS "Guten Tag, ich spreche Deutsch."
+```
+
+### New
+
+**The network.** `WEB` works as in version 8: a client with and without encryption, a web server that puts your variables into its pages, MQTT, UDP, TFTP, ping and the time from a time server. [The network](https://github.com/TomSchimana/mmb4m/blob/main/docs/network.md) has programs to start with.
+
+**Voices.** `PLAY TTS` speaks UK and US English, German, French, Spanish and Italian, as on the Colour Maximite 2. `PLAY TTS FILE` reads a text file out. The voices are a download of their own, [mmb4m-voices.zip](https://github.com/TomSchimana/mmb4m/releases/latest/download/mmb4m-voices.zip), and you copy them to their place once. [Speech](docs/speech.md) shows how. Without them SAM speaks, as before.
+
+**GPS.** A receiver on a serial port is opened with `OPEN ... AS GPS` and read with `GPS()`. `STAR` tells you where a planet or a star is, seen from there.
+
+**Restarting.** `WATCHDOG` starts MMBasic afresh when a program hangs, and `CPU RESTART` does it when you say so. With `OPTION AUTORUN ON` your program runs again by itself. `CPU SLEEP` and `RTC` work too.
+
+**At the prompt.** `x + 3` and `SIN(x) * 2` print their result, as on the PicoMite. Until now only an expression that starts with a number or a bracket did.
+
+**File manager.** `FM` shows GIF images.
+
+**Mistakes on the command line.** A wrong device, option or log level, or one that is missing, gets an answer that shows the whole choice. For a device or an option it names the nearest one too.
+
+**Status.** `mmbasic --status` shows the machine, the editor and whether it can be found, MMBasic's folder and the options you have changed.
+
+**More help.** `mmbasic --help editor` says how to use your own editor with `EDIT`, and `mmbasic --help tips` what is good to know on your system, such as `OPTION COMPILE ON` for faster programs.
+
+### Changes that can affect your programs
+
+- `TURTLE ARCLEFT` and `ARCRIGHT` go forwards, each to the side it names, and so does `ARC` with a negative angle. A drawing made with them looks different now.
+- `RBOX` with arrays rounds the corners with a radius of 10 when you give none, as a single box does. It was 1.
+- `VOICE`, `FILE` and `CLOSE` behind `PLAY TTS` are commands now. If a string of yours has one of these names, write it with its `$` there.
+- `EVAL` stops with `String too long` when its text has more than 253 characters.
+
+### Fixed
+
+These come from the Colour Maximite 2, version 8.00.00RC7.
+
+- Under `OPTION BASE 1`, `SORT` with a start position sorts to the end, and `LONGSTRING SETBYTE` and `LGETBYTE` reach the last bytes.
+- `MATH SCALE`, `ADD`, `POWER`, `SHIFT` and `INTERPOLATE` call a function you give them as the number once, no longer twice.
+- `STR$` and `MATH V_PRINT` show numbers from 9.2E18 on right. `STR$(1E20, 1, 2)` is `1.00e+20`.
+- `MATH SENSORFUSION` gives the right angles while something turns, and you can leave out the magnetometer's values.
+- `EVAL` goes on after a `CHR$(0)` in its text.
+- `CTRLVAL` of a caption with several lines erases all of the old ones.
+- MIDI controller 121 ends the notes the pedal was holding.
+
+This one was ours.
+
+- `FRAME()`, `RAY()`, `TOUCH()` and `MOUSE()` give the right value when their argument is worked out with a fraction or a variable that isn't an integer, as in `RAY(CELL x + 0.5, y)`. They gave the argument back, or stopped with an internal fault.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.9.2
 
 Your programs can talk. `PLAY TTS` speaks English with the voice of the Colour Maximite 2. MMB4M is there to download for Linux too, for Intel and AMD processors and for 64-bit ARM.
