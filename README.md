@@ -1,12 +1,14 @@
 # MMBasic for MacOS (MMB4M)
 
-MMB4M runs MMBasic, the BASIC of the Colour Maximite 2 and the PicoMite, on your Mac. There's a version for Linux too. You write a program in its editor or your own, run it in the terminal, and draw in a window. You can run programs written for the two machines here too.
+MMB4M runs MMBasic, the BASIC of the Colour Maximite 2 and the PicoMite, on your Mac. You write a program in its editor or your own, run it in the terminal, and draw in a window. You can run programs written for the two machines here too.
 
 MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams brought it to Linux as [MMBasic for Linux](https://github.com/thwill1000/mmb4l), and MMB4M builds on that.
 
+> **You're on Linux?** The official MMBasic for Linux is [MMB4L](https://github.com/thwill1000/mmb4l) by Thomas Hugo Williams, and that's the one to use. MMB4M has an **experimental** Linux version too, for anyone who wants to stay as close as possible to version 8.
+
 ## Where it stands
 
-This is version 0.9.2, an alpha. It follows version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.9.3. It's close to version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
@@ -23,8 +25,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.2-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.9.2-macos-x86_64.zip` for an Intel Mac
+- `mmb4m-0.9.3-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.9.3-macos-x86_64.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -33,26 +35,30 @@ xattr -dr com.apple.quarantine mmbasic
 ./mmbasic
 ```
 
-### On Linux
+<a id="on-linux"></a>
 
-The original for Linux is [MMB4L](https://github.com/thwill1000/mmb4l), MMBasic for Linux by Thomas Hugo Williams. It's the official one, and MMB4M builds on it. With his permission there's an experimental version of MMB4M for Linux too, in the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
+### On Linux, experimental
 
-- `mmb4m-0.9.2-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
-- `mmb4m-0.9.2-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
+For everyday use take [MMB4L](https://github.com/thwill1000/mmb4l), the official MMBasic for Linux by Thomas Hugo Williams. MMB4M is built on it.
+
+The Linux version of MMB4M is experimental. It's close to version 8 of the PicoMite and the Colour Maximite 2, changes often, and something may break. If that's what you're after, it's in the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest), with Thomas's permission:
+
+- `mmb4m-0.9.3-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
+- `mmb4m-0.9.3-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
 
 There's nothing else to install, SDL2 is built in. Your system needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 and Raspberry Pi OS 12. `ldd --version` shows yours.
 
 ```sh
-tar xzf mmb4m-0.9.2-linux-x86_64-glibc-2.35.tgz
-cd mmb4m-0.9.2-linux-x86_64-glibc-2.35
+tar xzf mmb4m-0.9.3-linux-x86_64-glibc-2.35.tgz
+cd mmb4m-0.9.3-linux-x86_64-glibc-2.35
 ./mmbasic
 ```
 
-If something doesn't work in this version, please [tell me](https://github.com/TomSchimana/mmb4m/issues) and not Thomas.
+If something doesn't work in this version, please [tell me](https://github.com/TomSchimana/mmb4m/issues).
 
 ### Then
 
-`mmbasic --help` shows how to start it, and [Running MMB4M](docs/running.md) how to do that from any folder.
+`mmbasic --help` shows how to start it, `mmbasic --status` what is set, and [Running MMB4M](docs/running.md) how to do that from any folder.
 
 ## Your first program
 
@@ -110,6 +116,10 @@ A program that calculates, prints or works with files needs nothing special. One
 
 [Differences](docs/differences.md) has the rest.
 
+## Voices
+
+`PLAY TTS` speaks English with the voice of SAM. For UK and US English, German, French, Spanish and Italian download [mmb4m-voices.zip](https://github.com/TomSchimana/mmb4m/releases/latest/download/mmb4m-voices.zip) and copy its folder `tts` into MMBasic's directory. [Speech](docs/speech.md) shows how.
+
 ## Where to find what
 
 | You want to | Read |
@@ -117,6 +127,7 @@ A program that calculates, prints or works with files needs nothing special. One
 | Look up a command | The [PicoMite manual](https://geoffg.net/picomite.html) or the [Colour Maximite 2 manual](https://geoffg.net/maximite.html). [Manuals](docs/manuals.md) lists more |
 | Use the terminal, the shell or a controller in a program | [What MMB4M adds](docs/commands.md) |
 | Find your settings and MMBasic's files | [Running MMB4M](docs/running.md) |
+| Let a program speak | [Speech](docs/speech.md) |
 | Make a program faster | [Options](docs/options.md) |
 | Build MMB4M yourself | [Building MMB4M](docs/building.md) |
 | Ask about MMBasic | [The Back Shed](https://www.thebackshed.com/forum/ViewForum.php?FID=16), the forum where its authors post |
