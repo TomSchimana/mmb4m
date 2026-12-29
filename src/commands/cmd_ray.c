@@ -738,6 +738,7 @@ void fun_ray(void) {
     } else if ((p = checkstring(ep, "WALL"))) {
         const int column = ray_column(p);
         iret = ray.columns ? ray.column_wall[column] : 0;
+        targ = T_INT;  // after the arguments: working one out as a float changes it
     } else if (checkstring(ep, "CASTDIST")) {
         ray_number(ray.cast.dist);
     } else if (checkstring(ep, "CASTWALL")) {
@@ -756,6 +757,7 @@ void fun_ray(void) {
             const int x = getint(argv[0], 0, ray.w - 1);
             const int y = getint(argv[2], 0, ray.h - 1);
             iret = ray.map[y * ray.w + x];
+            targ = T_INT;
         }
     } else if ((p = checkstring(ep, "DOOR"))) {
         getargs(&p, 3, DELIM_COMMA);
@@ -778,6 +780,7 @@ void fun_ray(void) {
         const WallDef *wd = &ray.walls[type];
         iret = property == 0 ? wd->fg : property == 1 ? wd->bg
                 : property == 2 ? wd->pattern : wd->door;
+        targ = T_INT;
     } else if (checkstring(ep, "SPRITES")) {
         iret = 0;
         for (int i = 0; i < RAY_MAX_SPRITES; i++) iret += ray.sprites[i].active;

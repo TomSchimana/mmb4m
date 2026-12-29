@@ -963,7 +963,6 @@ void cmd_frame(void) {
 
 void fun_frame(void) {
     const char *p;
-    targ = T_INT;
 
     if (checkstring(ep, "WIDTH")) {
         iret = frame.main.w;
@@ -979,6 +978,7 @@ void fun_frame(void) {
         int x, y;
         if (cursor_position(frame.last_panel, &x, &y)) blink_cursor(x, y);
         fun_inkey();  // Enter as INKEY$ gives it
+        return;
     } else if ((p = checkstring(ep, "PW"))) {
         const Panel *panel = get_panel(p, NULL);
         iret = panel->x2 - panel->x1 + 1;
@@ -1026,4 +1026,5 @@ void fun_frame(void) {
     } else {
         error_throw_ex(kError, "Unknown FRAME function");
     }
+    targ = T_INT;  // after the arguments: working one out as a float changes it
 }

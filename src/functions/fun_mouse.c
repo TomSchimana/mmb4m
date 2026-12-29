@@ -63,6 +63,7 @@ static bool mouse_value_mmb4w(const char *what, const char *scale) {
     } else if (checkstring(what, "W")) {
         // Windows counts 120 for a notch, and MMB4W passes that on.
         iret = mouse_state.wheel * INT64_C(120) / (scale ? getint(scale, 1, 100) : 1);
+        targ = T_INT;  // after the arguments: working one out as a float changes it
         mouse_state.wheel = 0;
     } else {
         return false;
@@ -82,6 +83,7 @@ void fun_mouse(void) {
         if (argc == 1 && !is_position && pointer_value(what)) return;
     }
     if (argc == 3) (void) getint(argv[2], 0, 3);
+    targ = T_INT;
     if (checkstring(what, "X")) {
         iret = mouse_state.x;
     } else if (checkstring(what, "Y")) {
@@ -216,8 +218,10 @@ void fun_touch(void) {
         iret = touch_finger(2, true);
     } else if ((p = checkstring(ep, "XN"))) {
         iret = touch_finger(getint(p, 0, MOUSE_MAX_FINGERS), false);
+        targ = T_INT;
     } else if ((p = checkstring(ep, "YN"))) {
         iret = touch_finger(getint(p, 0, MOUSE_MAX_FINGERS), true);
+        targ = T_INT;
     } else if (checkstring(ep, "SWIPE")) {
         iret = touch_take_any(&e->swipe);
     } else if (checkstring(ep, "SWL")) {
