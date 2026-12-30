@@ -244,8 +244,12 @@ static int cmd_list_collision_domain(const char *domain, bool local, int *list_c
     return groups;
 }
 
+/** LIST COLLISIONS [#n] */
 static MmResult cmd_list_collisions(const char *p) {
+    int fnbr = 0;
+    p = list_redirect(p, &fnbr);
     if (!parse_is_end(p)) return kUnexpectedText;
+    list_redirect_begin(fnbr);
     int list_cnt = 2;
     int groups = cmd_list_collision_domain("LOCAL", true, &list_cnt);
     groups += cmd_list_collision_domain("GLOBAL", false, &list_cnt);
@@ -258,6 +262,16 @@ static int cstring_cmp(const void *a, const void *b)  {
     const char **ia = (const char **)a;
     const char **ib = (const char **)b;
     return cstring_casecmp(*ia, *ib);
+}
+
+/** Reads [ALL] [#n] after LIST COMMANDS and LIST FUNCTIONS, which are never paged here. */
+static MmResult cmd_list_tokens_args(const char *p) {
+    const char *p2 = checkstring(p, "ALL");
+    int fnbr = 0;
+    p = list_redirect(p2 ? p2 : p, &fnbr);
+    if (!parse_is_end(p)) return kUnexpectedText;
+    list_redirect_begin(fnbr);
+    return kOk;
 }
 
 static MmResult cmd_list_tokens(const char *title, const struct s_tokentbl *primary,
@@ -302,7 +316,7 @@ static MmResult cmd_list_tokens(const char *title, const struct s_tokentbl *prim
     // Sort the table.
     qsort(tbl, total, sizeof(char *), cstring_cmp);
 
-    int step = width / 20;
+    const int step = display_redirect ? 4 : width / 20;  // four columns in a file, as on the PicoMite
     for (int i = 0; i < total; i += step) {
         for (int k = 0; k < step; k++) {
             if (i + k < total) {
@@ -319,9 +333,9 @@ static MmResult cmd_list_tokens(const char *title, const struct s_tokentbl *prim
     return kOk;
 }
 
-/** LIST COMMANDS */
+/** LIST COMMANDS [ALL] [#n] */
 static MmResult cmd_list_commands(const char *p) {
-    if (!parse_is_end(p)) return kUnexpectedText;
+    ON_FAILURE_RETURN(cmd_list_tokens_args(p));
     const char *secondary_commands[] = {
             // "foo",
             // "bar",
@@ -362,9 +376,9 @@ static MmResult cmd_list_flash(const char *p) {
     return kOk;
 }
 
-/** LIST FUNCTIONS */
+/** LIST FUNCTIONS [ALL] [#n] */
 static MmResult cmd_list_functions(const char *p) {
-    if (!parse_is_end(p)) return kUnexpectedText;
+    ON_FAILURE_RETURN(cmd_list_tokens_args(p));
     const char *secondary_functions[] = {
             // "foo",
             // "bar",
@@ -401,21 +415,27 @@ static int list_variable_compare(const void *a, const void *b) {
     return ia - ib;
 }
 
-/** LIST VARIABLES [ALL|GLOBAL|LOCAL|level%] */
+/** LIST VARIABLES [ALL|GLOBAL|LOCAL] [#n], LIST VARIABLES level% */
 static MmResult cmd_list_variables(const char *p) {
-    getargs(&p, 1, DELIM_COMMA);
     int level = -1; // ALL
-    if (argc == 1) {
-        if (checkstring(argv[0], "ALL")) {
-            // Do nothing, level = -1 is correct.
-        } else if (checkstring(argv[0], "GLOBAL")) {
-            level = 0;
-        } else if (checkstring(argv[0], "LOCAL")) {
-            level = LocalIndex;
-        } else {
-            level = getint(p, 0, 1000);
-        }
+    int fnbr = 0;
+    const char *p2;
+    if ((p2 = checkstring(p, "ALL"))) {
+        p = p2;
+    } else if ((p2 = checkstring(p, "GLOBAL"))) {
+        level = 0;
+        p = p2;
+    } else if ((p2 = checkstring(p, "LOCAL"))) {
+        level = LocalIndex;
+        p = p2;
     }
+    p = list_redirect(p, &fnbr);
+    if (!parse_is_end(p)) {
+        if (p2 || fnbr) return kUnexpectedText;
+        getargs(&p, 1, DELIM_COMMA);
+        level = getint(argv[0], 0, 1000);
+    }
+    list_redirect_begin(fnbr);
 
     char name[2 * MAXVARLEN + 3];
     char type[15];
@@ -608,12 +628,16 @@ void cmd_list(void) {
     } else if ((p = checkstring(cmdline, "COLLISIONS"))) {
         result = cmd_list_collisions(p);
     } else if ((p = checkstring(cmdline, "TYPE"))) {
+        // LIST TYPE [#n,] [name]
+        int fnbr = 0;
+        p = list_redirect(p, &fnbr);
+        list_redirect_begin(fnbr);
         struct_list(p);
     } else if ((p = checkstring(cmdline, "OPTIONS"))) {
         // LIST OPTIONS
         cmd_option_list(p);
     } else if ((p = checkstring(cmdline, "VARIABLES"))) {
-        cmd_list_variables(p);
+        result = cmd_list_variables(p);
     } else if ((p = checkstring(cmdline, "VARS"))) {
         result = cmd_list_variables(p);
     } else {

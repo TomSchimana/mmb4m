@@ -52,6 +52,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/screen_memory.h"
 #include "../common/streamio.h"
 #include "../common/utility.h"
+#include "../core/Commands.h"
 #include "../core/vartbl.h"
 
 #define ERROR_ADDRESS_NOT_DIVISIBLE_BY(i)      error_throw_ex(kError, "Address not divisible by %", i)
@@ -253,7 +254,11 @@ static int count_variables() {
     return vcnt;
 }
 
-static void memory_report(const char *unused) {
+/** MEMORY [#n] */
+static void memory_report(const char *p) {
+    int fnbr = 0;
+    (void) list_redirect(p, &fnbr);
+    list_redirect_begin(fnbr);
 
     int num_bytes = 0;
     int num_lines = 0;
@@ -306,6 +311,7 @@ static void memory_report(const char *unused) {
             pages_used,
             (int) (heap_size / PAGESIZE));
     display_puts(inpbuf);
+    list_redirect_end();
 }
 
 /**
@@ -456,6 +462,6 @@ void cmd_memory(void) {
         // The PicoMite's memory shared with a second board over its pins.
         ERROR_NOT_SUPPORTED_ON_PLATFORM;
     } else {
-        memory_report(p);
+        memory_report(cmdline);
     }
 }
