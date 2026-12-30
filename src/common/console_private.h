@@ -49,6 +49,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "mmresult.h"
 
+typedef enum {
+    CONSOLE_WRITE_NORMAL,
+    CONSOLE_WRITE_ESCAPE,  // after ESC
+    CONSOLE_WRITE_CSI,     // after ESC [
+    CONSOLE_WRITE_STRING,  // after ESC ] and the like
+} ConsoleWriteState;
+
 typedef struct {
    int width;
    int height;
@@ -57,6 +64,12 @@ typedef struct {
    bool requires_sync;
    bool no_title;
    bool is_tty; // TODO: currently Windows only (?)
+   ConsoleWriteState write_state;
+   int csi_args[2];   // the first two numbers of ESC [ ...
+   int csi_count;     // the ';' in it so far
+   bool csi_private;  // ESC [ ?
+   int saved_x;       // by ESC 7 or ESC [ s
+   int saved_y;
 } ConsoleState;
 
 MmResult console_init_platform(ConsoleState *_self);

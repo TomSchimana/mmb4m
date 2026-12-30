@@ -66,6 +66,7 @@ MmResult console_init(bool no_title) {
 
     self.no_title = no_title;
     self.requires_sync = true;
+    self.write_state = CONSOLE_WRITE_NORMAL;
 
     RETURN_RESULT(console_init_platform(&self));
 }
@@ -104,6 +105,7 @@ MmResult console_cursor_left(int count, bool wrap) {
         }
     }
 
+    self.write_state = CONSOLE_WRITE_NORMAL;
     printf("\033[%d;%dH", self.y + 1, self.x + 1); // VT100 origin is (1,1) not (0,0).
     fflush(stdout);
 
@@ -118,25 +120,20 @@ MmResult console_cursor_up(int count) {
     self.y -= count;
     if (self.y < 0) self.y = 0;
 
+    self.write_state = CONSOLE_WRITE_NORMAL;
     printf("\033[%d;%dH", self.y + 1, self.x + 1); // VT100 origin is (1,1) not (0,0).
     fflush(stdout);
 
     RETURN_RESULT_EX(kOk, "self.x=%d, self.y=%d", self.x, self.y);
 }
 
-char console_putc(char c) {
-    // LOG_FN_ENTRY("c='%c'", c);
+/** Moves the tracked cursor by a character that was written. */
+static void console_track_cursor(char c) {
     bool printable = false; // Is 'c' a printable character?
 
     if (mmb_options.codepage && c > 127) {
-        const char *ptr = mmb_options.codepage + 4 * (c - 128);
-        // Count how many bytes to write (up to 4, stopping at '\0')
-        int count = 0;
-        while (count < 4 && ptr[count]) count++;
-        if (count > 0) console_putc_raw_n(ptr, count);
         printable = true;
     } else {
-        console_putc_raw(c);
         if (isprint(c) || (unsigned char) c >= 0xC0) {
             // A UTF-8 character is counted as one column, at its first byte;
             // the bytes that follow it, 0x80 to 0xBF, take none. A wide one
@@ -184,6 +181,118 @@ char console_putc(char c) {
     }
 
     // LOG_FN_EXIT("c='%c'(0x%2x), self.x=%d, self.y=%d", printable ? c : '?', c, self.x, self.y);
+}
+
+/**
+ * Moves the tracked cursor by a sequence ESC [ ... that was written, 'c' being
+ * its last character. Not by console_sync(), which takes 20 ms and clears the
+ * keyboard buffer.
+ */
+static void console_track_csi(char c) {
+    if (self.csi_private) return;
+    if (c == 's') {
+        self.saved_x = self.x;
+        self.saved_y = self.y;
+        return;
+    }
+    if (self.requires_sync) return;
+    const int n = max(1, self.csi_args[0]);
+    int x = min(self.x, self.width - 1);  // not the "pending wrap"
+    int y = self.y;
+    switch (c) {
+        case 'A': y -= n; break;
+        case 'B': y += n; break;
+        case 'C': x += n; break;
+        case 'D': x -= n; break;
+        case 'E': y += n; x = 0; break;
+        case 'F': y -= n; x = 0; break;
+        case 'G': x = n - 1; break;
+        case 'd': y = n - 1; break;
+        case 'H':
+        case 'f': y = n - 1; x = max(1, self.csi_args[1]) - 1; break;
+        case 'u': x = self.saved_x; y = self.saved_y; break;
+        case 'r': y = 0; x = 0; break;
+        default: return;  // colours, clearing and the like do not move it
+    }
+    self.x = min(max(0, x), self.width - 1);
+    self.y = min(max(0, y), self.height - 1);
+}
+
+/**
+ * Follows a character of an escape sequence, which takes no column itself.
+ */
+static void console_track_escape(char c) {
+    if (c < 0x20) {
+        // The terminal obeys a control character in the middle of a sequence.
+        // In a title or an image it is taken as the end, so that one without
+        // its BEL does not stop the count for good.
+        if (self.write_state == CONSOLE_WRITE_STRING || c == 0x18 || c == 0x1a) {
+            self.write_state = CONSOLE_WRITE_NORMAL;
+        }
+        console_track_cursor(c);
+        return;
+    }
+
+    switch (self.write_state) {
+        case CONSOLE_WRITE_ESCAPE:
+            if (c == '[') {
+                self.write_state = CONSOLE_WRITE_CSI;
+            } else if (c == ']' || c == 'P' || c == '_' || c == '^') {
+                self.write_state = CONSOLE_WRITE_STRING;
+            } else if (c > 0x2f) {  // the last character, those up to 0x2f come before it
+                self.write_state = CONSOLE_WRITE_NORMAL;
+                switch (c) {
+                    case '7': console_track_csi('s'); break;
+                    case '8': console_track_csi('u'); break;
+                    case 'c': console_track_csi('r'); break;
+                    case 'E': console_track_csi('E'); break;
+                    default: break;
+                }
+            }
+            break;
+
+        case CONSOLE_WRITE_CSI:
+            if (isdigit(c)) {
+                if (self.csi_count < 2 && self.csi_args[self.csi_count] < 10000) {
+                    self.csi_args[self.csi_count] = self.csi_args[self.csi_count] * 10 + c - '0';
+                }
+            } else if (c == ';') {
+                self.csi_count++;
+            } else if (c >= 0x3c && c <= 0x3f) {
+                self.csi_private = true;
+            } else if (c >= 0x40 && c <= 0x7e) {
+                self.write_state = CONSOLE_WRITE_NORMAL;
+                console_track_csi(c);
+            }
+            break;
+
+        default:  // a window's title or an image
+            break;
+    }
+}
+
+char console_putc(char c) {
+    // LOG_FN_ENTRY("c='%c'", c);
+    if (mmb_options.codepage && c > 127) {
+        const char *ptr = mmb_options.codepage + 4 * (c - 128);
+        // Count how many bytes to write (up to 4, stopping at '\0')
+        int count = 0;
+        while (count < 4 && ptr[count]) count++;
+        if (count > 0) console_putc_raw_n(ptr, count);
+    } else {
+        console_putc_raw(c);
+    }
+
+    // from thwill1000/mmb4l 9728542
+    if (c == '\033') {
+        self.write_state = CONSOLE_WRITE_ESCAPE;
+        self.csi_args[0] = self.csi_args[1] = self.csi_count = 0;
+        self.csi_private = false;
+    } else if (self.write_state != CONSOLE_WRITE_NORMAL) {
+        console_track_escape(c);
+    } else {
+        console_track_cursor(c);
+    }
 
     return c;
 }
@@ -214,6 +323,7 @@ MmResult console_get_size(int *width, int *height) {
 }
 
 void console_home_cursor(void) {
+    self.write_state = CONSOLE_WRITE_NORMAL;
     printf("\033[H");
     fflush(stdout);
     self.x = 0;
@@ -230,6 +340,7 @@ void console_set_cursor_pos(int x, int y) {
     x = min(max(0, x), self.width - 1);
     y = min(max(0, y), self.height - 1);
 
+    self.write_state = CONSOLE_WRITE_NORMAL;
     printf("\033[%d;%dH", y + 1, x + 1); // VT100 origin is (1,1) not (0,0).
     fflush(stdout);
 
@@ -343,6 +454,7 @@ MmResult console_inverse(bool inverse) {
 }
 
 MmResult console_reset() {
+    self.write_state = CONSOLE_WRITE_NORMAL;  // it ends a sequence a program left unfinished
     printf("\033[0m");
     fflush(stdout);
     return kOk;
@@ -361,6 +473,7 @@ MmResult console_scroll_up() {
 }
 
 MmResult console_show_cursor(bool show) {
+    self.write_state = CONSOLE_WRITE_NORMAL;
     printf(show ? "\033[?25h" : "\033[?25l");
     fflush(stdout);
     return kOk;
