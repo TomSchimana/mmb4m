@@ -2985,9 +2985,9 @@ void IntToStr(char *strr, MMINTEGER nbr, unsigned int base) {
 //     if padch is negative and nbr is zero prefix the number with the - sign
 void IntToStrPad(char *p, MMINTEGER nbr, signed char padch, int maxch, int radix) {
     char sign = 0;
-    if ((nbr < 0 && radix == 10 && (uint64_t) nbr != 0x8000000000000000) || padch < 0) {  // if the number is negative or we are forced to use a - symbol
+    if ((nbr < 0 && radix == 10) || padch < 0) {  // if the number is negative or we are forced to use a - symbol
         sign = '-';                                                 // set the sign
-        nbr *= -1;                                                  // convert to a positive nbr
+        if (nbr != LLONG_MIN) nbr *= -1;                            // convert to a positive nbr, which -2^63 has none of
         padch = abs(padch);
     }
     else {
@@ -2996,7 +2996,9 @@ void IntToStrPad(char *p, MMINTEGER nbr, signed char padch, int maxch, int radix
     }
 
     char buf[IntToStrBufSize];
-    IntToStr(buf, nbr, radix);
+    // fixed in CMM2 8.00.00RC7: with zeros in front -2^63 had its sign behind them
+    if (nbr == LLONG_MIN && radix == 10) strcpy(buf, "9223372036854775808");
+    else IntToStr(buf, nbr, radix);
     int j = abs(maxch) - strlen(buf);                               // calc padding required
     if (j <= 0) j = 0;
     else memset(p, padch, abs(maxch));                              // fill the buffer with the padding char
@@ -3035,9 +3037,10 @@ void FloatToStr(char *p, MMFLOAT f, int m, int n, unsigned char ch) {
     else
         exp = floor(log10(fabs(f)));                                // get the exponent part
     if(((fabs(f) < 0.0001 || fabs(f) >= 1000000) && f != 0 && n == STR_AUTO_PRECISION) || n < 0
-            || fabs(f) >= 9223372036854775808.0) {  // fixed in CMM2 8.00.00RC7 ee1341a: 2^63 does not fit an integer
+            || f >= 9223372036854775808.0 || f < -9223372036854775808.0) {  // fixed in CMM2 8.00.00RC7 ee1341a: 2^63 does not fit an integer, -2^63 does
         // we must use scientific notation
-        f /= pow(10, exp);                                          // scale the number to 1.2345
+        if(exp < -300) { f *= 1e300; f /= pow(10, exp + 300); }     // pow(10, -324) is 0
+        else f /= pow(10, exp);                                     // scale the number to 1.2345
         if(f >= 10) { f /= 10; exp++; }
         if(n < 0) n = -n;                                           // negative indicates always use exponantial format
         FloatToStr(p, f, m, n, ch);                                 // recursively call ourself to convert that to a string
