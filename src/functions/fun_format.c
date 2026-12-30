@@ -119,10 +119,11 @@ void fun_format(void) {
             ERROR_ILLEGAL_CHARACTER_IN_FORMAT;
     }
     if (inspec != 2) ERROR_FORMAT_SPECIFICATION_NOT_FOUND;
+    const MMFLOAT value = getnumber(argv[0]);  // before sret is set: a function in it sets sret too
     sret = GetTempStrMemory();  // this will last for the life of the command
     char safe[STRINGSIZE * 2 + 16];
     format_rebuild(fmt, safe);
-    snprintf(sret, STRINGSIZE, safe, getnumber(argv[0]));
+    snprintf(sret, STRINGSIZE, safe, value);
     CtoM(sret);
     targ = T_STR;
 }
