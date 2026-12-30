@@ -47,14 +47,32 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/gps.h"
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
+#include "../common/path.h"
+#include "../common/printer.h"
 #include "../common/serial.h"
 #include "../common/streamio.h"
 #include "../common/utility.h"
+#include "../core/thread.h"
 #include "../core/tokentbl.h"
 
+/** OPEN "LPT1:[options]" [FOR OUTPUT] AS [#]fnbr, as in UKTailwind/PicoMite 722e6f6. */
+static void cmd_open_printer(const char *name, char *arg) {
+    thread_main_only();
+    if (mmb_option_error_continue) error_clear_message();
+    const int fnbr = parse_file_number(arg, false);
+    ON_FAILURE_ERROR(fnbr == -1 ? kFileInvalidFileNumber : printer_open(name, fnbr));
+}
+
 static void cmd_open_file(int argc, char **argv) {
+    if (mmb_option_error_continue) error_clear_message();  // as parse_filename() does
+    const char *name = getCstring(argv[0]);
+    if (printer_is_name(name)) {
+        if (cstring_casecmp(argv[2], "OUTPUT") != 0) error_throw_ex(kError, "LPT1: is for OUTPUT");
+        cmd_open_printer(name, argv[4]);
+        return;
+    }
     char *filename = GetTempStrMemory();
-    ON_FAILURE_ERROR(parse_filename(argv[0], filename, STRINGSIZE));
+    ON_FAILURE_ERROR(path_munge(name, filename, STRINGSIZE));
 
     const char *mode = NULL;
     if (cstring_casecmp(argv[2], "OUTPUT") == 0) {
@@ -89,6 +107,10 @@ static void cmd_open_gps(int argc, char **argv) {
 
 static void cmd_open_serial(int argc, char **argv) {
     char *comspec = getCstring(argv[0]);
+    if (printer_is_name(comspec)) {
+        cmd_open_printer(comspec, argv[2]);
+        return;
+    }
 
     MmResult result = kOk;
     int fnbr = parse_file_number(argv[2], false);
@@ -102,6 +124,7 @@ static void cmd_open_serial(int argc, char **argv) {
 
 /**
  * OPEN fname$ FOR mode AS [#]fnbr
+ * OPEN "LPT1:[options]" [FOR OUTPUT] AS [#]fnbr
  * OPEN comspec$ AS [#]fnbr
  * OPEN comspec$ AS GPS [, , monitor]
  */

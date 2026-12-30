@@ -46,8 +46,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/error.h"
 #include "../common/parse.h"
+#include "../common/printer.h"
 #include "../common/streamio.h"
 #include "../common/utility.h"
+#include "../core/thread.h"
 
 void cmd_close(void) {
     getargs(&cmdline, (MAX_ARG_COUNT * 2) - 1, DELIM_COMMA);
@@ -62,6 +64,11 @@ void cmd_close(void) {
         }
         int fnbr = parse_file_number(argv[i], false);
         if (fnbr == -1) ON_FAILURE_ERROR(kFileInvalidFileNumber);
+        if (fnbr == streamio_printer_fnbr) {
+            thread_main_only();
+            ON_FAILURE_ERROR(printer_close());
+            continue;
+        }
         ON_FAILURE_ERROR(streamio_close(fnbr));
     }
 }

@@ -90,8 +90,15 @@ MmResult streamio_init(MmResult (*flush_fn)(), MmResult (*putc_fn)(char), MmResu
     return kOk;
 }
 
+int streamio_printer_fnbr = 0;
+char streamio_printer_path[PATH_MAX];
+
 MmResult streamio_close(int fnbr) {
     ON_FAILURE_RETURN(file_validate_fnbr(fnbr));
+    if (fnbr && fnbr == streamio_printer_fnbr) {
+        streamio_printer_fnbr = 0;
+        remove(streamio_printer_path);
+    }
     file_table[fnbr].column = 0;  // the next file opened as fnbr starts in column 0
 
     switch (file_table[fnbr].type) {

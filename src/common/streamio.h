@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stddef.h>
 #include <stdint.h>
 
+#include "file.h"  // PATH_MAX
 #include "mmresult.h"
 
 /**
@@ -93,6 +94,10 @@ int streamio_eof(int fnbr);
  * @return  Available file number (1-MAXOPENFILES), or -1 if none available
  */
 int streamio_find_free(void);
+
+/** The file number OPEN "LPT1:" has, or 0, and its text file. Closing that number removes the file. */
+extern int streamio_printer_fnbr;
+extern char streamio_printer_path[PATH_MAX];
 
 /**
  * Flushes the output buffer of an I/O stream.
