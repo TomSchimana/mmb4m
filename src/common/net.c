@@ -67,6 +67,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mmb4l.h"
 #include "mmtime.h"
 #include "net.h"
+#include "web.h"
 
 #if !defined(MSG_NOSIGNAL)
 #define MSG_NOSIGNAL  0  // a Mac's sockets have SO_NOSIGPIPE
@@ -87,9 +88,11 @@ int64_t net_now_ms(void) {
 }
 
 void net_wait(int fd) {
+    const int64_t began = net_now_ms();
     perform_background_tasks();
     struct pollfd p = { .fd = fd, .events = POLLIN };
     (void) poll(&p, fd == -1 ? 0 : 1, 5);
+    web_hold_requests(net_now_ms() - began);
 }
 
 /*********************************************************************************
@@ -385,7 +388,7 @@ int net_receive(NetConnection *c, void *data, size_t size) {
 
 bool net_send(NetConnection *c, const void *data, size_t size, int idle_ms, bool background) {
     const char *p = data;
-    int64_t end = net_now_ms() + idle_ms;
+    int64_t held = net_now_ms(), end = held + idle_ms;
     while (size > 0) {
         if (c->fd == -1) return false;
         ssize_t sent = 0;
@@ -409,7 +412,12 @@ bool net_send(NetConnection *c, const void *data, size_t size, int idle_ms, bool
             if (net_now_ms() >= end) return false;
             struct pollfd wait = { .fd = c->fd, .events = POLLOUT };
             (void) poll(&wait, 1, 5);
-            if (background) perform_background_tasks();
+            if (background) {
+                const int64_t now = net_now_ms();
+                web_hold_requests(now - held);
+                held = now;
+                perform_background_tasks();
+            }
         }
     }
     return true;

@@ -333,6 +333,13 @@ static void take_request(Visitor *v) {
     }
 }
 
+void web_hold_requests(int64_t ms) {
+    for (int i = 0; visitors_ready && i < WEB_CONNECTIONS; ++i) {
+        Visitor *v = visitors + i;
+        if ((v->waits || v->read) && !v->ended) v->since_ms += ms;
+    }
+}
+
 /** Returns the number of a connection whose request the program has left alone for too long, or 0. */
 static int look_after_visitors(void) {
     int late = 0;

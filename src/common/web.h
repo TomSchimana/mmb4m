@@ -87,6 +87,9 @@ void web_begin(void);
 /** Gives back what a statement that Ctrl-C or an error ended has left, a file half written too. In cmd_web.c. */
 void web_statement_end(void);
 
+/** A statement has waited for ms: the program could not answer then, so that is not counted for its requests. */
+void web_hold_requests(int64_t ms);
+
 /** The same, and the statement ends with an error if it cannot. */
 void web_need_server(void);
 void web_need_udp(void);
