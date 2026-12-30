@@ -143,6 +143,7 @@ SDL_atomic_t MMAbort;  // Accessed by main + keybuf threads
 MmBasicState mmb_state = { .exiting = false, .exit_code = EX_OK };
 
 int VarIndex;                                                       // Global set by findvar after a variable has been created or found
+bool undeclared_is_zero;                                            // in an {expression} of a page
 int LocalIndex;                                                     // used to track the level of local variables
                                                                     // require extra byte to store optional type suffix
 char CurrentSubFunName[MAXVARLEN + 2];                              // the name of the current sub or fun
@@ -271,6 +272,7 @@ void ExecuteProgram(const char *p) {
 
     int i;
     int SaveLocalIndex = 0;
+    bool SaveUndeclared = false;
     int MyDepth = ++ExecDepth;
     jmp_buf SaveErrNext;                                            // we call ExecuteProgram() recursively so we need
     memcpy(SaveErrNext, ErrNext, sizeof(jmp_buf));                  // to store/restore old jump buffer between calls
@@ -364,6 +366,7 @@ void ExecuteProgram(const char *p) {
             }
             if(*p && *p != '\'') {                                  // ignore a comment line
                 SaveLocalIndex = LocalIndex;                        // save this if we need to cleanup after an error
+                SaveUndeclared = undeclared_is_zero;
 
 #if defined(__APPLE__)
                 // macOS's setjmp() also saves the signal mask, with two system
@@ -394,6 +397,7 @@ void ExecuteProgram(const char *p) {
                     }
                 } else {
                     drop_calls(SaveLocalIndex);                     // restore so that we can clean up any memory leaks
+                    undeclared_is_zero = SaveUndeclared;
                     ExecDepth = MyDepth;                            // the error may have come from a deeper call
                     struct_write_back_discard(MyDepth);
                     ClearTempMemory();
@@ -2654,7 +2658,7 @@ void *findvar(const char *p, int action) {
         return NULL;
     }
     if (action & V_NOFIND_NULL) return NULL;
-    if ((mmb_options.explicit_type || dnbr != 0) && !(action & V_DIM_VAR)) {
+    if (((mmb_options.explicit_type && !undeclared_is_zero) || dnbr != 0) && !(action & V_DIM_VAR)) {
         if (dnbr != 0 && is_other_hardware(name, true)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
         error("$ is not declared", name);
         return NULL;
@@ -3176,6 +3180,7 @@ MmResult ClearRuntime(void) {
     ON_FAILURE_RETURN(gpio_term());
     ClearStack();
     mmb_options.explicit_type = false;
+    undeclared_is_zero = false;                                     // a RUN in a FUNCTION of a page
     mmb_options.default_type = T_NBR;
     mmb_options.codepage = NULL;
     mmb_options.simulate = mmb_state.default_simulate;

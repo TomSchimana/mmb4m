@@ -105,6 +105,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 extern int VarIndex;                                  // index of the current variable.  set after the findvar() function has found/created a variable
 extern int ExecDepth;                                 // how deep ExecuteProgram() is nested, 0 at the prompt
 extern int ContinueErrorSkip, ContinueErrorSkipDepth;  // the program's ON ERROR, kept for CONTINUE
+extern bool undeclared_is_zero;                       // in an {expression} of a page: an undeclared name is 0
 extern int LocalIndex;                                // used to track the level of local variables
 
 #define MAXLINENBR          65001                                   // maximim acceptable line number

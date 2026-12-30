@@ -688,6 +688,7 @@ int main(int argc, char *argv[]) {
         LocalIndex = 0;     // this should not be needed but it ensures that all
                             // space will be cleared
         pointer_program_end();
+        undeclared_is_zero = false;
         streamio_print_fnbr = 0;  // a break or an END inside PRINT #n leaves it set
         ClearTempMemory();  // clear temp string space (might have been used by
                             // the prompt)

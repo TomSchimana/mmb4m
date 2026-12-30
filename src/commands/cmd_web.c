@@ -382,10 +382,10 @@ static void value_of(const char *expression, char *saved, char *st, char *result
     MMINTEGER i = 0;
     char *s = NULL;
     int type = T_NOTYPE;
-    const bool explicit_type = mmb_options.explicit_type;
-    mmb_options.explicit_type = false;  // a name the program does not have is 0 on a page
+    const bool outer = undeclared_is_zero;
+    undeclared_is_zero = true;  // a name the program does not have is 0 on a page
     evaluate(st, &f, &i, &s, &type, false);
-    mmb_options.explicit_type = explicit_type;
+    undeclared_is_zero = outer;
     if (type & T_STR) {
         Mstrcpy(result, s);
     } else {
