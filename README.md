@@ -4,11 +4,11 @@ MMB4M runs MMBasic, the BASIC of the Colour Maximite 2 and the PicoMite, on your
 
 MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams brought it to Linux as [MMBasic for Linux](https://github.com/thwill1000/mmb4l), and MMB4M builds on that.
 
-> **You're on Linux?** The official MMBasic for Linux is [MMB4L](https://github.com/thwill1000/mmb4l) by Thomas Hugo Williams, and that's the one to use. MMB4M has an **experimental** Linux version too, for anyone who wants to stay as close as possible to version 8.
+> **You're on Linux?** The official MMBasic for Linux is [MMB4L](https://github.com/thwill1000/mmb4l) by Thomas Hugo Williams. MMB4M is the edge version with the newest from version 8, and **unsupported** because it isn't the official one.
 
 ## Where it stands
 
-This is version 0.9.3. It's close to version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.9.4. It's close to version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
@@ -25,8 +25,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.3-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.9.3-macos-x86_64.zip` for an Intel Mac
+- `mmb4m-0.9.4-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.9.4-macos-x86_64.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -35,26 +35,22 @@ xattr -dr com.apple.quarantine mmbasic
 ./mmbasic
 ```
 
-<a id="on-linux"></a>
+<a id="on-linux-experimental"></a>
 
-### On Linux, experimental
+### On Linux
 
-For everyday use take [MMB4L](https://github.com/thwill1000/mmb4l), the official MMBasic for Linux by Thomas Hugo Williams. MMB4M is built on it.
+Download the archive for your computer from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-The Linux version of MMB4M is experimental. It's close to version 8 of the PicoMite and the Colour Maximite 2, changes often, and something may break. If that's what you're after, it's in the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest), with Thomas's permission:
-
-- `mmb4m-0.9.3-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
-- `mmb4m-0.9.3-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
+- `mmb4m-0.9.4-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
+- `mmb4m-0.9.4-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
 
 There's nothing else to install, SDL2 is built in. Your system needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 and Raspberry Pi OS 12. `ldd --version` shows yours.
 
 ```sh
-tar xzf mmb4m-0.9.3-linux-x86_64-glibc-2.35.tgz
-cd mmb4m-0.9.3-linux-x86_64-glibc-2.35
+tar xzf mmb4m-0.9.4-linux-x86_64-glibc-2.35.tgz
+cd mmb4m-0.9.4-linux-x86_64-glibc-2.35
 ./mmbasic
 ```
-
-If something doesn't work in this version, please [tell me](https://github.com/TomSchimana/mmb4m/issues).
 
 ### Then
 
