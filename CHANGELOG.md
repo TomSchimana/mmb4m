@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.5
+
+A web server keeps running when two visitors come at once. The rest are smaller fixes.
+
+### Fixed
+
+- `WEB TRANSMIT FILE` sends a long file to its end when a second visitor asks for something meanwhile. The program ended with `No response to request`. The second visitor's request waits now, and your program gets its full time to answer it.
+- `OPTION EXPLICIT` stays on after an error in an `{expression}` of a page. With `ON ERROR SKIP` it was off for the rest of the program.
+- An interrupt of `PLAY TTS` can wait until `MM.INFO$(SOUND)` is `OFF`. With three texts or more it waited forever.
+- `MATH SENSORFUSION MAHONY` goes on after a value that is no number. The angles stayed at 0.
+- `STR$(-9223372036854775808.0, 1, 2)` gives all its digits again. With zeros in front, the minus sign of this number is before them. `PRINT 5E-324` prints the number in place of `INFe-323`.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.9.4
 
 Your programs can print. Open `LPT1:` like a file, write to it, and `CLOSE` sends it to your printer.
