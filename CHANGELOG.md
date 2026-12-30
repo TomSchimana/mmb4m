@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.9.4
+
+Your programs can print. Open `LPT1:` like a file, write to it, and `CLOSE` sends it to your printer.
+
+```basic
+OPEN "LPT1:" FOR OUTPUT AS #1
+PRINT #1, "Hello"
+CLOSE #1
+```
+
+### New
+
+**Printing.** `OPEN "LPT1:"` prints on the printer your computer uses, as version 8 does on a network printer. Options for the system's `lp` go behind the colon, such as `"LPT1:-n 2"` for two copies. [Printing](https://github.com/TomSchimana/mmb4m/blob/main/docs/differences.md#printing) says more.
+
+**Lists in a file.** `LIST VARIABLES`, `LIST COMMANDS`, `LIST FUNCTIONS`, `LIST COLLISIONS`, `LIST TYPE` and `MEMORY` take a file number, as in `LIST VARIABLES #1`. With `LPT1:` you get them on paper.
+
+### Changes that can affect your programs
+
+- `LOAD FONT` reads everything up to `End DefineFont`. A file with other text behind the font and without that line is refused now.
+
+### Fixed
+
+- `FORMAT$` gives the right text when a string function is in its number, as in `FORMAT$(LEN(STR$(x)), "%g")`. It gave the string of that function.
+- `LOAD FONT` takes files with comments, blank lines and an indent, such as the font in the Colour Maximite 2's manual.
+- `TAB` and the comma in `PRINT` are at the right column after an escape sequence, for example one that sets a colour. Thomas Hugo Williams fixed this in MMBasic for Linux.
+
+This one was ours.
+
+- `LIST TYPE name` can have another command behind it on the same line.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.9.3
 
 Your programs are online. `WEB` fetches pages, runs a web server and copies files to a Colour Maximite 2 or a PicoMite, over the network your computer already has. And `PLAY TTS` speaks six languages.
@@ -71,7 +103,7 @@ PLAY TTS "And I can sound like this.", 92, 60, 190, 190
 
 **Resolutions.** With `-s PicoMiteHDMI`, `RESOLUTION` knows all of the PicoMite's sizes, from 640x480 to 1280x720, each with its modes. `OPTION PICOMITE HDMI, 1024x768` takes them too.
 
-**Linux.** There are experimental downloads for Intel and AMD processors (x86_64) and for 64-bit ARM (aarch64), such as a Raspberry Pi. The original for Linux is [MMB4L](https://github.com/thwill1000/mmb4l) by Thomas Hugo Williams, the official one, and MMB4M builds on it. The [README](https://github.com/TomSchimana/mmb4m#on-linux) says which file is yours.
+**Linux.** There are downloads for Intel and AMD processors (x86_64) and for 64-bit ARM (aarch64), such as a Raspberry Pi. The original for Linux is [MMB4L](https://github.com/thwill1000/mmb4l) by Thomas Hugo Williams, the official one, and MMB4M builds on it. The [README](https://github.com/TomSchimana/mmb4m#on-linux) says which file is yours.
 
 **Help.** `mmbasic --help` shows at a glance how to start it, and `mmbasic --help devices`, `prompt`, `run` and `files` tell you more.
 
