@@ -488,12 +488,20 @@ static void audio_stop_refused(void) {
     (void)audio_stop();
 }
 
+/** Whether the callback still plays the end of a sound that was stopped. */
+static bool audio_is_fading(void) {
+    SDL_LockAudio();
+    const bool fading = audio_fade_pos < FADE_FRAMES;
+    SDL_UnlockAudio();
+    return fading;
+}
+
 MmResult audio_term() {
     if (!audio_initialised) return kOk;
     MmResult result = audio_stop();
     if (mmb_options.audio) {
         // Let the callback take the end of a sound that was just stopped.
-        for (int i = 0; i < 50 && audio_fade_pos < FADE_FRAMES; ++i) SDL_Delay(1);
+        for (int i = 0; i < 50 && audio_is_fading(); ++i) SDL_Delay(1);
         SDL_CloseAudio();
     }
     audio_fade_pos = FADE_FRAMES;
