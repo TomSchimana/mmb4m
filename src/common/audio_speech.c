@@ -78,6 +78,7 @@ typedef struct SpeechText {
 } SpeechText;
 
 static SpeechText *speech_first, *speech_last;
+static SpeechText *heard_first, *heard_last;  // heard, but their interrupts are not fired yet
 static SpeechText *speech_making;        // the one the engine is at, or NULL
 static const speech_voice *speech_voice_now;   // for the texts that follow; NULL: the first there is
 static speech_style speech_style_now = { 100, 100, 100 };
@@ -235,25 +236,47 @@ void audio_speech_frame(float frame[2]) {
     frame[0] = frame[1] = value;
 }
 
+static SpeechText *take_first(SpeechText **first, SpeechText **last) {
+    SpeechText *item = *first;
+    *first = item->next;
+    if (!*first) *last = NULL;
+    item->next = NULL;
+    return item;
+}
+
 static void drop_first(void) {
-    SpeechText *item = speech_first;
-    speech_first = item->next;
-    if (!speech_first) speech_last = NULL;
+    SpeechText *item = take_first(&speech_first, &speech_last);
     free(item->text);
     free(item);
 }
 
-bool audio_speech_tasks(void) {
+void audio_speech_interrupts(void) {
     // An interrupt the program has not taken yet goes first.
-    while (speech_first && speech_first->made && (int32_t) (speech_got - speech_first->end) >= 0
-            && !interrupt_pending(kInterruptAudio1)) {
-        const char *interrupt = speech_first->interrupt;
-        drop_first();
-        if (interrupt) {
-            interrupt_enable(kInterruptAudio1, interrupt);
-            interrupt_fire(kInterruptAudio1);
+    if (!heard_first || interrupt_pending(kInterruptAudio1)) return;
+    SpeechText *item = take_first(&heard_first, &heard_last);
+    interrupt_enable(kInterruptAudio1, item->interrupt);
+    interrupt_fire(kInterruptAudio1);
+    free(item);
+}
+
+void audio_speech_forget_interrupts(void) {
+    while (heard_first) free(take_first(&heard_first, &heard_last));
+}
+
+bool audio_speech_tasks(void) {
+    // The sound ends with the last text, whether the program can take the interrupts now or not.
+    while (speech_first && speech_first->made && (int32_t) (speech_got - speech_first->end) >= 0) {
+        if (!speech_first->interrupt) {
+            drop_first();
+            continue;
         }
+        SpeechText *item = take_first(&speech_first, &speech_last);
+        free(item->text);
+        item->text = NULL;
+        if (heard_last) heard_last->next = item; else heard_first = item;
+        heard_last = item;
     }
+    audio_speech_interrupts();
     return speech_first != NULL;
 }
 
@@ -273,6 +296,7 @@ void audio_speech_close(void) {
 
 void audio_speech_free(void) {
     audio_speech_stop();
+    audio_speech_forget_interrupts();
     speech_close();
     speech_loaded = NULL;
     free(speech_memory);

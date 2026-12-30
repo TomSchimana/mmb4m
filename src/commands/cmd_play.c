@@ -537,6 +537,7 @@ static MmResult cmd_play_sound(const char *p) {
 static MmResult cmd_play_stop(const char *p) {
     skipspace(p);
     if (!parse_is_end(p)) return kUnexpectedText;
+    audio_speech_forget_interrupts();
     return audio_stop();
 }
 

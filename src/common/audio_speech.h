@@ -86,6 +86,12 @@ void audio_speech_frame(float frame[2]);
 /** Fires the interrupt of a text that has been said. Returns false when nothing is left. */
 bool audio_speech_tasks(void);
 
+/** Fires the interrupt of the next text that has been heard, if the program has taken the one before. */
+void audio_speech_interrupts(void);
+
+/** Another sound has the interrupt now: those of texts already heard are given up. */
+void audio_speech_forget_interrupts(void);
+
 /** Forgets all texts; the voice stays. */
 void audio_speech_stop(void);
 

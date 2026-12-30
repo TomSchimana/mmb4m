@@ -1703,6 +1703,12 @@ MmResult audio_background_tasks() {
 
     SDL_LockAudio();
 
+    if (audio_state == P_NOTHING || audio_state == P_PAUSE_SPEECH) {
+        audio_speech_interrupts();
+    } else if (audio_state != P_SPEECH) {
+        audio_speech_forget_interrupts();
+    }
+
     switch (audio_state) {
         case P_FLAC:
         case P_MOD:
