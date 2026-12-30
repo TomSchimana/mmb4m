@@ -639,6 +639,7 @@ void struct_list(const char *p) {
     if (!parse_is_end(p)) {
         char name[MAXVARLEN + 1];
         const char *after = struct_read_name(p, name);
+        if (after) skipspace(after);
         if (!after || !parse_is_end(after)) ERROR_SYNTAX;
         only = struct_type_find(name);
         if (only < 0) error_throw_ex(kError, "TYPE not found");
