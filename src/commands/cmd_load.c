@@ -58,6 +58,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/commandtbl.h"
 #include "../core/thread.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -118,33 +119,86 @@ static MmResult cmd_load_data(const char *p) {
     return kOk;
 }
 
-/** Reads a font from a file that is laid out as DefineFont #8 is in a program. */
-static MmResult load_font_file(FILE *f) {
-    char line[STRINGSIZE];
-    int number = 0;
-    if (!fgets(line, sizeof(line), f) || strncasecmp(line, "DefineFont", 10) != 0
-            || sscanf(line + 10, " #%d", &number) != 1) {
-        return kSyntax;
-    }
-    if (number != FONT_LOADED) return mmresult_ex(kError, "Fonts load into #%d", FONT_LOADED);
+// Reads a font from a file that is laid out as DefineFont #8 is in a program.
+// fixed in PicoMite 7bd8ef2: comments, blank lines and an indent are taken.
 
-    // The first word: the number of characters, the first of them, height and width.
-    unsigned header = 0;
-    if (fscanf(f, "%8x", &header) != 1) return kSyntax;
+/** The next character of a font file, or 0 at its end. */
+static int load_font_char(FILE *f) {
+    const int c = fgetc(f);
+    return c == EOF ? 0 : (c ? c : ' ');
+}
+
+/** Skips to the end of the line. */
+static int load_font_skip_line(FILE *f, int c) {
+    while (c && c != '\n') c = load_font_char(f);
+    return c;
+}
+
+/** "DefineFont [#]8", the rest of its line is not looked at. */
+static MmResult load_font_first_line(FILE *f, int *c) {
+    for (const char *p = "DEFINEFONT"; *p; ++p, *c = load_font_char(f)) {
+        if (toupper(*c) != *p) return mmresult_ex(kError, "Not a font file");
+    }
+    while (*c == ' ' || *c == '\t' || *c == '#') *c = load_font_char(f);
+    int number = 0;
+    for (; isdigit(*c) && number < 1000; *c = load_font_char(f)) number = number * 10 + *c - '0';
+    if (number != FONT_LOADED) return mmresult_ex(kError, "Fonts load into #%d", FONT_LOADED);
+    *c = load_font_skip_line(f, *c);
+    return kOk;
+}
+
+/** The first word: the number of characters, the first of them, height and width. */
+static MmResult load_font_header(uint32_t header, uint32_t **font, size_t *words) {
     const unsigned count = header >> 24, first = (header >> 16) & 0xFF;
     const unsigned bits = ((header >> 8) & 0xFF) * (header & 0xFF);
     if (first < 0x20) return mmresult_ex(kError, "Can't define non-printing characters");
-    if (count == 0 || bits == 0) return kSyntax;
     if (bits % 8 != 0) return mmresult_ex(kError, "Height x width not divisible by 8");
+    *words = (count * bits / 8 + 3) / 4;
+    if (*words == 0) return mmresult_ex(kError, "Not a font file");
+    *font = calloc(*words + 1, sizeof(uint32_t));
+    if (!*font) return kOutOfMemory;
+    (*font)[0] = header;
+    return kOk;
+}
 
-    const size_t words = (count * bits / 8 + 3) / 4;
-    uint32_t *font = calloc(words + 1, sizeof(uint32_t));
-    if (!font) return kOutOfMemory;
-    font[0] = header;
-    for (size_t i = 1; i <= words; ++i) {
-        unsigned word = 0;
-        if (fscanf(f, "%8x", &word) != 1) break;
-        font[i] = word;
+/** Characters that are not there are blank, words after the last one are ignored. */
+static MmResult load_font_words(FILE *f, int c, uint32_t **font) {
+    size_t words = 0, n = 0;
+    while (c) {
+        if (c <= ' ') {
+            c = load_font_char(f);
+            continue;
+        }
+        if (c == '\'') {
+            c = load_font_skip_line(f, c);
+            continue;
+        }
+        uint32_t word = 0;
+        int digits = 0;
+        for (; isxdigit(c); ++digits, c = load_font_char(f)) {
+            word = word << 4 | (uint32_t) (isdigit(c) ? c - '0' : toupper(c) - 'A' + 10);
+        }
+        if (digits == 1 && word == 0xE && toupper(c) == 'N') break;  // End DefineFont
+        if (digits == 0 || digits > 8 || (c > ' ' && c != '\'')) return mmresult_ex(kError, "Invalid hex word");
+        if (!*font) {
+            ON_FAILURE_RETURN(load_font_header(word, font, &words));
+        } else if (n < words) {
+            (*font)[++n] = word;
+        }
+    }
+    return *font ? kOk : mmresult_ex(kError, "Not a font file");
+}
+
+static MmResult load_font_file(FILE *f) {
+    int c = load_font_char(f);
+    while (c && (c <= ' ' || c == '\'')) c = c == '\'' ? load_font_skip_line(f, c) : load_font_char(f);
+    MmResult result = load_font_first_line(f, &c);
+    uint32_t *font = NULL;
+    if (SUCCEEDED(result)) result = load_font_words(f, c, &font);
+    if (ferror(f)) result = EIO;
+    if (FAILED(result)) {
+        free(font);
+        return result;
     }
     font_set_loaded((unsigned char *) font);
     return kOk;
