@@ -108,7 +108,7 @@ Language features both machines have and a program may use anywhere.
 - [x] Speech: `PLAY TTS` and `PLAY TTS PHONETIC`. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
 - [x] All of the PicoMite's HDMI resolutions. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
 - [x] Help with topics: `mmbasic --help`. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
-- [x] Experimental programs for Linux to download, for Intel and AMD processors and for 64-bit ARM. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
+- [x] Programs for Linux to download, for Intel and AMD processors and for 64-bit ARM. ([0.9.2](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.2))
 
 ## 0.9.3: the network, voices, and help when you start it
 
@@ -119,6 +119,11 @@ Language features both machines have and a program may use anywhere.
 - [x] A GPS receiver on a serial port, and `STAR`. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
 - [x] `CPU`, `WATCHDOG` and `RTC`. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
 - [x] GIF images opened from the file manager. ([0.9.3](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.3))
+
+## 0.9.4: printing
+
+- [x] `OPEN "LPT1:"` prints on the computer's printer. ([0.9.4](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.4))
+- [x] Lists of variables, commands, functions and structures, and `MEMORY`, written to a file or the printer. ([0.9.4](https://github.com/TomSchimana/mmb4m/releases/tag/v0.9.4))
 
 ## 1.0: MMBasic version 8
 
