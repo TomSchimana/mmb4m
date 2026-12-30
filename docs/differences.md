@@ -66,6 +66,20 @@ PRINT GPS(LATITUDE), GPS(LONGITUDE), GPS(TIME)
 
 `GPS(TIME)` and `GPS(DATE)` are in your computer's time zone. `STAR` finds a planet or a star at the receiver's place, as `ASTRO` does at one you give.
 
+## Printing
+
+`OPEN "LPT1:"` opens your computer's standard printer. `CLOSE` prints what you have written, and without `CLOSE` nothing is printed.
+
+```basic
+OPEN "LPT1:-n 2" FOR OUTPUT AS #1
+PRINT #1, "Two copies of this"
+CLOSE #1
+```
+
+What follows the colon goes to the system's `lp`: `-d` and a name for another printer, `-t` for a title. Put a title with spaces in single quotes, `"LPT1:-t 'My list'"`. `man lp` shows the rest. The options of the PicoMite's printer app don't work here.
+
+If `lp` fails, `CLOSE` says why, and in which file your text still is.
+
 ## Timing
 
 macOS is not a real-time system, so `PAUSE`, `SETTICK` and anything else on the clock vary more than on a microcontroller. A program tuned to the frame timing of a Colour Maximite 2 will not keep the same rhythm. `SETTICK FAST` leaves out the ticks its routine was too slow for.

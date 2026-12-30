@@ -75,7 +75,7 @@ IMAGE ROTATE 0, 0, 100, 100, 200, 320, 45
 
 `SPRITE LOADBMP` and `SPRITE LOADPNG` make a sprite from a file.
 
-`LOAD FONT "tiny.fnt"` puts a font in the place of font 8 until the program ends. The file looks like a `DefineFont #8` block in a program.
+`LOAD FONT "tiny.fnt"` puts a font in the place of font 8 until the program ends. The file looks like a `DefineFont #8` block in a program, and may have comments and blank lines.
 
 ## Saving the screen
 
