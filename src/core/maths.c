@@ -233,6 +233,7 @@ static void store_quaternion(MMFLOAT *q1, MMFLOAT *q2, MMFLOAT *q3, MMFLOAT *q4)
     if (norm == 0.0 || !isfinite(norm)) {  // diverged: from the start again
         *q1 = norm = 1.0;
         *q2 = *q3 = *q4 = 0.0;
+        eInt[0] = eInt[1] = eInt[2] = 0.0;  // MAHONY's sum of the errors too
     }
     q[0] = *q1 /= norm;
     q[1] = *q2 /= norm;
