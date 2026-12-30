@@ -8,7 +8,7 @@ MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams broug
 
 ## Where it stands
 
-This is version 0.9.4. It's close to version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.9.5. It's close to version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
@@ -25,8 +25,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.4-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.9.4-macos-x86_64.zip` for an Intel Mac
+- `mmb4m-0.9.5-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.9.5-macos-x86_64.zip` for an Intel Mac
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -41,14 +41,14 @@ xattr -dr com.apple.quarantine mmbasic
 
 Download the archive for your computer from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.4-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
-- `mmb4m-0.9.4-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
+- `mmb4m-0.9.5-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
+- `mmb4m-0.9.5-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
 
 There's nothing else to install, SDL2 is built in. Your system needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 and Raspberry Pi OS 12. `ldd --version` shows yours.
 
 ```sh
-tar xzf mmb4m-0.9.4-linux-x86_64-glibc-2.35.tgz
-cd mmb4m-0.9.4-linux-x86_64-glibc-2.35
+tar xzf mmb4m-0.9.5-linux-x86_64-glibc-2.35.tgz
+cd mmb4m-0.9.5-linux-x86_64-glibc-2.35
 ./mmbasic
 ```
 
