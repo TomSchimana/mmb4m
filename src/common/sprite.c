@@ -116,12 +116,13 @@ static inline MmSurface *sprite_next_active(MmSurface *sprite) {
 }
 
 MmResult sprite_count(size_t *total) {
-    *total = stack_size(&sprite_z_stack);
+    *total = sprite_initialised ? stack_size(&sprite_z_stack) : 0;  // no graphics yet, so no stack
     return kOk;
 }
 
 MmResult sprite_count_on_layer(unsigned layer, size_t *total) {
     *total = 0;
+    if (!sprite_initialised) return kOk;
     const MmSurfaceId *base = (MmSurfaceId *) sprite_z_stack.storage;
     const MmSurfaceId *top = (MmSurfaceId *) sprite_z_stack.top;
     for (const MmSurfaceId *pid = top - 1; pid >= base; --pid) {
