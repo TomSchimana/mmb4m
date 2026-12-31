@@ -76,7 +76,7 @@ void cmd_if(void) {
     int r, i, testgoto, testelseif;
     DelimType delim[] = { tokenTHEN, tokenELSE, 0 };
     const char *p, *tp;
-    const char *rp = NULL;
+    const char *rp = CurrentLinePtr;                                // an ELSEIF can be on the same line
 
     testgoto = false;
     testelseif = false;
@@ -157,6 +157,7 @@ retest_an_if:
                         // found an ELSE at the same level as this IF.  Step over it and continue with the statement after it
                         skipelement(p);
                         nextstmt = p;
+                        line_after_jump();
                         break;
                     }
 
@@ -181,6 +182,7 @@ retest_an_if:
                         // found our matching ENDIF stmt.  Step over it and continue with the statement after it
                         skipelement(p);
                         nextstmt = p;
+                        line_after_jump();
                         break;
                     }
                 }

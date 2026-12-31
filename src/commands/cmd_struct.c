@@ -64,6 +64,7 @@ void cmd_type(void) {
         if (commandtbl_decode(p) == cmdEND_TYPE) {
             skipelement(p);
             nextstmt = p;
+            line_after_jump();
             return;
         }
     }

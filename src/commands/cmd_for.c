@@ -174,6 +174,7 @@ void cmd_for(void) {
             // loop is invalid at the start, so go to the end of the NEXT command
             skipelement(p);                                         // find the command after the NEXT command
             nextstmt = p;                                           // this is where we will continue
+            line_after_jump();
         } else {
             forindex++;                                             // save the loop data and continue on with the command after the FOR statement
         }

@@ -150,5 +150,6 @@ void cmd_do(void) {
         doindex--;                                                  // remove the entry in the table
         nextstmt = dostack[doindex].loopptr;                        // point to the LOOP or WEND statement
         skipelement(nextstmt);                                      // skip to the next command
+        line_after_jump();
     }
 }

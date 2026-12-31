@@ -86,8 +86,10 @@ void cmd_loop(void) {
 
             // test the expression value and reset the program pointer if we are still looping
             // otherwise remove this entry from the do stack
-            if(tst)
+            if(tst) {
                 nextstmt = dostack[i].doptr;                        // loop again
+                line_after_jump();
+            }
             else {
                 // the loop has terminated
                 // remove the entry in the table, then just let the default nextstmt run and continue on from there

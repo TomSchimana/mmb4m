@@ -122,5 +122,6 @@ breakout:
     } else {
         // we have not reached the terminal value yet, so go back and loop again
         nextstmt = forstack[i].forptr;
+        line_after_jump();
     }
 }

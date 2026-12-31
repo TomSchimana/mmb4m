@@ -66,6 +66,7 @@ void cmd_cfunction(void) {
         if (commandtbl_decode(p) == end_token) {
             nextstmt = p;
             skipelement(nextstmt);
+            line_after_jump();
             return;
         }
         p++;

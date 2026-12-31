@@ -50,11 +50,13 @@ void cmd_continue(void) {
     if (tokentbl_peek(cmdline) == tokenFOR) {
         if(forindex == 0 || IsLoopOfCaller(forstack[forindex - 1].level, forstack[forindex - 1].forptr, forstack[forindex - 1].nextptr)) error_throw_legacy("No FOR loop is in effect");
         nextstmt = forstack[forindex - 1].nextptr;
+        line_after_jump();
         return;
     }
     if(checkstring(cmdline, "DO")) {
         if(doindex == 0 || IsLoopOfCaller(dostack[doindex - 1].level, dostack[doindex - 1].doptr, dostack[doindex - 1].loopptr)) error_throw_legacy("No DO loop is in effect");
         nextstmt = dostack[doindex - 1].loopptr;
+        line_after_jump();
         return;
     }
     // must be a normal CONTINUE

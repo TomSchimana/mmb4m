@@ -97,8 +97,9 @@ void error_get_line_and_file(int *line, char *file_path) {
         // case it does not so we have to search for the start of the line
         // and set CurrentLinePtr to that
         char *p = (char *) ProgMemory;
+        if (program_library_start && CurrentLinePtr >= program_library_start) p = (char *) program_library_start;
         char *tp = p;
-        while (*p != 0xff) {
+        for (;;) {  // not to the first 0xFF: a command can begin with it
             while (*p)
                 p++;  // look for the zero marking the start of an element
             if (p >= CurrentLinePtr ||
@@ -110,6 +111,7 @@ void error_get_line_and_file(int *line, char *file_path) {
                 tp = ++p;  // save because it might be the line we want
             }
             p++;  // step over the zero marking the start of the element
+            if (p[-1] == T_NEWLINE && *p == T_LINENBR) p += 3;  // its number can look like a label
             skipspace(p);
             if (p[0] == T_LABEL) p += p[1] + 2;  // skip over the label
         }
@@ -132,7 +134,7 @@ void error_get_line_and_file(int *line, char *file_path) {
     char *pipe_pos = strrchr(listing, '|');
     if (!pipe_pos) return;
 
-    char *comma_pos = strchr(pipe_pos, ',');
+    char *comma_pos = strrchr(pipe_pos, ',');  // the last: a file name may have one
     if (comma_pos) {
         // Line is from a #included file.
         pipe_pos++;

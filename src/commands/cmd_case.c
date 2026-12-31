@@ -63,6 +63,7 @@ void cmd_case(void) {
             // found our matching END SELECT stmt.  Step over it and continue with the statement after it
             skipelement(p);
             nextstmt = p;
+            line_after_jump();
             break;
         }
     }

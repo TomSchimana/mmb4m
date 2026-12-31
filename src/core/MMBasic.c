@@ -321,7 +321,7 @@ void ExecuteProgram(const char *p) {
                     }
                 }
                 if (cpos != NULL) {
-                    if ((ename = strchr(cpos, ',')) != NULL) {
+                    if ((ename = strrchr(cpos, ',')) != NULL) {  // the last: a file name may have one
                         *ename = 0;
                         cpos++;
                         ename++;

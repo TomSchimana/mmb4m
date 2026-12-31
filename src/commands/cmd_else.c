@@ -70,4 +70,5 @@ void cmd_else(void) {
     // found a matching ENDIF.  Step over it and continue with the statement after it
     skipelement(p);
     nextstmt = p;
+    line_after_jump();
 }

@@ -119,6 +119,15 @@ extern int LocalIndex;                                // used to track the level
 // finishes pointing to the zero char that preceeds an element
 #define skipelement(x)  x += strlen(x)
 
+/**
+ * After a jump: what follows on the line jumped to is reported with that line. ExecuteProgram()
+ * sees a line only at its start; error_get_line_and_file() finds the start from any place in it.
+ */
+#define line_after_jump() \
+    do { \
+        if (CurrentLinePtr) CurrentLinePtr = nextstmt; \
+    } while (0)
+
 // skip to the next line
 // skips text and and element separators until it is pointing to the zero char marking the start of a new line.
 // the next byte will be either the newline token or zero char if end of program

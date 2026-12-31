@@ -69,6 +69,7 @@ void cmd_subfun(void) {
         if (cmd == returntoken) {                                   // found the next return
             skipelement(p);
             nextstmt = p;                                           // point to the next command
+            line_after_jump();
             break;
         }
     }

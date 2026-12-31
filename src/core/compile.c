@@ -1553,6 +1553,7 @@ static void run_if(const Statement *s) {
         target = b->target;
     }
     nextstmt = target;
+    line_after_jump();
 }
 
 static void run_if_inline(const Statement *s) {
@@ -1609,6 +1610,7 @@ static bool run_for(Statement *s) {
     if (over) {
         nextstmt = s->target;
         skipelement(nextstmt);
+        line_after_jump();
     } else {
         forindex++;
     }
@@ -1642,6 +1644,7 @@ static bool run_next(const Statement *s) {
         forindex--;
     } else {
         nextstmt = f->forptr;
+        line_after_jump();
     }
     return true;
 }
@@ -1667,6 +1670,7 @@ static bool run_do(Statement *s) {
         doindex--;
         nextstmt = s->target;
         skipelement(nextstmt);
+        line_after_jump();
     }
     return true;
 }
@@ -1688,6 +1692,7 @@ bool compile_run(const CompiledStatement *base) {
         case kElse:     // the same way each time
             if (s->target) {
                 nextstmt = s->target;
+                line_after_jump();
             } else {
                 cmd_else();
                 s->target = nextstmt;

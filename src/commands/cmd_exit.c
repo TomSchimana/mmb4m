@@ -51,4 +51,5 @@ void cmd_exit(void) {
     nextstmt = dostack[--doindex].loopptr;
     checkend(cmdline);
     skipelement(nextstmt);
+    line_after_jump();
 }

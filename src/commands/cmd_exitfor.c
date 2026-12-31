@@ -51,4 +51,5 @@ void cmd_exitfor(void) {
     nextstmt = forstack[--forindex].nextptr;
     checkend(cmdline);
     skipelement(nextstmt);
+    line_after_jump();
 }
