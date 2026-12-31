@@ -42,7 +42,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <ctype.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "../common/mmb4l.h"
 #include "../common/error.h"
@@ -59,6 +61,13 @@ void fun_day(void) {
         const DelimType delim[] = { '-', '/', 0 };
         getargs(&arg, 5, delim);
         if (argc != 5) ERROR_SYNTAX;
+        char *last = argv[4];  // a time may follow, as in DAY$(DATETIME$(NOW))
+        while (*last == ' ') last++;
+        while (isdigit(*last)) last++;
+        if (last > argv[4] && *last && strchr(" ,TZtz", *last)) *last = '\0';
+        for (int i = 0; i < 5; i += 2) {
+            if (!mmtime_is_number(argv[i], false)) ERROR_INVALID("date");
+        }
         int d = atoi(argv[0]);
         int m = atoi(argv[2]);
         int y = atoi(argv[4]);
@@ -68,7 +77,7 @@ void fun_day(void) {
             y = tmp;
         }
         if (y >= 0 && y < 100) y += 2000;
-        if (d < 1 || d > 31 || m < 1 || m > 12 || y < 1902 || y > 2999) ERROR_INVALID("date");
+        if (!mmtime_is_date(d, m, y)) ERROR_INVALID("date");
         struct tm tmbuf = { 0 };
         tmbuf.tm_year = y - 1900;
         tmbuf.tm_mon = m - 1;

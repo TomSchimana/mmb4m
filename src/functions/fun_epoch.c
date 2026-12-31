@@ -69,6 +69,9 @@ void fun_epoch(void) {
     getargs(&arg, 11, delim);
     if (argc != 11) ERROR_SYNTAX;
 
+    for (int i = 0; i < 11; i += 2) {
+        if (!mmtime_is_number(argv[i], i == 10)) ERROR_INVALID(i < 6 ? "date" : "time");
+    }
     int d = atoi(argv[0]);
     int m = atoi(argv[2]);
     int y = atoi(argv[4]);
@@ -78,7 +81,7 @@ void fun_epoch(void) {
         y = tmp;
     }
     if (y >= 0 && y < 100) y += 2000;
-    if (d < 1 || d > 31 || m < 1 || m > 12 || y < 1902 || y > 2999) ERROR_INVALID("date");
+    if (!mmtime_is_date(d, m, y)) ERROR_INVALID("date");
 
     int h = atoi(argv[6]);
     int min = atoi(argv[8]);

@@ -130,6 +130,10 @@ void mmtime_sleep_ns(int64_t duration_ns);
 /** Gets the CPU time consumed by the MMBasic process in nanoseconds. */
 int64_t mmtime_get_cputime_ns(void) ;
 
+/** Are these digits, with spaces around them (for seconds a fraction and a Z too), and the day, month and year of a date there is? */
+bool mmtime_is_number(const char *s, bool seconds);
+bool mmtime_is_date(int day, int month, int year);
+
 /** Portable equivalent of timegm() - converts UTC struct tm to time_t. */
 time_t mmtime_timegm(struct tm *t);
 

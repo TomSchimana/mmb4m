@@ -122,3 +122,21 @@ void mmtime_day_of_week(int64_t time_ns, bool localtz, char* buf) {
     const struct tm *tmbuf = localtz ? localtime(&t) : gmtime(&t);
     sprintf(buf, "%s", DAYS_OF_WEEK[tmbuf->tm_wday]);
 }
+
+bool mmtime_is_number(const char *s, bool seconds) {
+    while (*s == ' ') s++;
+    if (*s < '0' || *s > '9') return false;
+    while (*s >= '0' && *s <= '9') s++;
+    if (seconds && (*s == '.' || *s == ',')) s++;
+    while (seconds && *s >= '0' && *s <= '9') s++;
+    if (seconds && (*s == 'Z' || *s == 'z')) s++;
+    while (*s == ' ') s++;
+    return *s == '\0';
+}
+
+bool mmtime_is_date(int day, int month, int year) {
+    static const int DAYS[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (month < 1 || month > 12 || year < 1902 || year > 2999) return false;
+    const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    return day >= 1 && day <= DAYS[month - 1] + (month == 2 && leap);
+}
