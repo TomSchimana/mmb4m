@@ -57,6 +57,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 struct s_Context {
     struct s_vartbl *vars;  // The variable table; val.s of one with data is its address then.
+    VarPart *parts;         // The part of an array that a parameter has.
     char **data;            // A copy of each one's data, or NULL.
     size_t *bytes;
     int count;
@@ -91,6 +92,7 @@ void context_free(Context **context) {
     free((*context)->data);
     free((*context)->bytes);
     free((*context)->vars);
+    free((*context)->parts);
     free(*context);
     *context = NULL;
 }
@@ -113,9 +115,10 @@ MmResult context_save(Context **context, bool globals_only) {
     }
     memcpy(c->hashmap, vartbl_hashmap, sizeof(c->hashmap));
     c->vars = (struct s_vartbl *) calloc((size_t) varcnt + 1, sizeof(struct s_vartbl));
+    c->parts = (VarPart *) calloc((size_t) varcnt + 1, sizeof(VarPart));
     c->data = (char **) calloc((size_t) varcnt + 1, sizeof(char *));
     c->bytes = (size_t *) calloc((size_t) varcnt + 1, sizeof(size_t));
-    if (!c->vars || !c->data || !c->bytes) {
+    if (!c->vars || !c->parts || !c->data || !c->bytes) {
         context_free(context);
         return kOutOfMemory;
     }
@@ -127,6 +130,7 @@ MmResult context_save(Context **context, bool globals_only) {
             continue;
         }
         c->vars[i] = vartbl[i];
+        c->parts[i] = vartbl_parts[i];
         c->bytes[i] = context_data_size(&vartbl[i]);
         if (c->bytes[i] == 0) continue;
         c->data[i] = (char *) malloc(c->bytes[i]);
@@ -179,6 +183,7 @@ MmResult context_restore(const Context *c) {
         if (vartbl[i].type != T_NOTYPE) vartbl_delete(i);
     }
     memcpy(vartbl, c->vars, (size_t) c->count * sizeof(struct s_vartbl));
+    memcpy(vartbl_parts, c->parts, (size_t) c->count * sizeof(VarPart));
     memcpy(vartbl_hashmap, c->hashmap, sizeof(vartbl_hashmap));
     varcnt = c->count;
     vartbl_symbols_sync();

@@ -95,10 +95,21 @@ struct s_vartbl {                                     // structure of the variab
     } ALIGNED_SUFFIX(8) val;
 };
 
+// A parameter that begins at an element of an array; its dims[] has whole rows only. Beside
+// the table, as programs PEEK and POKE a variable's entry there.
+typedef struct {
+    int left;                                         // the elements from there to the end, 0 for no such parameter
+    int dim;                                          // the dimension that is shortened
+} VarPart;
+extern VarPart vartbl_parts[MAXVARS];
+
 // A level above 0 in the two bytes of a variable: 'level' is 1 to 255 and never
 // 0, and up to 255 it is the level itself, where PEEK(VARHEADER) finds it.
 #define LEVEL_LOW(l)   ((uint8_t) ((l) <= 255 ? (l) : ((l) - 1) % 255 + 1))
 #define LEVEL_HIGH(l)  ((uint8_t) ((l) <= 255 ? 0 : ((l) - 1) / 255))
+
+/** Is an index above the bound of dimension dim in what is left of a row? offset: of the element, as far as dim. */
+__attribute__((noinline, cold)) bool vartbl_in_part(const struct s_vartbl *var, int dim, int64_t offset);
 
 /** The level of a variable; those of a thread are from LEVELS_PER_THREAD times its number. */
 static inline int vartbl_level(const struct s_vartbl *var) {
@@ -131,6 +142,14 @@ extern int struct_write_back_count;
 
 /** Table of variables. */
 extern struct s_vartbl vartbl[MAXVARS + MAX_STRUCT_VIEWS];  // the views: see structs.h
+
+/** What a variable is a part of, or NULL. */
+#define vartbl_part(var)  (((var)->type & T_PTR) ? vartbl_part_of(var) : NULL)
+static inline const VarPart *vartbl_part_of(const struct s_vartbl *var) {
+    if (var < vartbl || var >= vartbl + MAXVARS) return NULL;
+    const VarPart *part = vartbl_parts + (var - vartbl);
+    return part->left ? part : NULL;
+}
 
 /**
  * @brief  Has vartbl_init() been called ?

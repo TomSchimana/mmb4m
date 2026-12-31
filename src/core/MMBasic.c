@@ -677,6 +677,46 @@ void DefinedSubFunRestoreStateCb(void *state) {
     DefinedSubFunRestoreState((DefinedSubFunState *) state);
 }
 
+/**
+ * An element for an array parameter, as in show a(3): the array begins there and ends with
+ * the one it is of. It kept the whole one's bounds and could be read and written past its end.
+ * Several dimensions stay: the last that has room is shortened to whole rows, and an index
+ * reaches what is left of a row, see findvar(). Those behind it have one element.
+ */
+static void array_from_element(struct s_vartbl *param, const struct s_vartbl *whole, const char *element) {
+    const VarPart *part = vartbl_part(whole);
+    if (part) vartbl_parts[param - vartbl] = *part;
+    if (element == whole->val.s) return;
+    int64_t size = 8, stride[MAXDIM + 1] = { 1 };
+    if (whole->type & T_STRUCT) size = struct_type(whole->size)->size;
+    else if (whole->type & T_STR) size = whole->size + 1;
+    int n = 0;
+    for (; n < MAXDIM && whole->dims[n] != 0; n++) stride[n + 1] = stride[n] * (DimUpper(whole->dims[n]) + 1 - mmb_options.base);
+    const int64_t before = (element - whole->val.s) / size;
+    const int64_t left = (part ? part->left : stride[n]) - before;
+    if (before <= 0 || left <= 0) return;
+    if (part) n = part->dim + 1;
+    while (n-- > 0) {
+        const int elements = left < stride[n] ? 1 : (int) (left / stride[n]);
+        const int upper = elements - 1 + mmb_options.base;
+        param->dims[n] = upper ? upper : DIM_ONE;
+        if (left < stride[n]) continue;
+        vartbl_parts[param - vartbl] = (VarPart) { (int) left, n };
+        break;
+    }
+}
+
+/** Is index i, above its bound, in what is left of a row? Not inline: it is rare, and findvar() is not. */
+static __attribute__((noinline, cold)) bool index_in_part(const struct s_vartbl *var, const DIMTYPE *dim, int i) {
+    if (dim[i] < mmb_options.base) return false;
+    int64_t offset = 0, step = 1;
+    for (int k = 0; k <= i; k++) {
+        offset += (dim[k] - mmb_options.base) * step;
+        step *= DimUpper(var->dims[k]) + 1 - mmb_options.base;
+    }
+    return vartbl_in_part(var, i, offset);
+}
+
 // This function is responsible for executing a defined subroutine or function.
 // As these two are similar they are processed in the one lump of code.
 //
@@ -1027,9 +1067,11 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
             if(TypeMask(vartbl[VarIndex].type) != TypeMask(args->type[i])) {
                 error("Incompatible type: $", args->v1[i]);
             }
+            if (!(args->type[i] & T_PTR)) error("Dimensions");      // BYVAL and an element: no array, as with a whole one
             vartbl[VarIndex].val.s = NULL;
             for(j = 0; j < MAXDIM; j++)                             // copy the dimensions of the supplied variable into our local variable
                 vartbl[VarIndex].dims[j] = args->var[i]->dims[j];
+            array_from_element(&vartbl[VarIndex], args->var[i], args->val[i].s);
         }
 
         // if this is a pointer and the type is NOT the same as that requested in the sub/fun definition
@@ -2634,6 +2676,7 @@ void *findvar(const char *p, int action) {
         }
         for (int i = 0; i < dnbr; i++) {
             if (dim[i] > DimUpper(vartbl[var_idx].dims[i]) || dim[i] < mmb_options.base) {
+                if (index_in_part(&vartbl[var_idx], dim, i)) continue;
                 error("Index out of bounds");
                 return NULL;
             }

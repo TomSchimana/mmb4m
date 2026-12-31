@@ -146,6 +146,7 @@ void vartbl_init() {
     varcnt = 0;
     vartbl_free_idx = 0;
     memset(vartbl, 0, MAXVARS * sizeof(struct s_vartbl));
+    memset(vartbl_parts, 0, sizeof(vartbl_parts));
     memset(vartbl_hashmap, 0xFF, sizeof(vartbl_hashmap));
     vartbl_init_called = true;
 }
@@ -296,6 +297,13 @@ MmResult vartbl_add_symbol(int symbol, uint8_t type, int level, uint8_t size, in
     return kOk;
 }
 
+VarPart vartbl_parts[MAXVARS];
+
+bool vartbl_in_part(const struct s_vartbl *var, int dim, int64_t offset) {
+    const VarPart *part = vartbl_part_of(var);  // NULL for all but a parameter
+    return part && dim == part->dim && offset < part->left;
+}
+
 void vartbl_delete(int var_idx) {
 
     assert(vartbl_init_called);
@@ -313,6 +321,7 @@ void vartbl_delete(int var_idx) {
             && !(vartbl[var_idx].type & T_PTR)) {
         FreeMemory(vartbl[var_idx].val.s); // Free any memory (if allocated).
     }
+    if (vartbl[var_idx].type & T_PTR) vartbl_parts[var_idx].left = 0;
     memset(vartbl + var_idx, 0x0, sizeof(struct s_vartbl));
     if (var_idx == varcnt - 1) varcnt--;
     if (var_idx < vartbl_free_idx) vartbl_free_idx = var_idx;

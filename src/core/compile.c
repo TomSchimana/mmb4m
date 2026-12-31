@@ -622,8 +622,8 @@ static inline char *data_of(const Node *n, int *type) {
     size_t offset = 0, step = 1;
     for (int i = 0; i < count; i++) {
         const int upper = DimUpper(v->dims[i]);
-        if (at[i] > upper) error_throw_legacy("Index out of bounds");
         offset += (size_t) (at[i] - base) * step;
+        if (at[i] > upper && !vartbl_in_part(v, i, (int64_t) offset)) error_throw_legacy("Index out of bounds");
         step *= (size_t) (upper + 1 - base);
     }
     *type = TypeMask(v->type);
