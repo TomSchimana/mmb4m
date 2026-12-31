@@ -74,6 +74,8 @@ void fun_at_internal(bool pixel) {
     if (pixel && has_y && graphics_current) y = max(0, graphics_row(graphics_current, y));
 
     ON_FAILURE_ERROR(display_set_cursor_pos(pixel, x, y));
+    ON_FAILURE_ERROR(display_get_cursor_pos(true, &display_at.x, &display_at.y));
+    display_at.set = true;
 
     targ = T_STR;
     sret = GetTempStrMemory();

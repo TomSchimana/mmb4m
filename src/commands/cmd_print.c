@@ -94,6 +94,11 @@ void cmd_print(void) {
     // in an error that verror() answers by setting it to 0.
     const int outer_fnbr = streamio_print_fnbr;
     const int outer_mode = display_print_mode(0);
+    // fixed in CMM2V1.5 f429d9e
+    // What an @( is for goes there, though a FUNCTION behind it has printed elsewhere.
+    const DisplayAt outer_at = display_at;
+    DisplayAt at = { 0 };
+    display_at.set = false;
 
     for (; i < argc; i++) {                                         // step through the arguments
         if (*argv[i] == ',') {
@@ -112,7 +117,17 @@ void cmd_print(void) {
                 MMINTEGER i64 = 0;
                 char *s = NULL;
 
+                if (at.set) ON_FAILURE_ERROR(display_get_cursor_pos(true, &at.x, &at.y));
                 p = evaluate(p, &f, &i64, &s, &t, true);            // get the value and type of the argument
+                if (display_at.set) {
+                    at = display_at;
+                    display_at.set = false;
+                }
+                if (at.set) {
+                    int x, y;
+                    ON_FAILURE_ERROR(display_get_cursor_pos(true, &x, &y));
+                    if (x != at.x || y != at.y) ON_FAILURE_ERROR(display_set_cursor_pos(true, at.x, at.y));
+                }
                 if (t & T_NBR) {
                     *inpbuf = ' ';                                  // preload a space
                     FloatToStr(inpbuf + ((f >= 0) ? 1:0), f, 0, STR_AUTO_PRECISION, ' '); // if positive output a space instead of the sign
@@ -139,6 +154,7 @@ void cmd_print(void) {
     }
     ON_FAILURE_ERROR(streamio_flush(fnbr));
     display_print_mode(outer_mode);
+    display_at = outer_at;
     // A PRINT inside a FUNCTION called by another PRINT hands that one's target back.
     streamio_print_fnbr = outer_fnbr;
 

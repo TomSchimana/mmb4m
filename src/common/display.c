@@ -232,6 +232,7 @@ MmResult display_inverse(bool inverse) {
 }
 
 int display_print_mode_now = 0;
+DisplayAt display_at;
 
 int display_print_mode(int mode) {
     const int old_mode = display_print_mode_now;

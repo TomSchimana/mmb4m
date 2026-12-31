@@ -160,6 +160,13 @@ MmResult display_inverse(bool inverse);
  * @return           the mode before.
  */
 int display_print_mode(int mode);
+
+/** Where the last @( has put the cursor, in pixels: for PRINT, which clears it. */
+typedef struct {
+    bool set;
+    int x, y;
+} DisplayAt;
+extern DisplayAt display_at;
 extern int display_print_mode_now;
 
 /**
