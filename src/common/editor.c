@@ -379,9 +379,11 @@ static MmResult editor_save_file(Editor *self, const char *filename) {
     ON_FAILURE_RETURN(streamio_open(filename, "wb", fnbr));
 
     // Copy contents of edit buffer to file
-    // changing the LF line-endings to CRLF.
+    // changing the LF line-endings to CRLF, but not in a program with a
+    // "#!" line: the shell would take the CR for a part of the name in it.
+    const bool crlf = strncmp(self->buf, "#!", 2) != 0;
     for (const char *p = self->buf; *p; ++p) {
-        if (*p == '\n') (void) streamio_putc(fnbr, '\r');
+        if (crlf && *p == '\n') (void) streamio_putc(fnbr, '\r');
         (void) streamio_putc(fnbr, *p);
     }
 
