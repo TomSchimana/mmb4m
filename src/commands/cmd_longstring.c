@@ -44,6 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/error.h"
 #include "../common/mmb4l.h"
+#include "../common/display.h"
 #include "../core/maths.h"
 #include "../common/parse.h"
 #include "../common/streamio.h"
@@ -346,7 +347,8 @@ static void longstring_print(const char *tp) {
     if (argc > i) {
         if (*argv[i] == ';') return;
     }
-    (void) streamio_write(fnbr, "\r\n", 2);
+    if (fnbr == 0) ON_FAILURE_ERROR(display_puts("\r\n"));
+    else (void) streamio_write(fnbr, "\r\n", 2);
     ON_FAILURE_ERROR(streamio_flush(fnbr));
 }
 

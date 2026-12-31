@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <unistd.h>
 
 #include "console.h"
 #include "utf8_columns.h"
@@ -314,7 +315,15 @@ char console_putc(char c) {
 
 void console_puts(const char *s) {
     // LOG_FN_ENTRY("s=\"%s\"", s);
-    while (*s) (void) console_putc(*s++);
+    static int is_tty = -1;
+    if (is_tty == -1) is_tty = isatty(STDOUT_FILENO);
+    for (; *s; ++s) {
+        if (!is_tty && s[0] == '\r' && s[1] == '\n') {
+            console_track_cursor('\r');  // a line in a pipe or a file ends in LF alone, as the shell's tools write it
+        } else {
+            (void) console_putc(*s);
+        }
+    }
 }
 
 void console_set_title(const char *title, bool command) {
@@ -489,6 +498,7 @@ MmResult console_scroll_up() {
 
 MmResult console_show_cursor(bool show) {
     self.write_state = CONSOLE_WRITE_NORMAL;
+    if (!isatty(STDOUT_FILENO)) return kOk;
     printf(show ? "\033[?25h" : "\033[?25l");
     fflush(stdout);
     return kOk;

@@ -624,7 +624,8 @@ int main(int argc, char *argv[]) {
     if (mmb_args.version) {
         char banner[1024];
         ON_FAILURE_EXIT(get_banner(banner, sizeof(banner)));
-        fprintf(stdout, "%s\r\n", banner);
+        console_puts(banner);
+        console_puts("\r\n");
         exit(EX_OK);
     }
 

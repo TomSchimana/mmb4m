@@ -133,7 +133,10 @@ void cmd_print(void) {
         }
     }
 
-    if (docrlf) streamio_write(fnbr, "\r\n", 2);                    // print the terminating cr/lf unless it has been suppressed
+    if (docrlf) {                                                   // print the terminating cr/lf unless it has been suppressed
+        if (fnbr == 0) ON_FAILURE_ERROR(display_puts("\r\n"));
+        else streamio_write(fnbr, "\r\n", 2);
+    }
     ON_FAILURE_ERROR(streamio_flush(fnbr));
     display_print_mode(outer_mode);
     // A PRINT inside a FUNCTION called by another PRINT hands that one's target back.
