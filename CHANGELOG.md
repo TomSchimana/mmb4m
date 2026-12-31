@@ -1,5 +1,96 @@
 # Changelog
 
+## 0.9.6
+
+This release corrects faults, most of them older than MMB4M. The largest group is about your own functions: one in an argument no longer disturbs the statement it is in.
+
+The [documentation](docs/README.md) is written anew: a page for each topic, from the first program to the web server, with pictures, recordings and 14 whole programs to try. MMBasic itself has nothing new.
+
+### Changes that can affect your programs
+
+- `ERASE`, `REDIM`, `SAVE CONTEXT CLEAR` and `LOAD CONTEXT` in a `FUNCTION` are refused for a variable in the line that calls the function: `Invalid in a function`. That line is still using it. Every other variable can go, as before. The PicoMite and the Colour Maximite 2 refuse all of them there.
+- `CLEAR` in a `SUB` or `FUNCTION` is refused, as on the PicoMite and the Colour Maximite 2.
+- `EXIT FOR`, `EXIT DO` and `CONTINUE` in a `SUB` or `FUNCTION` are for its own loops. They ended the loop the `SUB` was called from, and the `SUB` never came back. Without a loop of its own you get `No FOR loop is in effect` now. A `GOSUB` can still leave the loop around it.
+- `EPOCH` and `DAY$` refuse a day the month doesn't have, such as 31-02-2025, and text that is no number. `EPOCH` gave the 3rd of March.
+- Shifts by 64 and more give 0. `1 << 64` was 1. `>>>`, which keeps the sign, gives -1 for a negative number.
+- A web request your program does not answer in time gives a warning. It ended the program, and with it the server, for one request.
+- The Intel version needs macOS 11 or later. It said 10.13, which Apple's tools no longer support and nobody had tried.
+- `PLAY VOLUME` counts for `PLAY TONE` too, as on the PicoMite and the Colour Maximite 2. `PLAY SOUND` keeps to the volume of its own, as there.
+- `LINE` with a width draws it for a slanted line as well, as on the PicoMite and the Colour Maximite 2. Such a line was 1 pixel wide whatever you asked for.
+- In a pipe and in a file of the shell, lines end in LF alone, as those of other tools do. They ended in CR LF. A CR your program prints itself stays.
+- `DIM name AS STRING LENGTH 20` takes the length, in `LOCAL` and `STATIC` too. It was passed over without a word, and the string held 255 characters. A longer text is `String too long` now.
+- `CIRCLE` with arrays draws each radius as you give it. It was one less.
+
+### Fixed
+
+**A function in an argument**
+
+- Your `FUNCTION` in an argument can use the same command or function as the line it is called from. The results were mixed up in many places, among them `INSTR`, `MID$`, `LONGSTRING`, `MATH`, `SPRITE`, `DRAW3D`, `FRAME` and `POLYGON`, and a few ended MMBasic.
+- Each argument is worked out once. `READ a(f())`, `MID$(s$(f()), 1, 1) = "x"`, `INC a(f())` and others called the function twice.
+- A string keeps the text it had when the statement came to it. `s$ + Change$()` joined the changed `s$`.
+- `SELECT CASE F$` in the `FUNCTION F$` itself leaves its result alone. The function gave back characters of something else.
+- `SQL EXEC` with several statements works out the values of each when it is its turn.
+
+**A `SUB` with one letter**
+
+- After a `SUB` with a name of one letter and no arguments the rest of the line runs. `s:PRINT 1` left out the `PRINT`, `FOR i = 1 TO 3:s:NEXT` ran once, and `IF ok THEN s:PRINT 1` was an error.
+
+**Numbers and strings**
+
+- A `FOR` up to 9223372036854775807 or down to the smallest integer ends.
+- `\` and `MOD` of the smallest integer by -1 no longer stop MMBasic on an Intel or AMD processor.
+- `MATH POWER` of integers is exact as long as the result fits an integer, and `MATH C_AND`, `C_OR` and `C_XOR` round floats as `AND`, `OR` and `XOR` do.
+- `STRING$`, `PRINT @` and `MEMORY SET` refuse numbers that are too large. They cut them.
+- A number with an exponent never has 10 before its point. `PRINT 9.99999999999E20` gave `10e+20`, it is `1e+21`.
+- `DIM a("x")` is the error `Dimensions`. It made an array of any size.
+- `LONGSTRING BASE64 ENCODE a%(), a%()` encodes a long string into itself.
+- `PRINT @(x, y) Name$()` prints at that place when the function `Name$` prints something itself. The text came behind that.
+- `FORMAT$` prints `%%` as a percent sign, as in `FORMAT$(5, "%g%%")`.
+- `MATH(BASE64 DECODE)` steps over line ends.
+- `MID$(a$, 2, 3) = a$` puts the whole of `a$` in. The end was wrong.
+- `TAB()` counts Chinese, Japanese and Korean characters and emoji as two columns.
+- A long string with an impossible length in its first element gives `Invalid long string`. MMBasic crashed.
+- With an element for an array parameter, as in `show a(3)`, the array in the `SUB` ends where `a()` ends, and `BOUND` says so. It could be read and written past the end. With `BYVAL a()` in the `SUB` it is the error `Dimensions`; MMBasic crashed.
+
+**In the shell**
+
+- `EOF(#0)` tells your program when there is nothing more in the pipe, as in `ls | mmbasic list.bas`. It was 1 from the start, and `LINE INPUT` went on with empty lines.
+- MMBasic's editor saves a program that begins with `#!` with LF. With CR LF the shell could not start it.
+
+**Graphics and controls**
+
+- `LINE` takes a width below 0, which lies on both sides of the line.
+- `CIRCLE` with a border wider than its radius, `LINE` with two numbers only and `POLYGON` with its numbers of corners in an array of floats no longer end MMBasic or read what is not theirs. Nor does `CIRCLE` with an aspect below 0 or with one or a radius that is very large, or `BLIT FRAMEBUFFER` with a width below 1.
+- A thick ring is the disc less the inner disc. It was one pixel too wide on the right, and one with a radius of some thousand was `Out of memory`.
+- `BOX` one pixel wide or high has its border, and sides that meet are no longer painted over by the fill. `RBOX` one pixel wide or high stays inside itself.
+- A filled `CIRCLE` with a border thicker than half its width has no centre left. The centre was drawn wider than the circle.
+- `SPRITE(N)` before a window is open gives 0. It ended MMBasic.
+- `SPRITE LOADARRAY` for a sprite that is there already is still an error, and the sprite keeps its picture. The next `SPRITE HIDE SAFE` or `SPRITE SCROLL` ended MMBasic.
+- The alignment of `TEXT` and `GUI CAPTION` in a variable is what the variable holds. A `c$` that held `"M"` also centred the text, for the C in its name.
+- `GUI HIDE` and `GUI DISABLE` close the keypad or list of their control. It stayed, and no other control could be pressed.
+- A control that changes under an open keypad or list no longer draws over it, such as a `LED` that goes out. `MSGBOX` closes the keypad first.
+- `ERASE` of an array that `PLAY ARRAY` or `PLAY SAMPLE` is playing ends the sound, so do `REDIM` and `CLEAR`. A `LISTBOX` whose array you `ERASE` or `REDIM` shows the new one of that name.
+
+**The rest**
+
+- `CONTINUE` after `CLEAR` is `Cannot continue`. The program went on with all its variables 0.
+- `LOAD CONTEXT` refuses a structure whose `TYPE` has other members in the program that loads it. Its numbers were nonsense.
+- `LOG` takes several values with a comma between them, as in `LOG "x", x`.
+- `MM.INFO(EXISTS file$)` and `dir$` are variables there. The names were taken for the keywords `FILE` and `DIR`.
+- A web server takes a new visitor when eight earlier ones were never answered. It kept everybody out for more than 20 seconds. Peter Mather fixed this on the PicoMite.
+- A web page with a slow `FUNCTION` in an `{expression}` no longer ends your program when a second visitor comes.
+- `SELECT CASE` with hundreds of texts that are worked out ends. It stopped with `Out of temporary memory buffers`.
+- After an error in a `READ` that `ON ERROR SKIP` skips, `MM.INFO(LINE)` is the line of the `READ`, not that of its `DATA`.
+- `CALL("f$", (3), "ab")` passes every argument. One in brackets at the start made the others disappear.
+- A call with 25 long arguments on a nearly full line works. It ended MMBasic.
+- An error in a `SUB` or `FUNCTION` that is written in one line names that line, not the line of the call. After an interrupt through a label, `MM.INFO(LINE)` and errors are back in the program's line.
+- An error behind `ELSE`, `ENDIF`, `LOOP`, `NEXT` or `END SELECT` on the same line names that line, not an earlier one. An error in an `#INCLUDE` file with a comma in its name has a line too.
+- `LIST CSUBS` in a program keeps its variables.
+- `SYSTEM GETENV` into a string that is too short is an error.
+- Two MMBasic started at the same moment for the first time both start.
+
+Built from MMBasic for Linux 0.8 alpha 2, commit `b304db9`.
+
 ## 0.9.5
 
 A web server keeps running when two visitors come at once. The rest are smaller fixes.
