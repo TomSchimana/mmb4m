@@ -46,7 +46,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/Commands.h"
 
 void cmd_exit(void) {
-    if(doindex == 0) error_throw_legacy("No DO loop is in effect");
+    // not the loop the SUB was called from
+    if(doindex == 0 || IsLoopOfCaller(dostack[doindex - 1].level, dostack[doindex - 1].doptr, dostack[doindex - 1].loopptr)) error_throw_legacy("No DO loop is in effect");
     nextstmt = dostack[--doindex].loopptr;
     checkend(cmdline);
     skipelement(nextstmt);

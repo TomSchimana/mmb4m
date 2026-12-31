@@ -46,7 +46,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../core/Commands.h"
 
 void cmd_exitfor(void) {
-    if(forindex == 0) error_throw_legacy("No FOR loop is in effect");
+    // not the loop the SUB was called from
+    if(forindex == 0 || IsLoopOfCaller(forstack[forindex - 1].level, forstack[forindex - 1].forptr, forstack[forindex - 1].nextptr)) error_throw_legacy("No FOR loop is in effect");
     nextstmt = forstack[--forindex].nextptr;
     checkend(cmdline);
     skipelement(nextstmt);

@@ -644,6 +644,14 @@ int FindSubFun(const char *p, uint8_t type_mask) {
 
 
 
+bool IsLoopOfCaller(int level, const char *start, const char *end) {
+    if (cmdline > start && cmdline < end) return false;             // back in it, by a GOTO out of the SUB
+    for (int i = gosubindex - 1; i >= 0; i--) {
+        if (substack[i]) return level < levelstack[i];              // not a GOSUB, which may leave a loop around it
+    }
+    return false;
+}
+
 void DefinedSubFunSaveState(DefinedSubFunState *state) {
     state->line_ptr = CurrentLinePtr;
     state->nextstmt = nextstmt;

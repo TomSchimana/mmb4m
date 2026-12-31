@@ -106,6 +106,7 @@ extern int VarIndex;                                  // index of the current va
 extern int ExecDepth;                                 // how deep ExecuteProgram() is nested, 0 at the prompt
 extern int ContinueErrorSkip, ContinueErrorSkipDepth;  // the program's ON ERROR, kept for CONTINUE
 extern bool undeclared_is_zero;                       // in an {expression} of a page: an undeclared name is 0
+bool IsLoopOfCaller(int level, const char *start, const char *end);  // not of the running SUB or FUNCTION
 extern int LocalIndex;                                // used to track the level of local variables
 
 #define MAXLINENBR          65001                                   // maximim acceptable line number
