@@ -1629,9 +1629,10 @@ static bool run_next(const Statement *s) {
     struct s_forstack *f = &forstack[i];
     bool over;
     if (f->vartype & T_INT) {
-        const MMINTEGER at = *(MMINTEGER *) f->var =
-                (MMINTEGER) (*(uint64_t *) f->var + (uint64_t) f->stepvalue.i);
-        over = (f->stepvalue.i >= 0 && at > f->tovalue.i) || (f->stepvalue.i < 0 && at < f->tovalue.i);
+        MMINTEGER at;
+        over = __builtin_add_overflow(*(MMINTEGER *) f->var, f->stepvalue.i, &at);
+        *(MMINTEGER *) f->var = at;
+        over = over || (f->stepvalue.i >= 0 && at > f->tovalue.i) || (f->stepvalue.i < 0 && at < f->tovalue.i);
     } else {
         const MMFLOAT at = *(MMFLOAT *) f->var += f->stepvalue.f;
         over = (f->stepvalue.f >= 0 && at > f->tovalue.f) || (f->stepvalue.f < 0 && at < f->tovalue.f);

@@ -87,8 +87,9 @@ breakout:
     // found a match
     // apply the STEP value to the variable and test against the TO value
     if(forstack[i].vartype & T_INT) {
-        *(MMINTEGER *)forstack[i].var += forstack[i].stepvalue.i;
-        test = (forstack[i].stepvalue.i >= 0 && *(MMINTEGER *)forstack[i].var > forstack[i].tovalue.i) || (forstack[i].stepvalue.i < 0 && *(MMINTEGER *)forstack[i].var < forstack[i].tovalue.i) ;
+        // Past the largest or smallest integer the loop is over; it went on from the other end.
+        const bool over = __builtin_add_overflow(*(MMINTEGER *)forstack[i].var, forstack[i].stepvalue.i, (MMINTEGER *)forstack[i].var);
+        test = over || (forstack[i].stepvalue.i >= 0 && *(MMINTEGER *)forstack[i].var > forstack[i].tovalue.i) || (forstack[i].stepvalue.i < 0 && *(MMINTEGER *)forstack[i].var < forstack[i].tovalue.i) ;
     } else {
         *(MMFLOAT *)forstack[i].var += forstack[i].stepvalue.f;
         test = (forstack[i].stepvalue.f >= 0 && *(MMFLOAT *)forstack[i].var > forstack[i].tovalue.f) || (forstack[i].stepvalue.f < 0 && *(MMFLOAT *)forstack[i].var < forstack[i].tovalue.f) ;
