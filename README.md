@@ -8,7 +8,7 @@ MMBasic is the work of Geoff Graham and Peter Mather. Thomas Hugo Williams broug
 
 ## Where it stands
 
-This is version 0.9.5. It's close to version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
+This is version 0.9.6. It's close to version 8 of MMBasic, the current one on the PicoMite and the Colour Maximite 2.
 
 The [changelog](CHANGELOG.md) says what's new, the [roadmap](ROADMAP.md) what comes next, and [known problems](docs/known-issues.md) what to look out for.
 
@@ -25,8 +25,8 @@ brew install mmbasic
 
 By hand, download the zip for your Mac from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.5-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
-- `mmb4m-0.9.5-macos-x86_64.zip` for an Intel Mac
+- `mmb4m-0.9.6-macos-arm64.zip` for Apple Silicon, any Mac with an M-series chip
+- `mmb4m-0.9.6-macos-x86_64.zip` for an Intel Mac with macOS 11 or later
 
 macOS blocks the downloaded program at first. Unblock it once per download, in the folder you unzipped it to:
 
@@ -41,20 +41,20 @@ xattr -dr com.apple.quarantine mmbasic
 
 Download the archive for your computer from the [latest release](https://github.com/TomSchimana/mmb4m/releases/latest):
 
-- `mmb4m-0.9.5-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
-- `mmb4m-0.9.5-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
+- `mmb4m-0.9.6-linux-x86_64-glibc-2.35.tgz` for Intel and AMD processors
+- `mmb4m-0.9.6-linux-aarch64-glibc-2.35.tgz` for 64-bit ARM, such as a Raspberry Pi
 
 There's nothing else to install, SDL2 is built in. Your system needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 and Raspberry Pi OS 12. `ldd --version` shows yours.
 
 ```sh
-tar xzf mmb4m-0.9.5-linux-x86_64-glibc-2.35.tgz
-cd mmb4m-0.9.5-linux-x86_64-glibc-2.35
+tar xzf mmb4m-0.9.6-linux-x86_64-glibc-2.35.tgz
+cd mmb4m-0.9.6-linux-x86_64-glibc-2.35
 ./mmbasic
 ```
 
 ### Then
 
-`mmbasic --help` shows how to start it, `mmbasic --status` what is set, and [Running MMB4M](docs/running.md) how to do that from any folder.
+`mmbasic --help` shows how to start it, `mmbasic --status` what is set, and [Install](docs/install.md) how to start it from any folder.
 
 ## Your first program
 
@@ -68,7 +68,7 @@ PRINT "Press a key"
 DO : LOOP WHILE INKEY$ = ""
 ```
 
-F2 saves and runs it, F1 only saves. Ctrl-C stops a running program, and `QUIT` leaves MMBasic.
+F2 saves and runs it, F1 only saves. Ctrl-C stops a running program, and `QUIT` leaves MMBasic. [Your first program](docs/first-program.md) goes on from here with a small game.
 
 From the terminal you start a program directly:
 
@@ -95,15 +95,15 @@ A program that calculates, prints or works with files needs nothing special. One
 | What | On a Mac and on Linux |
 | --- | --- |
 | Screen | There are no screen modes. A program opens a window with `GRAPHICS WINDOW` and [draws into it](docs/graphics.md). `MODE` and `PAGE` need `-s` |
-| `PRINT` | Always writes to the terminal, even with a window open or with `-s`. `TEXT` writes into the window |
-| Editor | `OPTION EDITOR VIM`, `VSCODE` or `NANO` makes `EDIT` open [your own editor](docs/editor.md). |
-| Drives | `A:/`, `B:/` and `C:/` are folders in [MMBasic's directory](docs/running.md) |
+| `PRINT` | Writes to the terminal, even with a window open. `TEXT` writes into the window. With `-s` it writes on the screen of the machine too |
+| Editor | `OPTION EDITOR VIM`, `VSCODE` or `NANO` makes `EDIT` open [your own editor](docs/your-own-editor.md). |
+| Drives | `A:/`, `B:/` and `C:/` are folders in [MMBasic's directory](docs/your-files.md) |
 | File names | Linux tells `Data` from `data`. With `-s` a program finds its file either way |
 | Databases | On Linux `SQL` needs the SQLite library, `libsqlite3-0` on Debian and Ubuntu |
 | Saving | Your program is a file, and the editor saves straight into it. `SAVE "copy.bas"` writes a copy |
 | Hardware | There are no pins and no buses. `SETPIN`, `I2C`, `SPI` and the like stop with `Not supported on this platform`, which `ON ERROR SKIP` [can catch](docs/compatibility.md) |
 | `CSUB`, `CFUNCTION` | The program loads, but calling one stops it. The machine code is for another processor |
-| Game controllers | `DEVICE GAMEPAD` reads a controller connected to your computer. It [takes the place](docs/commands.md) of the PicoMite's `GAMEPAD` |
+| Game controllers | `DEVICE GAMEPAD` reads a controller connected to your computer. It [takes the place](docs/controllers.md) of the PicoMite's `GAMEPAD` |
 | Which machine | `MM.INFO$(DEVICE)` answers `MMB4M` on a Mac and `MMB4L` on Linux, and with `-s` the machine you chose |
 | Box characters | A Colour Maximite 2 program that prints them needs [`OPTION CODEPAGE CMM2`](docs/options.md) |
 | Timing | `PAUSE` and `SETTICK` are less exact than on a microcontroller |
@@ -120,11 +120,14 @@ A program that calculates, prints or works with files needs nothing special. One
 
 | You want to | Read |
 | --- | --- |
-| Look up a command | The [PicoMite manual](https://geoffg.net/picomite.html) or the [Colour Maximite 2 manual](https://geoffg.net/maximite.html). [Manuals](docs/manuals.md) lists more |
-| Use the terminal, the shell or a controller in a program | [What MMB4M adds](docs/commands.md) |
-| Find your settings and MMBasic's files | [Running MMB4M](docs/running.md) |
+| Learn MMBasic from the beginning | The [documentation](docs/README.md), with a page for each topic |
+| See whole programs with their explanation | [A game](docs/example-snake.md), [a clock](docs/example-clock.md), [a web page](docs/example-web-server.md) and [eleven more](docs/README.md#whole-programs) |
+| Look up a command | [All commands](docs/commands.md) and [all functions](docs/functions.md), in full the [PicoMite manual](https://geoffg.net/picomite.html) or the [Colour Maximite 2 manual](https://geoffg.net/maximite.html). [Manuals](docs/manuals.md) lists more |
+| Use the terminal, the shell or a controller in a program | [The shell](docs/shell.md), [the terminal](docs/terminal.md), [controllers](docs/controllers.md) |
+| Find your settings and MMBasic's files | [Your files](docs/your-files.md) |
 | Let a program speak | [Speech](docs/speech.md) |
-| Make a program faster | [Options](docs/options.md) |
+| Make a program faster | [Faster programs](docs/faster-programs.md) |
+| Solve a problem | [Troubleshooting](docs/troubleshooting.md) |
 | Build MMB4M yourself | [Building MMB4M](docs/building.md) |
 | Ask about MMBasic | [The Back Shed](https://www.thebackshed.com/forum/ViewForum.php?FID=16), the forum where its authors post |
 | Report a problem with MMB4M | An [issue](https://github.com/TomSchimana/mmb4m/issues), or [schimana.net](https://schimana.net) |
