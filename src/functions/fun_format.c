@@ -65,7 +65,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // the program reaches the C library.
 static void format_rebuild(const char *fmt, char *out) {
     const char *q = fmt;
-    while (*q != '%') *out++ = *q++;                       // the text before the %
+    while (*q != '%' || q[1] == '%') {                     // the text before the %, where %% is a %
+        if (*q == '%') *out++ = *q++;
+        *out++ = *q++;
+    }
     *out++ = *q++;
     bool after_dot = false;
     while (*q && !strchr("gGfeEl", *q)) {
@@ -88,7 +91,7 @@ static void format_rebuild(const char *fmt, char *out) {
     }
     while (*q == 'l' || *q == 'L' || *q == 'h') q++;
     *out++ = (*q && strchr("gGfeE", *q)) ? *q : 'f';
-    if (*q) q++;
+    if (*q && *q != '%') q++;  // %l%% keeps its %
     strcpy(out, q);
 }
 
@@ -105,6 +108,10 @@ void fun_format(void) {
     // check the format string for errors that might crash the CPU
     for (inspec = 0, p = fmt; *p; p++) {
         if (*p == '%') {
+            if (p[1] == '%' && inspec != 1) {  // %% prints a %
+                p++;
+                continue;
+            }
             inspec++;
             if (inspec > 1) ERROR_ONLY_ONE_FORMAT_SPECIFIER_ALLOWED;
             continue;
