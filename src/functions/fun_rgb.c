@@ -125,7 +125,7 @@ void fun_rgb(void) {
         case 3:
             result = fun_rgb_parse_colour(argv[0], &colour);
             colour &= 0x00FFFFFF; // Clear the default transparency ...
-            colour |= getint(argv[2], 0, 255) << 24; // ... and replace it.
+            colour |= (uint32_t) getint(argv[2], 0, 255) << 24; // ... and replace it.
             break;
         case 5:
         case 7: {

@@ -2413,7 +2413,7 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
             if (t & T_NBR)
                 f = -f;                                                 // negate the MMFLOAT returned
             else if (t & T_INT)
-                i64 = -i64;                                             // negate the integer returned
+                i64 = (MMINTEGER) -(uint64_t) i64;                      // negate the integer returned
             else
                 error("Expected a number");
             skipspace(p);
@@ -2522,7 +2522,7 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
             // now concatenate the remaining digits
             while ((DIGIT_CHARS[(uint8_t)*p]) && (tsp - ts) < 30) {
                 if (*p >= '0' && *p <= '9') {
-                    i64 = i64 * 10 + (*p - '0');
+                    i64 = (MMINTEGER) ((uint64_t) i64 * 10 + (*p - '0'));
                     if (scale)scale *= 10;
                 }
                 else {
@@ -2560,7 +2560,7 @@ const char *getvalue(const char* p, MMFLOAT* fa, MMINTEGER* ia, char** sa, Funct
             switch (toupper(*p++)) {
                 case 'H':
                     while (isxdigit(*p)) {
-                        i64 = (i64 << 4) | ((toupper(*p) >= 'A') ? toupper(*p) - 'A' + 10 : *p - '0');
+                        i64 = (MMINTEGER) ((uint64_t) i64 << 4) | ((toupper(*p) >= 'A') ? toupper(*p) - 'A' + 10 : *p - '0');
                         p++;
                     }
                     break;
@@ -3351,7 +3351,7 @@ void IntToStr(char *strr, MMINTEGER nbr, unsigned int base) {
     unsigned char str[IntToStrBufSize];
 
     if(nbr < 0 && base == 10) {                                     // we can have negative numbers in base 10 only
-        nbr = llabs(nbr);
+        nbr = (long long) -(unsigned long long) nbr;
         negative = true;
     } else
         negative = false;
@@ -3474,7 +3474,7 @@ void FloatToStr(char *p, MMFLOAT f, int m, int n, unsigned char ch) {
         if(f < 0) f -= rounding;                                    // add rounding for negative numbers
 
         // convert the digits before the decimal point
-        if((int)f == 0 && f < 0)
+        if(f > -1 && f < 0)
             IntToStrPad(p, 0, -ch, m, 10);                          // convert -0 incl padding if necessary
         else
             IntToStrPad(p, f, ch, m, 10);                           // convert the integer incl padding if necessary

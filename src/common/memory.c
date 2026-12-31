@@ -365,7 +365,7 @@ static void MBitsSet(void *addr, int bits) {
     uintptr_t addrx = (uintptr_t)addr - (uintptr_t)MMHeap;
     p = &memory_map[(addrx / PAGESIZE) / PAGESPERWORD];  // point to the word in the memory map
     i = (((addrx / PAGESIZE)) & (PAGESPERWORD - 1)) * PAGEBITS;  // get the position of the bits in the word
-    *p = (bits << i) | (*p & (~(((1 << PAGEBITS) - 1) << i)));
+    *p = ((unsigned int) bits << i) | (*p & (~(((1u << PAGEBITS) - 1) << i)));
 }
 
 static void *getheap(int size) {

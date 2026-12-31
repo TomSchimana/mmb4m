@@ -48,7 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdint.h>
 
 // alpha == 0xFF is fully opaque.
-#define RGB(red, green, blue, alpha) (uint32_t) (((alpha & 0xFF) << 24) | ((red & 0xFF) << 16) | ((green & 0xFF) << 8) | (blue & 0xFF))
+#define RGB(red, green, blue, alpha) (uint32_t) (((uint32_t) (alpha & 0xFF) << 24) | ((red & 0xFF) << 16) | ((green & 0xFF) << 8) | (blue & 0xFF))
 
 #define RGB_BLACK     RGB(   0,    0,    0,    0)
 #define RGB_BLUE      RGB(   0,    0, 0xFF, 0xFF)
