@@ -1711,7 +1711,9 @@ void cmd_math(void){
 				while(card--){
 					// on an Intel Mac an integer division by 0 is a SIGFPE
 					if(*a2int == 0) error_throw_legacy("Divide by zero");
-					*a3int++ = *a1int++ / *a2int++;
+					*a3int++ = *a2int == -1 ? (int64_t) (0 - (uint64_t) *a1int) : *a1int / *a2int;
+					a1int++;
+					a2int++;
 				}
 			}
 			return;

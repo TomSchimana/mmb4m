@@ -123,7 +123,8 @@ void op_div(void) {
 
 void op_divint(void) {
     if(iarg2 == 0) error_throw_legacy("Divide by zero");
-    iret = iarg1 / iarg2;
+    // the smallest integer has no opposite: on Intel the division stops the program
+    iret = iarg2 == -1 ? (MMINTEGER) (0 - (uint64_t) iarg1) : iarg1 / iarg2;
 }
 
 /**
@@ -178,7 +179,7 @@ void op_subtract(void) {
 
 void op_mod(void) {
     if(iarg2 == 0) error_throw_legacy("Divide by zero");
-    iret = iarg1 % iarg2;
+    iret = iarg2 == -1 ? 0 : iarg1 % iarg2;
 }
 
 
@@ -246,19 +247,20 @@ void op_equal(void) {
 
 void op_shiftleft(void) {
     if (iarg2 < 0) error_throw_legacy("Negative shift");  // fixed in CMM2 0bb9911
-    iret = (long long int)((unsigned long long int)iarg1 << (long long int)iarg2);
+    // A PC and a Mac take the count modulo 64.
+    iret = iarg2 > 63 ? 0 : (long long int)((unsigned long long int)iarg1 << (long long int)iarg2);
 }
 
 
 void op_shiftright(void) {
     if (iarg2 < 0) error_throw_legacy("Negative shift");  // fixed in CMM2 0bb9911
-    iret = (long long int)((unsigned long long int)iarg1 >> (long long int)iarg2);
+    iret = iarg2 > 63 ? 0 : (long long int)((unsigned long long int)iarg1 >> (long long int)iarg2);
 }
 
 // >>> shifts right keeping the sign, as on the Colour Maximite 2; >> does not.
 void op_shiftright_signed(void) {
     if (iarg2 < 0) error_throw_legacy("Negative shift");  // fixed in CMM2 0bb9911
-    iret = (long long int)iarg1 >> (long long int)iarg2;
+    iret = (long long int)iarg1 >> (iarg2 > 63 ? 63 : iarg2);
 }
 
 
