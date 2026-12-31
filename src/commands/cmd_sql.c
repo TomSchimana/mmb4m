@@ -229,12 +229,8 @@ static bool sql_is_variable(const char *p, bool *whole) {
     return true;
 }
 
-/** The LONGSTRING p names, name(); NULL if it is something else. */
-static MMINTEGER *sql_longstring(const char *p) {
-    bool whole = false;
-    skipspace(p);
-    if (!sql_is_variable(p, &whole) || !whole) return NULL;
-    MMINTEGER *a = (MMINTEGER *) findvar(p, V_FIND | V_NOFIND_NULL | V_EMPTY_OK);
+/** The LONGSTRING findvar() has found at a, name(); NULL if it is something else. */
+static MMINTEGER *sql_found_longstring(MMINTEGER *a) {
     const struct s_vartbl *var = &vartbl[VarIndex];
     if (!a || !(var->type & T_INT) || var->dims[0] <= 0) return NULL;
     if (var->dims[1] != 0) error_throw_ex(kError, "SQL: a LONGSTRING is an integer array of one dimension");
@@ -242,6 +238,14 @@ static MMINTEGER *sql_longstring(const char *p) {
         error_throw_ex(kError, "SQL: not a LONGSTRING");
     }
     return a;
+}
+
+/** The LONGSTRING p names, name(); NULL if it is something else. */
+static MMINTEGER *sql_longstring(const char *p) {
+    bool whole = false;
+    skipspace(p);
+    if (!sql_is_variable(p, &whole) || !whole) return NULL;
+    return sql_found_longstring((MMINTEGER *) findvar(p, V_FIND | V_NOFIND_NULL | V_EMPTY_OK));
 }
 
 /** A statement: a string, or a LONGSTRING for one longer than 255 characters. */
@@ -354,7 +358,7 @@ static void sql_bind_field(sqlite3_stmt *st, int i, const char *data, const Fiel
 }
 
 /**
- * The values for a statement, all evaluated before it is prepared: a FUNCTION
+ * The values for a statement, evaluated before it is prepared: a FUNCTION
  * among them may use SQL itself, or end in an error. A structure gives the
  * :name parameters, the others the rest in turn.
  */
@@ -408,17 +412,20 @@ static void sql_read_value(Values *values, const char *p) {
         char *data = sql_structure(p, &type, &count);
         if (data) {
             if (count != 1) error_throw_ex(kError, "SQL: one structure, not an array, for a statement's names");
-            values->data = data;
+            // A copy, as of the others: it may change before it is used.
+            const size_t size = struct_type(type)->size;
+            values->data = (char *) memcpy(GetTempMemory(size), data, size);
             values->fields = sql_fields(type, &values->field_count);
             return;
         }
         // A member that is a value: sql_structure() has found it.
         const struct s_vartbl *var = &vartbl[VarIndex];
         data = sql_found;
+        if (data && struct_is_strided(var)) error_throw_ex(kError, "SQL: a value, not a member of all elements");
         bool whole = false;
         (void) sql_is_variable(p, &whole);
         if (whole) {
-            sql_read_longstring(v, sql_longstring(p));
+            sql_read_longstring(v, sql_found_longstring((MMINTEGER *) data));
             return;
         }
         if (!data) ERROR_SYNTAX;
@@ -535,12 +542,32 @@ static int sql_run_to_end(sqlite3_stmt *st) {
     return rc;
 }
 
-/** Runs the statements of a text; the rows they give are not kept. */
-static void sql_run(const char *sql, const Values *v) {
+/**
+ * Runs the statements of a text, each with the values in argv from the third on; the rows they give are not kept. A
+ * statement's values are worked out after those before it have run, as SQL(ID) or a FUNCTION may depend on them.
+ */
+static void sql_run(const char *sql, int argc, char **argv) {
+    Values values;
+    const bool has_values = argc > 2;
+    bool now = has_values && !strchr(sql, ';');  // one statement: its values first, so that it is prepared once
     while (*sql) {
-        sqlite3_stmt *st = sql_prepare(sql, &sql);
+        const int used = StrTmpIndex, copies = struct_write_back_count;
+        if (now) sql_read_values(&values, argc, argv, 2);
+        const char *start = sql;
+        sqlite3_stmt *st = sql_prepare(start, &sql);
         if (!st) continue;
-        if (v) sql_bind(st, v);
+        if (has_values && !now && sq.bind_parameter_count(st) > 0) {
+            // Let go while a FUNCTION may use SQL itself, or end in an error.
+            (void) sq.finalize(st);
+            sql_read_values(&values, argc, argv, 2);
+            st = sql_prepare(start, &sql);
+        }
+        now = false;
+        if (!has_values) values.count = 0, values.data = NULL;
+        if (argc) sql_bind(st, &values);
+        // The statement has its own copies: a text of hundreds of them would run out of temporary memory.
+        // Not with a member of all elements among them, which is written back when the command ends.
+        if (struct_write_back_count == copies) ClearTempFrom(used);
         int rc = sql_run_to_end(st);
         if (rc == SQLITE_LOCKED && cursor) {
             // A query not read to its end still holds the table.
@@ -559,8 +586,9 @@ static void cmd_sql_open(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc != 1 && argc != 3 && argc != 5) ERROR_ARGUMENT_COUNT;
     char name[STRINGSIZE];
-    if (strcmp(getCstring(argv[0]), ":memory:") == 0) strcpy(name, ":memory:");
-    else ON_FAILURE_ERROR(parse_filename(argv[0], name, sizeof(name)));
+    const char *given = getCstring(argv[0]);
+    if (strcmp(given, ":memory:") == 0) strcpy(name, ":memory:");
+    else ON_FAILURE_ERROR(parse_filename_of(given, name, sizeof(name)));
     // The sizes of the board's memory for the engine; there is enough here.
     if (argc >= 3 && *argv[2]) (void) getint(argv[2], 256, 16384);
     if (argc == 5) (void) getint(argv[4], 64, 16384);
@@ -637,7 +665,7 @@ static void cmd_sql_create(const char *p) {
     }
     sql_cat(sql, SQL_BUFFER, ")", "", "");
     sql_need_open();  // still, after the arguments
-    sql_run(sql, NULL);
+    sql_run(sql, 0, NULL);
 }
 
 /** SQL INSERT var [, table$]: a structure, or all of an array of them in one transaction. */
@@ -660,7 +688,7 @@ static void cmd_sql_insert(const char *p) {
     sql_cat(sql, SQL_BUFFER, ")", "", "");
     sql_need_open();  // still, after the arguments
     if (count > 1) {
-        sql_run("SAVEPOINT sql_insert", NULL);
+        sql_run("SAVEPOINT sql_insert", 0, NULL);
         in_insert = true;
     }
     sqlite3_stmt *st = sql_prepare(sql, NULL);
@@ -679,7 +707,7 @@ static void cmd_sql_insert(const char *p) {
     (void) sq.finalize(st);
     if (count > 1) {
         in_insert = false;
-        sql_run("RELEASE sql_insert", NULL);
+        sql_run("RELEASE sql_insert", 0, NULL);
     }
 }
 
@@ -696,10 +724,9 @@ void cmd_sql(void) {
         getargs(&p, MAX_VALUES * 2 + 1, DELIM_COMMA);
         if (!(argc & 1)) ERROR_ARGUMENT_COUNT;
         sql_need_open();
-        Values values;
         const char *sql = sql_text(argv[0]);
-        sql_read_values(&values, argc, argv, 2);
-        sql_run(sql, &values);
+        sql_need_open();  // still
+        sql_run(sql, argc, argv);
     } else if ((p = checkstring(cmdline, "QUERY"))) {
         cmd_sql_query(p);
     } else if ((p = checkstring(cmdline, "CREATE"))) {
@@ -765,11 +792,16 @@ static int sql_select(const char *p) {
         size = struct_type(struct_index)->size;
         fields = sql_fields(struct_index, &field_count);
     } else {
-        data = (char *) findvar(argv[2], V_FIND | V_NOFIND_ERR | V_EMPTY_OK);
+        // A member of a structure has been found: its index is worked out once.
+        data = sql_found ? sql_found : (char *) findvar(argv[2], V_FIND | V_NOFIND_ERR | V_EMPTY_OK);
         const struct s_vartbl *var = &vartbl[VarIndex];
         type = var->type & (T_INT | T_NBR | T_STR);
         if (var->type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
-        if (!type || var->dims[0] <= 0) error_throw_ex(kError, "SQL(SELECT): an array");
+        // From an element behind the first the rows would be written past the array's end.
+        if (!type || var->dims[0] <= 0
+                || !(is_whole_array(argv[2]) || struct_is_strided(var) || data == var->val.s)) {
+            error_throw_ex(kError, "SQL(SELECT): an array");
+        }
         rows = elements(var->dims, 0);
         if (var->dims[1] != 0) {
             if (var->dims[2] != 0) error_throw_ex(kError, "SQL(SELECT): one or two dimensions");
@@ -777,6 +809,7 @@ static int sql_select(const char *p) {
         }
         size = type & T_STR ? var->size + 1 : 8;
     }
+    sql_need_open();  // still
     sqlite3_stmt *st = sql_prepare(sql, NULL);
     if (!st) error_throw_ex(kError, "SQL: no statement");
     sql_bind(st, &values);
@@ -800,14 +833,18 @@ static int sql_select(const char *p) {
 static int sql_get_longstring(const char *p) {
     getargs(&p, 3, DELIM_COMMA);
     if (argc != 3) ERROR_ARGUMENT_COUNT;
-    const int c = sql_column_of_row(argv[0]);
+    int c = sql_column_of_row(argv[0]) + 1;
     MMINTEGER *a = (MMINTEGER *) findvar(argv[2], V_FIND | V_NOFIND_ERR | V_EMPTY_OK);
     const struct s_vartbl *var = &vartbl[VarIndex];
     if (var->type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
     if (!(var->type & T_INT) || var->dims[0] <= 0 || var->dims[1] != 0) {
         error_throw_ex(kError, "SQL: a LONGSTRING is an integer array of one dimension");
     }
+    ERROR_ON_LONGSTRING_ELEMENT(a);
     const int room = (elements(var->dims, 0) - 1) * 8;
+    // Again: a FUNCTION in the array's index may have ended the query, or started another.
+    if (!cursor || !on_row) error_throw_ex(kError, "SQL: no row (SQL QUERY, then SQL(NEXT))");
+    c = sql_check_column(c);
     int n = 0;
     const char *s = sql_column_text(cursor, c, &n);
     if (n > room) {
