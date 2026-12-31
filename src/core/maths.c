@@ -1639,7 +1639,7 @@ void cmd_math(void){
 			int card=parsearrays(tp, &a1float, &a2float, &a3float, &a1int, &a2int, &a3int);
 			if(a1float){
 				while(card--){
-					*a3float++ = (MMFLOAT)((int64_t)*a1float++ & (int64_t)*a2float++);
+					*a3float++ = (MMFLOAT)(FloatToInt64(*a1float++) & FloatToInt64(*a2float++));
 				}
 			} else {
 				while(card--){
@@ -1655,7 +1655,7 @@ void cmd_math(void){
 			int card=parsearrays(tp, &a1float, &a2float, &a3float, &a1int, &a2int, &a3int);
 			if(a1float){
 				while(card--){
-					*a3float++ = (MMFLOAT)((int64_t)*a1float++ ^ (int64_t)*a2float++);
+					*a3float++ = (MMFLOAT)(FloatToInt64(*a1float++) ^ FloatToInt64(*a2float++));
 				}
 			} else {
 				while(card--){
@@ -1672,7 +1672,7 @@ void cmd_math(void){
 			int card=parsearrays(tp, &a1float, &a2float, &a3float, &a1int, &a2int, &a3int);
 			if(a1float){
 				while(card--){
-					*a3float++ = (MMFLOAT)((int64_t)*a1float++ | (int64_t)*a2float++);
+					*a3float++ = (MMFLOAT)(FloatToInt64(*a1float++) | FloatToInt64(*a2float++));
 				}
 			} else {
 				while(card--){
@@ -2220,7 +2220,17 @@ void cmd_math(void){
 					for(i=0; i< card1;i++)(*a2int++) = FloatToInt64(pow(*a1float++,((t & T_INT) ? (MMFLOAT)i64 : f)));
 				} else {
 					// fixed in PicoMite 9749c83
-					for(i=0; i< card1;i++)(*a2int++) = FloatToInt64(pow((MMFLOAT)*a1int++,(t & T_INT) ? (MMFLOAT)i64 : f));
+					for(i=0; i< card1;i++, a1int++) {
+						const MMFLOAT about = pow((MMFLOAT)*a1int, scale);
+						// A float holds 53 bits of the result: what fits is multiplied as integers, as ^ does.
+						int64_t result = 1, by = *a1int;
+						bool fits = (t & T_INT) && i64 >= 0;
+						for(int64_t e = i64; fits && e; e >>= 1) {
+							if(e & 1) fits = !__builtin_mul_overflow(result, by, &result);
+							if(fits && e > 1) fits = !__builtin_mul_overflow(by, by, &by);
+						}
+						*a2int++ = fits ? result : FloatToInt64(about);
+					}
 				}
 			} else {
 				if(a2float!=NULL && a1float!=NULL){
