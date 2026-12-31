@@ -98,6 +98,11 @@ static MmResult cmd_log_internal() {
         }
 
         if (FAILED(cstring_cat(msg, s, STRINGSIZE))) return kStringTooLong;
+        skipspace(p);
+        if (*p == ',') {
+            p++;
+            if (parse_is_end(p)) return kSyntax;
+        }
     }
 
     int line = 0;
