@@ -43,9 +43,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
 
 #include "../common/error.h"
+#include "../common/keybuf.h"
 #include "../common/mmb4l.h"
+#include "../common/mmtime.h"
 #include "../common/parse.h"
 #include "../common/streamio.h"
+#include "../common/utility.h"
+#include "../core/thread.h"
 
 void fun_eof(void) {
     getargs(&ep, 1, DELIM_COMMA);
@@ -55,5 +59,15 @@ void fun_eof(void) {
     if (fnbr == -1) ON_FAILURE_ERROR(kFileInvalidFileNumber);
 
     targ = T_INT;
+    if (fnbr == 0 && !keybuf_isatty()) {
+        // A pipe or a file of the shell has an end: wait until there is more or that is reached.
+        while (keybuf_count() == 0 && !keybuf_exhausted()) {
+            perform_background_tasks();
+            thread_poll(0);
+            mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(100));
+        }
+        iret = keybuf_count() == 0;
+        return;
+    }
     iret = streamio_eof(fnbr);
 }
