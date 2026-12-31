@@ -71,6 +71,15 @@ void *GetTempMemory(int NbrBytes);
 void *GetTempStrMemory(void);
 void ClearTempMemory(void);
 void ClearSpecificTempMemory(void *addr);
+
+/**
+ * Frees the memory of a string that evaluate() gave, if it is temporary and of this level: the
+ * result of the FUNCTION that is running, F$, is temporary too and a variable to its statements.
+ */
+void ClearTempValue(void *value);
+
+/** Frees the temporary memory of this level from the given StrTmpIndex on. */
+void ClearTempFrom(int index);
 void FreeMemory(void *addr);
 unsigned int UsedHeap(void);
 int FreeSpaceOnHeap(void);

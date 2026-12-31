@@ -49,7 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 #include "cmd_text.h"
 
-bool GetJustification(char* p, TextHAlign* jh, TextVAlign* jv, TextOrientation* jo) {
+static bool parse_justification(char* p, TextHAlign* jh, TextVAlign* jv, TextOrientation* jo) {
     switch (toupper(*p++)) {
         case 'L':
             *jh = kAlignLeft;
@@ -106,6 +106,18 @@ bool GetJustification(char* p, TextHAlign* jh, TextVAlign* jv, TextOrientation* 
     return *p == 0;
 }
 
+/** The alignment p has, or false and nothing set: the C of a variable c$ is none. */
+bool GetJustification(char* p, TextHAlign* jh, TextVAlign* jv, TextOrientation* jo) {
+    TextHAlign h = *jh;
+    TextVAlign v = *jv;
+    TextOrientation o = *jo;
+    if (!parse_justification(p, &h, &v, &o)) return false;
+    *jh = h;
+    *jv = v;
+    *jo = o;
+    return true;
+}
+
 /** TEXT x, y, string$ [, alignment$] [, font] [, scale] [, fcolour] [, bcolour] */
 void cmd_text(void) {
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
@@ -121,9 +133,10 @@ void cmd_text(void) {
     char* s = getCstring(argv[4]);
 
     if (argc > 5 && *argv[6]) {
-        if (!GetJustification((char*)argv[6], &jh, &jv, &jo))
+        if (!GetJustification((char*)argv[6], &jh, &jv, &jo)) {
             if (!GetJustification((char*)getCstring(argv[6]), &jh, &jv, &jo))
                 error_throw_ex(kSyntax, "Justification");
+        }
     }
 
     uint32_t font_id = graphics_font >> 4;

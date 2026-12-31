@@ -69,6 +69,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define AFF_STEP    ((int64_t) 1 << 35)
 
 typedef struct {
+    const MmSurface *src_surface;
     const uint32_t *src;
     MmSurface *dst;
     int sw, sh;               // the source
@@ -126,12 +127,26 @@ static MmResult get_buffers(const char *from, const char *to, bool may_be_same, 
     if (src == dst && !may_be_same) {
         return mmresult_ex(kError, pages ? "Same page" : "Same framebuffer");
     }
+    b->src_surface = src;
     b->src = src->pixels;
     b->sw = src->width;
     b->sh = src->height;
     b->dst = dst;
     b->w = dst->width;
     b->h = dst->height;
+    return kOk;
+}
+
+/** Again after the last argument: a FUNCTION in one can have closed or resized the surfaces. */
+static MmResult get_buffers_again(Buffers *b) {
+    const MmSurface *src = b->src_surface;
+    if (src->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
+    if (b->dst->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (src->width != b->sw || src->height != b->sh || b->dst->width != b->w
+            || b->dst->height != b->h) {
+        return kGraphicsSurfaceSizeMismatch;
+    }
+    b->src = src->pixels;
     return kOk;
 }
 
@@ -296,6 +311,8 @@ MmResult framebuffer_warp(const char *p, bool vertical, bool pages) {
         }
     }
 
+    ON_FAILURE_RETURN(get_buffers_again(&a.b));
+
     // Band i takes element (i + phase) MOD n. An offset is reduced to 0 to
     // size - 1 when wrapping and else cut to -size to size.
     int *values = (int *) GetTempMemory(a.n * 2 * sizeof(int));
@@ -346,6 +363,7 @@ MmResult framebuffer_span(const char *p, bool pages) {
     const int64_t fill = has_arg(12) ? get_edge(argv[12]) : WARP_NONE;
     const int64_t trans = has_arg(14) ? get_trans(argv[14]) : WARP_NONE;
     const bool outside = has_arg(16) ? getint(argv[16], 0, 1) : false;
+    ON_FAILURE_RETURN(get_buffers_again(&b));
 
     const int w = b.w;
     for (int band = 0; band < n; band++) {
@@ -439,6 +457,7 @@ MmResult framebuffer_affine(const char *p, bool pages) {
     const int width = has_arg(18) ? getint(argv[18], 1, WARP_FAR) : b.w;
     const int64_t edge = has_arg(20) ? get_edge(argv[20]) : WARP_WRAP;
     const int64_t trans = has_arg(22) ? get_trans(argv[22]) : WARP_NONE;
+    ON_FAILURE_RETURN(get_buffers_again(&b));
 
     const bool wrap = edge == WARP_WRAP;
     const int64_t mw = (int64_t) b.sw << 16;

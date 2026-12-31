@@ -306,10 +306,10 @@ static void slot_file_load(const SlotKind *kind, const char *p) {
     const int n = getint(argv[0], 1, kind->count);
     const bool overwrite = argc == 5 && (checkstring(argv[4], "O") || checkstring(argv[4], "OVERWRITE"));
     if (argc == 5 && !overwrite) ERROR_SYNTAX;
-    if (slot_running_of(kind) == n) error_throw_ex(kError, "$ slot % holds the running program", kind->name, n);
-    if (!overwrite && slot_in_use(kind, n)) error_throw_ex(kError, "Already programmed");
     char filename[STRINGSIZE], path[STRINGSIZE], parent[STRINGSIZE];
     ON_FAILURE_ERROR(parse_filename(argv[2], filename, sizeof(filename)));
+    if (slot_running_of(kind) == n) error_throw_ex(kError, "$ slot % holds the running program", kind->name, n);
+    if (!overwrite && slot_in_use(kind, n)) error_throw_ex(kError, "Already programmed");
     if (!path_exists(filename) && !strrchr(filename, '.')) {
         ON_FAILURE_ERROR(cstring_cat(filename, ".bas", sizeof(filename)));
     }

@@ -63,7 +63,6 @@ void fun_bin2str(void) {
     getargs(&ep, 5, DELIM_COMMA);
     if (!(argc == 3 || argc == 5)) ERROR_SYNTAX;
     if (argc == 5 && !(checkstring(argv[4], "BIG"))) ERROR_SYNTAX;
-    sret = GetTempMemory(STRINGSIZE);
     if (checkstring(argv[0], "DOUBLE")) {
         len = 8;
         map.d = (double)getnumber(argv[2]);
@@ -106,6 +105,7 @@ void fun_bin2str(void) {
             ERROR_SYNTAX;
     }
 
+    sret = GetTempMemory(STRINGSIZE);  // after the arguments: a FUNCTION in one sets it too
     for (j = 0; j < len; j++) sret[j] = map.c[j];
 
     if (argc == 5) {  // big endian so swap byte order

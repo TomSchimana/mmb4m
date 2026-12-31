@@ -86,10 +86,10 @@ void fun_field(void) {
     int fnbr, i, j, k, len;
     getargs(&ep, 7, DELIM_COMMA);
     if (!(argc == 3 || argc == 5 || argc == 7)) ERROR_SYNTAX;
-    p = getstring(argv[0]);                // the string containing the fields
+    p = getstring_kept(argv, argc, 0);     // the string containing the fields
     fnbr = getint(argv[2], 1, MAXSTRLEN);  // field nbr to return
     if (argc > 3 && *argv[4])
-        delims = getstring(argv[4]);             // delimiters for fields
+        delims = getstring_kept(argv, argc, 4);  // delimiters for fields
     if (argc == 7) quotes = getstring(argv[6]);  // delimiters for quoted text
     sret = GetTempStrMemory();  // this will last for the life of the command
     targ = T_STR;

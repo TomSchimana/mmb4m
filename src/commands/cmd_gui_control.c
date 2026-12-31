@@ -88,6 +88,13 @@ static void next_number(Args *args, MMFLOAT *number) {
     if (arg) *number = getnumber(arg);
 }
 
+/** As next_number() into the control's own number; without one it gets the default. */
+static void next_default(Args *args, MMFLOAT *number, MMFLOAT *standard) {
+    *number = *standard;
+    next_number(args, number);
+    *standard = *number;
+}
+
 /** A control's number, with or without a '#'. */
 static int control_number(char *arg) {
     if (*arg == '#') arg++;
@@ -197,15 +204,12 @@ static void parse_place(Args *args, const MmSurface *screen, GuiControl *c) {
 }
 
 static void parse_gauge(Args *args, GuiControl *c) {
-    next_number(args, &gui_defaults.min);
-    next_number(args, &gui_defaults.max);
-    c->min = gui_defaults.min;
-    c->max = gui_defaults.max;
+    next_default(args, &c->min, &gui_defaults.min);
+    next_default(args, &c->max, &gui_defaults.max);
     if (c->bcolour < 0) c->bcolour = graphics_bcolour;
     GuiGauge *g = &c->gauge;
     if (c->type == kGuiGauge) {
-        next_number(args, &gui_defaults.inc);  // the decimals shown
-        c->inc = gui_defaults.inc;
+        next_default(args, &c->inc, &gui_defaults.inc);  // the decimals shown
         if (args->next < args->argc) {
             char *arg = next_arg(args);
             snprintf(gui_defaults.units, GUI_UNITS_SIZE, "%s", arg ? getCstring(arg) : "");
@@ -290,12 +294,9 @@ static void gui_create(GuiType type, const char *p) {
     }
 
     if (type == kGuiSpinbox) {
-        next_number(&args, &gui_defaults.inc);
-        next_number(&args, &gui_defaults.min);
-        next_number(&args, &gui_defaults.max);
-        c->inc = gui_defaults.inc;
-        c->min = gui_defaults.min;
-        c->max = gui_defaults.max;
+        next_default(&args, &c->inc, &gui_defaults.inc);
+        next_default(&args, &c->min, &gui_defaults.min);
+        next_default(&args, &c->max, &gui_defaults.max);
         c->value = c->min > 0 ? c->min : c->max < 0 ? c->max : 0;
     } else if (type == kGuiListbox) {
         char *arg = next_arg(&args);
@@ -313,6 +314,7 @@ static void gui_create(GuiType type, const char *p) {
     }
     if (args.next < argc) ERROR_ARGUMENT_COUNT;
     gui_start();  // again: MODE in an argument has ended the GUI
+    if (gui_control(n)) error_throw_ex(kError, "GUI reference number #% is in use", n);
     ON_FAILURE_ERROR(gui_add(n, c));
     if (is_caption) gui_cursor_behind(n);
 }

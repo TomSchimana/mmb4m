@@ -115,6 +115,7 @@ void fun_dir(void) {
     static int file_type = -1;
     static char pp[32];
     getargs(&ep, 3, DELIM_COMMA);
+    int wanted = file_type;
 
     switch (argc) {
         case 0:
@@ -128,16 +129,16 @@ void fun_dir(void) {
             break;
 
         case 1:
-            file_type = kFileTypeRegularFile;
+            wanted = kFileTypeRegularFile;
             break;
 
         case 3:
             if (checkstring(argv[2], "DIR")) {
-                file_type = kFileTypeDirectory;
+                wanted = kFileTypeDirectory;
             } else if (checkstring(argv[2], "FILE")) {
-                file_type = kFileTypeRegularFile;
+                wanted = kFileTypeRegularFile;
             } else if (checkstring(argv[2], "ALL")) {
-                file_type = -1;
+                wanted = -1;
             } else {
                 ERROR_INVALID_FLAG_SPECIFICATION;
                 return;
@@ -151,11 +152,13 @@ void fun_dir(void) {
 
     if (argc != 0) {
         // This must be the first call eg:  DIR$("*.*", FILE)
-        if (dp) file_closedir(dp);
-        dp = NULL;
-
         char *path = GetTempStrMemory();
         ON_FAILURE_ERROR(parse_filename(argv[0], path, STRINGSIZE));
+
+        // The listing before it ends here: a FUNCTION in the name may have begun one too.
+        if (dp) file_closedir(dp);
+        dp = NULL;
+        file_type = wanted;
         ON_FAILURE_ERROR(file_basename(path, pp, sizeof(pp)));
         char dirname[PATH_MAX] = { '\0' };
         ON_FAILURE_ERROR(file_dirname(path, dirname, sizeof(dirname)));

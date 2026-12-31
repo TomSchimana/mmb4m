@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 void cmd_clear(void) {
     thread_none();
     checkend(cmdline);
+    if (calls_live()) error_throw_legacy("Invalid in a subroutine");  // as on the PicoMite and the CMM2
     ClearVars(0);
     math_pid_check();
 }

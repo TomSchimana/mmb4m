@@ -57,6 +57,7 @@ static void longstring_append(const char *tp) {
     int i, j, nbr;
     getargs(&tp, 3, DELIM_COMMA);
     if (argc != 3) ERROR_ARGUMENT_COUNT;
+    p = getstring(argv[2]);  // first: a FUNCTION in it can change the long string
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -68,7 +69,6 @@ static void longstring_append(const char *tp) {
         q += dest[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
-    p = getstring(argv[2]);
     nbr = i = *p++;
     if (j * 8 < dest[0] + i) ERROR_INTEGER_ARRAY_TOO_SMALL;
     while (i--) *q++ = *p++;
@@ -105,7 +105,6 @@ static void longstring_copy(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
-        dest[0] = 0;
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
@@ -140,11 +139,12 @@ static void longstring_concat(const char *tp) {
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
         ERROR_ON_LONGSTRING_LENGTH(dest);
-        d = dest[0];
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
     ptr2 = findvar(argv[2], V_FIND | V_EMPTY_OK);
+    d = dest[0];  // now: a FUNCTION in the source's index can have changed it
+    if (d < 0 || d > j * 8) error_throw_ex(kError, "Invalid long string");
     ERROR_ON_LONGSTRING_ELEMENT(ptr2);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
@@ -192,6 +192,7 @@ static void longstring_left(const char *tp) {
     int i, j, nbr;
     getargs(&tp, 5, DELIM_COMMA);
     if (argc != 5) ERROR_ARGUMENT_COUNT;
+    nbr = i = getint(argv[4], 0, 0x7FFFFFFF);  // first, as above; fixed in PicoMite 8d44510
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -210,7 +211,6 @@ static void longstring_left(const char *tp) {
         ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
-    nbr = i = getint(argv[4], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
     if (nbr > src[0]) nbr = i = src[0];
     if (j * 8 < i) ERROR_DST_ARRAY_TOO_SMALL;
     while (i--) *q++ = *p++;
@@ -228,6 +228,7 @@ static void longstring_load(const char *tp) {
     // fixed in PicoMite 8d44510
     // A count is 0 to 2147483647: a negative one ran while (i--) away.
     int64_t nbr = getint(argv[2], 0, 0x7FFFFFFF);
+    p = getstring(argv[4]);  // before the array is emptied: the text can be made from it
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -238,7 +239,6 @@ static void longstring_load(const char *tp) {
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);
-    p = getstring(argv[4]);
     if (nbr > *p) nbr = *p;
     // fixed in PicoMite 8d44510
     // Copy the count cut to the string's length, not the one given.
@@ -256,9 +256,12 @@ static void longstring_mid(const char *tp) {
     int64_t *dest = NULL, *src = NULL;
     char *p = NULL;
     char *q = NULL;
-    int i, j, nbr, start;
+    int i, j, nbr;
     getargs(&tp, 7, DELIM_COMMA);
     if (argc != 7) ERROR_ARGUMENT_COUNT;
+    // first, as above
+    const int64_t start = getinteger(argv[4]);
+    nbr = getint(argv[6], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -277,8 +280,7 @@ static void longstring_mid(const char *tp) {
         ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
-    start = getint(argv[4], 1, src[0]);
-    nbr = getint(argv[6], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
+    int_check(start, 1, src[0]);
     p += start - 1;
     if (nbr > src[0] - start + 1) {  // nbr + start could overflow
         nbr = src[0] - start + 1;
@@ -353,9 +355,11 @@ static void longstring_replace(const char *tp) {
     int64_t *dest = NULL;
     char *p = NULL;
     char *q = NULL;
-    int i, nbr;
+    int i;
     getargs(&tp, 5, DELIM_COMMA);
     if (argc != 5) ERROR_ARGUMENT_COUNT;
+    p = getstring_kept(argv, argc, 2);  // first, as above
+    const int64_t start = getinteger(argv[4]);
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -365,9 +369,8 @@ static void longstring_replace(const char *tp) {
         ERROR_ON_LONGSTRING_LENGTH(dest);
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
-    p = getstring(argv[2]);
-    nbr = getint(argv[4], 1, dest[0] - *p + 1);
-    q += nbr - 1;
+    int_check(start, 1, dest[0] - *p + 1);
+    q += start - 1;
     i = *p++;
     while (i--) *q++ = *p++;
 }
@@ -400,6 +403,7 @@ static void longstring_right(const char *tp) {
     int i, j, nbr;
     getargs(&tp, 5, DELIM_COMMA);
     if (argc != 5) ERROR_ARGUMENT_COUNT;
+    nbr = i = getint(argv[4], 0, 0x7FFFFFFF);  // first, as above; fixed in PicoMite 8d44510
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -418,7 +422,6 @@ static void longstring_right(const char *tp) {
         ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
-    nbr = i = getint(argv[4], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
     if (nbr > src[0]) {
         nbr = i = src[0];
     } else
@@ -455,11 +458,11 @@ void longstring_setbyte(const char *tp) {
 void longstring_trim(const char *tp) {
     void *ptr1 = NULL;
     int64_t *dest = NULL;
-    uint32_t trim;
     char *p, *q = NULL;
     int i;
     getargs(&tp, 3, DELIM_COMMA);
     if (argc != 3) ERROR_ARGUMENT_COUNT;
+    const int64_t trim = getinteger(argv[2]);  // first, as above
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -470,7 +473,7 @@ void longstring_trim(const char *tp) {
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     // fixed in PicoMite ee680d4
-    trim = getint(argv[2], 0, dest[0]);  // 0 trims nothing, the length trims all
+    int_check(trim, 0, dest[0]);  // 0 trims nothing, the length trims all
     i = dest[0] - trim;
     p = q + trim;
     while (i--) *q++ = *p++;
@@ -524,10 +527,10 @@ static void cmd_longstring_aes128(const char *tp) {
     }
     int64_t *src = NULL, *dest = NULL;
     const int card2 = parseintegerarray(argv[2], &src, 2, 1, NULL, false);
+    const int card3 = parseintegerarray(argv[4], &dest, 3, 1, NULL, false);
     if (src[0] < 0 || src[0] > (int64_t) (card2 - 1) * 8) error_throw_ex(kError, "Invalid long string");
     if (src[0] % 16) error_throw_ex(kError, "input must be multiple of 16 elements long");
     if (src[0] < -ivadd) error_throw_ex(kError, "input must be at least 16 elements long");
-    const int card3 = parseintegerarray(argv[4], &dest, 3, 1, NULL, false);
     if ((card3 - 1) * 8 < src[0] + ivadd) error_throw_ex(kError, "Output array too small");
     const char *in = (const char *) &src[1];
     char *out = (char *) &dest[1];

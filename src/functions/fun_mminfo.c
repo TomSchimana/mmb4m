@@ -227,16 +227,12 @@ static void mminfo_errmsg(const char *p) {
     getargs(&p, 1, DELIM_COMMA);
     if (argc > 1) ERROR_ARGUMENT_COUNT;
 
+    // Before the results are set: the argument's evaluation sets them too.
+    const char *text = argc == 0 ? error_message_text() : mmresult_to_default_string((MmResult) getinteger(argv[0]));
+
     g_string_rtn = GetTempStrMemory();
     g_rtn_type = T_STR;
-
-    if (argc == 0) {
-        strcpy(g_string_rtn, error_message_text());
-    } else {
-        MmResult result = (MmResult) getinteger(argv[0]);
-        strcpy(g_string_rtn, mmresult_to_default_string(result));
-    }
-
+    strcpy(g_string_rtn, text);
     CtoM(g_string_rtn);
 }
 

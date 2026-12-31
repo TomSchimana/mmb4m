@@ -276,6 +276,22 @@ void ClearSpecificTempMemory(void *addr) {
     }
 }
 
+void ClearTempFrom(int index) {
+    while (StrTmpIndex > index && StrTmpLocalIndex[StrTmpIndex - 1] >= LocalIndex) {
+        ClearSpecificTempMemory(StrTmp[StrTmpIndex - 1]);
+    }
+}
+
+// fixed in PicoMite 4f2fb43
+void ClearTempValue(void *value) {
+    for (int i = StrTmpIndex - 1; i >= 0 && StrTmpLocalIndex[i] >= LocalIndex; i--) {
+        if (StrTmp[i] == value) {
+            ClearSpecificTempMemory(value);
+            return;
+        }
+    }
+}
+
 void FreeMemory(void *addr) {
     assert(memory_initialised);
     int bits;

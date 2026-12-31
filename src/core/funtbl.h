@@ -45,6 +45,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(MMB4L_FUNTBL_H)
 #define MMB4L_FUNTBL_H
 
+#include <stdbool.h>
+
 #include "../Configuration.h"
 #include "../common/hash.h"
 #include "../common/mmresult.h"
@@ -83,6 +85,9 @@ extern FunHashValue funtbl_hashmap[FUN_HASHMAP_SIZE];
  * @brief  The number of declared functions (entries in 'funtbl').
  */
 extern size_t funtbl_count;
+
+/** Has the program a FUNCTION? */
+extern bool funtbl_has_function;
 
 /**
  * @brief  Adds an entry to the functions table.

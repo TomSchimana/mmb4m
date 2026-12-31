@@ -61,18 +61,25 @@ static void cursor_screen_size(const MmSurface *screen, int *width, int *height)
 
 /** ON [shape [, x, y [, colour]]] */
 static MmResult cursor_on(const char *p) {
-    const MmSurface *screen = mouse_write_screen();
-    if (!screen) return kGraphicsInvalidWriteSurface;
-    int width, height;
-    cursor_screen_size(screen, &width, &height);
     getargs(&p, 7, DELIM_COMMA);
     if (argc && argc != 1 && argc != 5 && argc != 7) return kSyntax;
     const int shape = has_arg(0)
             ? getint(argv[0], 0, pointer_is_loaded() ? POINTER_LOADED : POINTER_CROSS)
             : pointer_shape();
-    const int x = argc >= 5 ? getint(argv[2], 0, width - 1) : width / 2;
-    const int y = argc >= 5 ? getint(argv[4], 0, height - 1) : height / 2;
-    if (argc == 7) pointer_colour(graphics_get_colour(argv[6], RGB_BLACK));
+    const MMINTEGER to_x = argc >= 5 ? getinteger(argv[2]) : 0, to_y = argc >= 5 ? getinteger(argv[4]) : 0;
+    const MmGraphicsColour colour = argc == 7 ? graphics_get_colour(argv[6], RGB_BLACK) : 0;
+    // The screen now: a FUNCTION in an argument can change it.
+    const MmSurface *screen = mouse_write_screen();
+    if (!screen) return kGraphicsInvalidWriteSurface;
+    int width, height;
+    cursor_screen_size(screen, &width, &height);
+    if (argc >= 5) {
+        int_check(to_x, 0, width - 1);
+        int_check(to_y, 0, height - 1);
+    }
+    const int x = argc >= 5 ? (int) to_x : width / 2;
+    const int y = argc >= 5 ? (int) to_y : height / 2;
+    if (argc == 7) pointer_colour(colour);
     pointer_on(shape, x, y);
     if (argc < 5) mouse_move_to(screen, x, y);  // a known place to start from
     return kOk;

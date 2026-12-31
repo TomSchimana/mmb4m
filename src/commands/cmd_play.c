@@ -259,12 +259,13 @@ static MmResult cmd_play_bbc_envelope(const char *p) {
 
 /** Attack, decay, sustain and release of PLAY SAMPLE. */
 static AudioEnvelope cmd_play_get_envelope(char **argv) {
-    return (AudioEnvelope){
-        .attack_ms = getint(argv[0], 0, 30000),
-        .decay_ms = getint(argv[2], 0, 30000),
-        .sustain = getint(argv[4], 0, 100),
-        .release_ms = getint(argv[6], 0, 30000),
-    };
+    // One after the other: C leaves the order open within a list.
+    AudioEnvelope envelope = { 0 };
+    envelope.attack_ms = getint(argv[0], 0, 30000);
+    envelope.decay_ms = getint(argv[2], 0, 30000);
+    envelope.sustain = getint(argv[4], 0, 100);
+    envelope.release_ms = getint(argv[6], 0, 30000);
+    return envelope;
 }
 
 /** PLAY SAMPLE left%(), right%(), freq, a, d, s, r [, freqR, aR, dR, sR, rR] [, interrupt] */
@@ -613,6 +614,8 @@ static bool tts_is_interrupt(const char *p) {
     if (FAILED(parse_name(&end, name))) return true;  // GetIntAddress() says what is wrong
     if (SUCCEEDED(funtbl_find(name, kLabel | kSub, &fun_idx))) return true;
     if (SUCCEEDED(funtbl_find(name, kFunction, &fun_idx))) return false;
+    skipspace(end);
+    if (strchr("$%!(", *end) && *end) return false;  // a variable, whose index is not run here
     return !findvar(p, V_FIND | V_NOFIND_NULL);
 }
 

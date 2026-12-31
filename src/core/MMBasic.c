@@ -69,6 +69,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "compile.h"
 #include "commandtbl.h"
 #include "funtbl.h"
+#include "maths.h"
 #include "tokentbl.h"
 #include "vartbl.h"
 #include "../commands/cmd_frame.h"
@@ -143,7 +144,8 @@ SDL_atomic_t MMAbort;  // Accessed by main + keybuf threads
 MmBasicState mmb_state = { .exiting = false, .exit_code = EX_OK };
 
 int VarIndex;                                                       // Global set by findvar after a variable has been created or found
-bool undeclared_is_zero;                                            // in an {expression} of a page
+uint8_t in_page = 0;                                                // is an {expression} of a page being worked out
+const PageExpression *page_expression = NULL;
 int LocalIndex;                                                     // used to track the level of local variables
                                                                     // require extra byte to store optional type suffix
 char CurrentSubFunName[MAXVARLEN + 2];                              // the name of the current sub or fun
@@ -266,13 +268,21 @@ __attribute__((noinline)) static void drop_calls(int level) {
     while (gosubindex > 0 && levelstack[gosubindex - 1] > level) gosubindex--;
 }
 
+static int runtime_count = 0;                                       // the programs begun, see ClearRuntime()
+
 DIAGNOSTIC_IGNORE_CLOBBERED
 void ExecuteProgram(const char *p) {
     // LOG_FN_ENTRY("p=%p", p);
 
     int i;
     int SaveLocalIndex = 0;
-    bool SaveUndeclared = false;
+    // As they are for every statement here: a PRINT that is going on has a FUNCTION in it, TAB() counts in its file and
+    // @(x, y, mode) holds to its end.
+    const int SavePrintFnbr = streamio_print_fnbr, SavePrintMode = display_print_mode_now;
+    const uint8_t SaveInPage = in_page;
+    const PageExpression *SavePage = page_expression;
+    const int SaveRuntime = runtime_count;
+    const char *SaveLinePtr = NULL;
     int MyDepth = ++ExecDepth;
     jmp_buf SaveErrNext;                                            // we call ExecuteProgram() recursively so we need
     memcpy(SaveErrNext, ErrNext, sizeof(jmp_buf));                  // to store/restore old jump buffer between calls
@@ -366,7 +376,7 @@ void ExecuteProgram(const char *p) {
             }
             if(*p && *p != '\'') {                                  // ignore a comment line
                 SaveLocalIndex = LocalIndex;                        // save this if we need to cleanup after an error
-                SaveUndeclared = undeclared_is_zero;
+                SaveLinePtr = CurrentLinePtr;                       // READ leaves it at the DATA
 
 #if defined(__APPLE__)
                 // macOS's setjmp() also saves the signal mask, with two system
@@ -397,7 +407,13 @@ void ExecuteProgram(const char *p) {
                     }
                 } else {
                     drop_calls(SaveLocalIndex);                     // restore so that we can clean up any memory leaks
-                    undeclared_is_zero = SaveUndeclared;
+                    CurrentLinePtr = SaveLinePtr;
+                    // Not after a RUN in a FUNCTION: what called it is over.
+                    const bool same = SaveRuntime == runtime_count;
+                    in_page = same ? SaveInPage : 0;
+                    page_expression = same ? SavePage : NULL;
+                    streamio_print_fnbr = same ? SavePrintFnbr : 0;
+                    (void) display_print_mode(same ? SavePrintMode : 0);
                     ExecDepth = MyDepth;                            // the error may have come from a deeper call
                     struct_write_back_discard(MyDepth);
                     ClearTempMemory();
@@ -652,6 +668,156 @@ bool IsLoopOfCaller(int level, const char *start, const char *end) {
     return false;
 }
 
+void loops_end(const void *memory, size_t bytes) {
+    const char *from = (const char *) memory;
+    int kept = 0;
+    for (int i = 0; i < forindex; i++) {
+        struct s_forstack loop = forstack[i];
+        if ((const char *) loop.var >= from && (const char *) loop.var < from + bytes) {
+            loop.var = NULL;
+            // One that a GOTO left goes when the same FOR is ended again, so that they do not fill the table.
+            for (int k = 0; k < kept; k++) {
+                if (!forstack[k].var && forstack[k].forptr == loop.forptr && forstack[k].level == loop.level) {
+                    memmove(&forstack[k], &forstack[k + 1], (size_t) (--kept - k) * sizeof(loop));
+                    break;
+                }
+            }
+        }
+        forstack[kept++] = loop;
+    }
+    forindex = kept;
+}
+
+static int over_calls = 0, over_level = 0;
+
+void calls_are_over(bool over) {
+    over_calls = over ? gosubindex : 0;
+    over_level = over ? LocalIndex : 0;
+}
+
+bool calls_live(void) {
+    return LocalIndex > over_level;
+}
+
+/** Is a global variable in the text from p to the end of the line, or with commands false of the statement? */
+static bool text_uses(const char *p, const char *variable, bool commands) {
+    bool command = commands;  // what comes next is one
+    for (;;) {
+        skipspace(p);
+        if (*p == 0) {
+            if (!commands || p[1] == 0 || p[1] == T_NEWLINE) return false;
+            p++;
+            command = true;
+        } else if (*p == '\'') {
+            p += strlen(p);
+        } else if ((unsigned char) *p >= C_BASETOKEN) {
+            if (command) {
+                const CommandToken token = commandtbl_decode(p);
+                // The text EXECUTE runs is not seen here, nor the READ that takes a value from a DATA line.
+                if (token == cmdDATA || commandfunction(token) == cmd_execute) return true;
+                if (token == cmdLOOP || token == cmdWEND) {  // the test may stand at the DO
+                    for (int i = doindex - 1; i >= 0; i--) {
+                        if (dostack[i].loopptr != p) continue;
+                        if (dostack[i].evalptr && text_uses(dostack[i].evalptr, variable, false)) return true;
+                        break;
+                    }
+                }
+                command = false;
+                p += sizeof(CommandToken);
+            } else {
+                const FunctionToken token = tokentbl_read(&p);
+                if ((tokentype(token) & T_FUN) && tokenfunction(token) == fun_eval) return true;
+                command = token == tokenTHEN || token == tokenELSE;
+            }
+        } else if (*p == '"') {
+            p = strchr(p + 1, '"');
+            if (!p) return true;
+            p++;
+            command = false;
+        } else if (isnamestart(*p)) {
+            const char *name = p;
+            while (isnamechar(*p)) p++;
+            // A member of a structure is behind its name and a dot.
+            const size_t length = strnlen(variable, MAXVARLEN);
+            if ((size_t) (p - name) >= length && strncasecmp(name, variable, length) == 0
+                    && ((size_t) (p - name) == length || name[length] == '.' || length == MAXVARLEN)) return true;
+            command = false;
+        } else {
+            p++;
+            command = false;
+        }
+    }
+}
+
+/** Is the name that of a local variable, at this level? */
+static bool is_local_name(const char *name, int level) {
+    for (int i = 0; level > 0 && i < varcnt; i++) {
+        if (vartbl[i].type != T_NOTYPE && vartbl_level(&vartbl[i]) == level
+                && strncasecmp(vartbl[i].name, name, MAXVARLEN) == 0) return true;
+    }
+    return false;
+}
+
+void erase_in_function(int var_idx) {
+    const char *name = vartbl[var_idx].name;
+    for (const PageExpression *e = page_expression; e; e = e->outer) {
+        if (text_uses(e->text, name, false)) error_throw_legacy("Invalid in a function");
+    }
+    for (int i = over_calls; i < gosubindex; i++) {
+        if (gosubstack[i]) continue;  // not a FUNCTION
+        const char *line = errorstack[i];
+        // At the prompt the line has gone. After a jump the place is somewhere in the line.
+        bool uses = !line || line < ProgMemory || line >= ProgMemory + PROG_FLASH_SIZE;
+        if (!uses) {
+            if (*line != T_NEWLINE) line = error_line_start(line);
+            if (*line == T_NEWLINE) line++;
+            if (*line == T_LINENBR) line += 3;
+            skipspace(line);
+            if (*line == T_LABEL) line += (unsigned char) line[1] + 2;
+            uses = text_uses(line, name, true) && !is_local_name(name, levelstack[i] - 1);
+        }
+        if (uses) error_throw_legacy("Invalid in a function");
+    }
+}
+
+/** Has a SUB whose locals are above this level been given the variable, or a part of it, as an argument? */
+static bool variable_is_argument(int var_idx, int level, int to_level) {
+    const struct s_vartbl *var = &vartbl[var_idx];
+    const char *data = (const char *) &var->val;
+    size_t bytes = sizeof(var->val);
+    if (var->dims[0] != 0 || (var->type & (T_STR | T_STRUCT))) {
+        data = var->val.s;
+        bytes = redim_bytes(var);
+    }
+    for (int i = 0; i < varcnt; i++) {
+        if (!(vartbl[i].type & T_PTR) || vartbl_level(&vartbl[i]) <= level || vartbl_level(&vartbl[i]) > to_level) continue;
+        if (vartbl[i].val.s >= data && vartbl[i].val.s < data + bytes) return true;
+    }
+    return false;
+}
+
+bool static_is_live(int var_idx) {
+    return vartbl[var_idx].owner != 0 && variable_is_argument(var_idx, over_level, LocalIndex);
+}
+
+void erase_check(int var_idx) {
+    erase_in_function(var_idx);
+    if (variable_is_argument(var_idx, over_level, LocalIndex)) {
+        char name[MAXVARLEN + 1] = { 0 };
+        memcpy(name, vartbl[var_idx].name, MAXVARLEN);
+        error_throw_legacy("$ is in use by a subroutine", name);
+    }
+    // Typed at the prompt: the SUB that a break left cannot go on.
+    if (ContinuePoint && variable_is_argument(var_idx, 0, INT_MAX)) ContinuePoint = NULL;
+}
+
+void variable_loops_end(int var_idx) {
+    if (forindex == 0) return;
+    const struct s_vartbl *var = &vartbl[var_idx];
+    loops_end(&var->val, sizeof(var->val));
+    if (!(var->type & T_PTR) && (var->dims[0] > 0 || (var->type & (T_STR | T_STRUCT)))) loops_end(var->val.s, redim_bytes(var));
+}
+
 void DefinedSubFunSaveState(DefinedSubFunState *state) {
     state->line_ptr = CurrentLinePtr;
     state->nextstmt = nextstmt;
@@ -717,6 +883,15 @@ static __attribute__((noinline, cold)) bool index_in_part(const struct s_vartbl 
     return vartbl_in_part(var, i, offset);
 }
 
+/** Is this argument, a name to its end, a() with nothing in the brackets? */
+bool is_whole_array(const char *arg) {
+    const char *end = arg + strlen(arg);
+    while (end > arg && end[-1] == ' ') end--;
+    if (end == arg || *--end != ')') return false;
+    while (end > arg && end[-1] == ' ') end--;
+    return end > arg && end[-1] == '(';
+}
+
 // This function is responsible for executing a defined subroutine or function.
 // As these two are similar they are processed in the one lump of code.
 //
@@ -768,7 +943,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
         if(!isfun) error("Type specification");
         tp++;
     }
-    if(toupper(*(p-1)) != toupper(*(tp-1))) error("Inconsistent type suffix");
+    if(p[-1] != tp[-1] && toupper(p[-1]) != toupper(tp[-1])) error("Inconsistent type suffix");
 
     // if this is a function we check to find if the function's type has been specified with AS <type> and save it
     CurrentLinePtr = SubLinePtr;                                    // report errors at the definition
@@ -914,7 +1089,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     for (int i = 0; i < args->c2; i += 2) {
         args->convention[i] = kParamConventionDefault;
         skipspace(args->v2[i]);
-        if (toupper(*args->v2[i]) != 'B' || toupper(*(args->v2[i]+1)) != 'Y') continue;
+        if ((args->v2[i][0] | 0x20) != 'b' || (args->v2[i][1] | 0x20) != 'y') continue;
         if ((checkstring(args->v2[i] + 2, "VAL")) != NULL) {        // if BYVAL
             args->v2[i] += 5;                                       // skip to the variable start
             args->convention[i] = kParamConventionByVal;
@@ -966,8 +1141,21 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
                     if ((args->type[i] & T_PTR) == 0) error("Variable required for BYREF");
                     break;
                 case kParamConventionByVal:
-                    if (args->type[i] & T_STRUCT) args->type[i] &= ~T_PTR;  // copied below
-                    else args->type[i] = 0; // Remove any pointer flag in the caller.
+                    if (args->type[i] & T_STRUCT) {
+                        args->type[i] &= ~T_PTR;                    // copied below
+                    } else if ((args->type[i] & T_PTR) && !is_whole_array(args->v1[i])) {
+                        // Its value is here. Evaluating it again would work out an element's index a second time.
+                        const char *data = args->val[i].s;
+                        args->type[i] = TypeMask(args->type[i]);
+                        if (args->type[i] & T_STR) {
+                            args->val[i].s = GetTempStrMemory();
+                            Mstrcpy(args->val[i].s, data);
+                        } else {
+                            args->val[i].i = *(const MMINTEGER *) data;  // or the float's bits
+                        }
+                    } else {
+                        args->type[i] = 0; // Remove any pointer flag in the caller.
+                    }
                     break;
                 default:
                     // Do nothing.
@@ -1051,12 +1239,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
             if (vartbl[VarIndex].dims[0] == 0 && args->var[i]->dims[0] != 0
                     && args->val[i].s == args->var[i]->val.s) {
                 // The whole array for one structure, unless it is written as its first element.
-                const char *end = args->v1[i] + strlen(args->v1[i]);
-                while (end > args->v1[i] && end[-1] == ' ') end--;
-                if (end > args->v1[i] && *--end == ')') {
-                    while (end > args->v1[i] && end[-1] == ' ') end--;
-                    if (end > args->v1[i] && end[-1] == '(') error("Expected a structure variable");
-                }
+                if (is_whole_array(args->v1[i])) error("Expected a structure variable");
             }
         }
 
@@ -1199,7 +1382,10 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     skipelement(p);                                                 // point to the body of the function
 
     error_clear_callback();
+    const uint8_t page = in_page;
+    if (page) in_page = IN_PAGE_ANSWERED;                           // the names here are the program's
     ExecuteProgram(p);                                              // execute the function's code
+    if (page) in_page = page;
     if (mmb_profiling) profile_sub_leave(gosubindex);
 
     mmb_regex_pattern = regex_pattern;
@@ -1790,6 +1976,11 @@ MMINTEGER getinteger(const char *p) {
 // this will correctly round the number if it is a fraction of an integer
 MMINTEGER getint(const char *p, MMINTEGER min, MMINTEGER max) {
     MMINTEGER i = getinteger(p);
+    int_check(i, min, max);
+    return i;
+}
+
+void int_check(MMINTEGER i, MMINTEGER min, MMINTEGER max) {
     if (i < min || i > max) {
         // fixed in PicoMite 6aa8870
         // '%' in error() takes an int, so the 64-bit values are printed here.
@@ -1797,7 +1988,6 @@ MMINTEGER getint(const char *p, MMINTEGER min, MMINTEGER max) {
         sprintf(buf, "%" PRId64 " is invalid (valid is %" PRId64 " to %" PRId64 ")", i, min, max);
         error("$", buf);
     }
-    return i;
 }
 
 
@@ -1815,6 +2005,22 @@ char *getstring(const char *p) {
 
 
 
+char *string_to_change(const char *p, int *size, const char *not_a_string) {
+    char *s = findvar(p, V_NOFIND_ERR);
+    if (vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
+    if (!(vartbl[VarIndex].type & T_STR)) error(not_a_string);
+    *size = vartbl[VarIndex].size;
+    const char *end = skipvar(p, true);
+    skipspace(end);
+    if (!*end) return s;
+    *size = MAXSTRLEN;
+    char *copy = GetTempStrMemory();
+    Mstrcpy(copy, getstring(p));
+    return copy;
+}
+
+
+
 // evaluate an expression to get a string using the C style for a string
 // as against the MMBasic style returned by getstring()
 char *getCstring(const char *p) {
@@ -1826,6 +2032,134 @@ char *getCstring(const char *p) {
     }
     MtoC(tp);                                                       // convert to a C style string
     return tp;
+}
+
+bool calls_function(const char *p, FunctionToken o) {
+    if (!funtbl_has_function) return false;
+    int depth = 0;
+    bool value = false;                                             // one has been met, so an operator is not a sign
+    while (*p && *p != '\'') {
+        if (*p == ' ') {
+            p++;
+        } else if (*p >= C_BASETOKEN) {
+            const FunctionToken token = tokentbl_peek(p);
+            const int type = tokentype(token);
+            if (type & T_FUN) {                                     // the token has the opening bracket
+                if (tokenfunction(token) == fun_call || tokenfunction(token) == fun_eval) return true;
+                depth++;
+            } else if (depth == 0 && o != E_END) {
+                if ((type & T_OPER) && value && tokenprecedence(o) <= tokenprecedence(token)) return false;
+                if (!(type & (T_OPER | T_FNA))) return false;       // THEN, TO ...
+            }
+            value = !(type & T_OPER);
+            p += tokensize(token);
+        } else if (*p == '"') {
+            p = strchr(p + 1, '"');
+            if (!p) return false;
+            p++;
+            value = true;
+        } else if (isnamestart(*p)) {
+            const char *after = p;
+            while (isnamechar(*after)) after++;
+            if (*after == '$' || *after == '%' || *after == '!') after++;
+            if (*after == '(') {
+                char name[MAXVARLEN + 1];
+                int index = -1;
+                if (SUCCEEDED(parse_name(&p, name)) && SUCCEEDED(funtbl_find(name, kFunction, &index))) return true;
+            }
+            p = after;
+            value = true;
+        } else {
+            if (*p == '(') depth++;
+            else if (*p == ')' && depth-- == 0) return false;
+            else if (*p == ',' && depth == 0 && o != E_END) return false;
+            p++;
+            value = true;
+        }
+    }
+    return false;
+}
+
+/** string_kept() for an expression with a bracket in it. Out of doexpr(), which is slower with it inside. */
+void *findvar_type(const char *arg, int action) {
+    if (!calls_function(arg, E_END)) return findvar(arg, action);
+    // Each index becomes the base: s(f(1, 2), i).v() is s(0, 0).v().
+    char *copy = (char *) GetTempMemory(strlen(arg) + 1);
+    char *to = copy;
+    int depth = 0;
+    bool first = false;                                             // of an index: the base is written once
+    for (const char *p = arg; *p; ) {
+        if (depth == 0) {
+            if (*p >= C_BASETOKEN) break;                           // beyond the variable
+            if (*p == '(') {
+                depth = 1;
+                first = true;
+            }
+            *to++ = *p++;
+        } else if (*p >= C_BASETOKEN) {
+            const FunctionToken token = tokentbl_peek(p);
+            if (tokentype(token) & T_FUN) depth++;                  // the token has the opening bracket
+            p += tokensize(token);
+            if (first) *to++ = '0' + mmb_options.base;
+            first = false;
+        } else if (*p == '"') {
+            const char *end = strchr(p + 1, '"');
+            p = end ? end + 1 : p + strlen(p);
+        } else {
+            if (*p == '(') depth++;
+            if ((*p == ')' && --depth == 0) || (*p == ',' && depth == 1)) {
+                first = *p == ',';
+                *to++ = *p++;
+                continue;
+            }
+            if (*p != ' ' && first) {
+                *to++ = '0' + mmb_options.base;
+                first = false;
+            }
+            p++;
+        }
+    }
+    *to = '\0';
+    return findvar(copy, action);
+}
+
+static __attribute__((noinline)) char *string_copied(char *s, const char *p, FunctionToken o) {
+    // The last temporary string made here is no variable's.
+    if (StrTmpIndex > 0 && s == StrTmp[StrTmpIndex - 1] && StrTmpLocalIndex[StrTmpIndex - 1] >= LocalIndex) return s;
+    if (!calls_function(p, o)) return s;
+    char *copy = GetTempStrMemory();                                // this will last for the life of the command
+    Mstrcpy(copy, s);
+    return copy;
+}
+
+char *string_kept(char *s, const char *p, FunctionToken o) {
+    if (!funtbl_has_function) return s;
+    // Most operands have no bracket before they end.
+    bool value = false;
+    for (const char *q = p; *q; q++) {
+        if (*q == '(') return string_copied(s, p, o);
+        if (*q >= C_BASETOKEN) {
+            if (value && o != E_END) {
+                const FunctionToken token = tokentbl_peek(q);
+                if (!(tokentype(token) & T_OPER) || tokenprecedence(o) <= tokenprecedence(token)) return s;
+            }
+            return string_copied(s, p, o);
+        }
+        if (o != E_END && (*q == ',' || *q == ')')) return s;
+        if (*q == '"') {
+            q = strchr(q + 1, '"');
+            if (!q) return s;
+        }
+        if (*q != ' ') value = true;
+    }
+    return s;
+}
+
+char *argstring_kept(char *s, char **argv, int argc, int i) {
+    if (!funtbl_has_function) return s;
+    char *kept = s;
+    for (i += 2; i < argc && kept == s; i += 2) kept = string_kept(s, argv[i], E_END);
+    return kept;
 }
 
 /**
@@ -1895,6 +2229,7 @@ const char *doexpr(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, Functio
     sa1 = *sa;
     t1 = TypeMask(*ta);
     o1 = *oo;
+    if ((t1 & T_STR) && funtbl_has_function) sa1 = string_kept(sa1, p, o1);  // a FUNCTION in the right operand may change its variable
     p = getvalue(p, &fa2, &ia2, &sa2, &o2, &t2);
     while(1) {
         if(o2 == E_END || tokenprecedence(o1) <= tokenprecedence(o2)) {
@@ -2709,7 +3044,7 @@ void *findvar(const char *p, int action) {
         return NULL;
     }
     if (action & V_NOFIND_NULL) return NULL;
-    if (((mmb_options.explicit_type && !undeclared_is_zero) || dnbr != 0) && !(action & V_DIM_VAR)) {
+    if (((mmb_options.explicit_type && !(in_page & IN_PAGE_EXPRESSION)) || dnbr != 0) && !(action & V_DIM_VAR)) {
         if (dnbr != 0 && is_other_hardware(name, true)) ERROR_NOT_SUPPORTED_ON_PLATFORM;
         error("$ is not declared", name);
         return NULL;
@@ -3209,6 +3544,7 @@ void ClearStack(void) {
     doindex = 0;
     gosubindex = 0;
     LocalIndex = 0;
+    calls_are_over(false);
     TempMemoryIsChanged = true;                                     // signal that temporary memory should be checked
     cmd_read_clear_cache();
     interrupt_clear();
@@ -3234,7 +3570,12 @@ MmResult ClearRuntime(void) {
     ON_FAILURE_RETURN(gpio_term());
     ClearStack();
     mmb_options.explicit_type = false;
-    undeclared_is_zero = false;                                     // a RUN in a FUNCTION of a page
+    runtime_count++;
+    struct_write_back_count = 0;                                    // a RUN in a FUNCTION: its statement is over
+    in_page = 0;                                                    // a RUN in a FUNCTION of a page
+    page_expression = NULL;
+    streamio_print_fnbr = 0;                                        // or of a PRINT @(x, y, 2)
+    (void) display_print_mode(0);
     mmb_options.default_type = T_NBR;
     mmb_options.codepage = NULL;
     mmb_options.simulate = mmb_state.default_simulate;
@@ -3869,39 +4210,38 @@ void getargaddress(char *p, MMINTEGER **ip, MMFLOAT **fp, int *n) {
     unsigned char *ptr = NULL;
     *fp = NULL;
     *ip = NULL;
-    char pp[STRINGSIZE] = {0};
-    strcpy(pp, (char *)p);
+    const char *pp = p;  // it was copied into 256 bytes, and an argument can be longer
     // A user FUNCTION's call is an expression, like a literal: findvar()
     // would evaluate its arguments as indices (fixed in PicoMite 4848185).
     if (!isnamestart(pp[0]) || getargaddress_is_function(pp)) {  // found a literal
         *n = 1;
         return;
     }
+    // An element, a(i), or its member is a value: known by its text, so that the caller alone works its index out.
+    const char *q = pp;
+    while (isnamechar(*q)) q++;
+    if (*q == '%' || *q == '!' || *q == '$') q++;
+    skipspace(q);
+    if (*q == '(') {
+        q++;
+        skipspace(q);
+        if (*q != ')') {
+            *n = 1;
+            return;
+        }
+    }
     ptr = findvar(pp, V_FIND | V_EMPTY_OK | V_NOFIND_NULL);
     if (ptr && vartbl[VarIndex].type & (T_NBR | T_INT)) {
         if (vartbl[VarIndex].dims[0] <= 0) {  // simple variable
             *n = 1;
             return;
-        } else {  // array or array element
+        } else {  // array
             if (*n == 0)
                 *n = DimUpper(vartbl[VarIndex].dims[0]) + 1 - mmb_options.base;
             else
                 *n = (DimUpper(vartbl[VarIndex].dims[0]) + 1 - mmb_options.base) < *n
                          ? (DimUpper(vartbl[VarIndex].dims[0]) + 1 - mmb_options.base)
                          : *n;
-            skipspace(p);
-            do {
-                p++;
-            } while (isnamechar(*p));
-            if (*p == '!' || *p == '%') p++;
-            if (*p == '(') {
-                p++;
-                skipspace(p);
-                if (*p != ')') {  // array element
-                    *n = 1;
-                    return;
-                }
-            }
         }
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].type & T_NBR)

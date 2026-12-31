@@ -48,7 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 void fun_lcompare(void) {
     void *ptr1 = NULL;
     void *ptr2 = NULL;
-    int64_t *dest, *src;
+    int64_t *dest = NULL, *src = NULL;
     char *p = NULL;
     char *q = NULL;
     int d = 0, s = 0, found = 0;
@@ -60,10 +60,9 @@ void fun_lcompare(void) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
-        ERROR_ON_LONGSTRING_LENGTH(dest);
         q = (char *)&dest[1];
-        d = dest[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
+    const int64_t capacity = (int64_t) (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
     ptr2 = findvar(argv[2], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr2);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -74,6 +73,9 @@ void fun_lcompare(void) {
         p = (char *)&src[1];
         s = src[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
+    // Now: the second argument's index can call a FUNCTION that changes the first.
+    if (dest[0] < 0 || dest[0] > capacity) error_throw_ex(kError, "Invalid long string");
+    d = dest[0];
     while (!found) {
         if (d == 0 && s == 0) {
             found = 1;

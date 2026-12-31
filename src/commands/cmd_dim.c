@@ -82,6 +82,70 @@ static const char *SetValue(const char *p, int t, void *v, int size) {
     return p;
 }
 
+/**
+ * A declaration's text, name(bounds) LENGTH n, with the bounds and the length as numbers, each worked out here, once.
+ * findvar() reads them to see if the variable is there, again to make it, and a third time for a STATIC's local, and a
+ * FUNCTION in them was called each time. What findvar() has an error for is left to it. Only a string has a LENGTH.
+ */
+static const char *declaration_in_numbers(const char *arg, int type) {
+    const char *p = arg;
+    skipspace(p);
+    while (isnamechar(*p)) p++;
+    if (*p == '$') type = T_STR;
+    else if (*p == '%') type = T_INT;
+    else if (*p == '!') type = T_NBR;
+    if (isnameend(*p) && !isnamechar(*p)) p++;
+
+    const char *q = p;                                              // numbers already?
+    if (*q == '(') {
+        do q++; while (isdigit((unsigned char) *q) || *q == ' ' || *q == ',');
+        q = (*q == ')') ? q + 1 : NULL;
+    }
+    if (q) {
+        skipspace(q);
+        if (!*q || !(type & T_STR) || !(q = checkstring(q, "LENGTH"))) return arg;
+        while (isdigit((unsigned char) *q)) q++;
+        if (!*q) return arg;
+    }
+
+    char *out = GetTempMemory(STRINGSIZE * 2);                      // the text and at most MAXDIM + 1 numbers more
+    if (strlen(arg) >= STRINGSIZE) return arg;                      // cmd_dim() has the error
+    memcpy(out, arg, (size_t) (p - arg));
+    char *o = out + (p - arg);
+    if (*p == '(') {
+        int n = 0;
+        do {
+            MMFLOAT f = 0.0;
+            MMINTEGER i64 = 0;
+            char *s = NULL;
+            int t = T_NOTYPE;
+            p++;
+            skipspace(p);
+            if (n == MAXDIM || *p == ',' || *p == ')') return arg;
+            p = evaluate(p, &f, &i64, &s, &t, false);
+            if (t & T_STR) return arg;
+            if (t & T_NBR) i64 = FloatToInt32(f);
+            if (i64 < 0) return arg;                                // nor is a minus sign as text an operator
+            *o++ = n++ ? ',' : '(';
+            IntToStr(o, i64, 10);
+            o += strlen(o);
+            skipspace(p);
+        } while (*p == ',');
+        if (*p != ')') return arg;
+        p++;
+        *o++ = ')';
+    }
+    skipspace(p);
+    if ((type & T_STR) && (q = checkstring(p, "LENGTH"))) {
+        strcpy(o, " LENGTH ");
+        IntToStr(o + strlen(o), getint(q, 1, MAXSTRLEN), 10);
+    } else {
+        if (*p) *o++ = ' ';
+        strcpy(o, p);
+    }
+    return out;
+}
+
 // define a variable
 // DIM [AS INTEGER|FLOAT|STRING] var[(d1 [,d2,...]] [AS INTEGER|FLOAT|STRING] [, ..., ...]
 // LOCAL also uses this function the routines only differ in that LOCAL can only be used in a sub/fun
@@ -111,6 +175,7 @@ void cmd_dim(void) {
         char *p;
         for(i = 0; i < argc; i += 2) {
             p = (char *) skipvar(argv[i], false);                   // point to after the variable
+            const char *name_end = p;
             FunctionToken funtok = INVALID_TOKEN;
             // fixed in PicoMite c016053
             // Only an AS or '=' outside brackets ends the LENGTH expression:
@@ -167,7 +232,9 @@ void cmd_dim(void) {
                 owner = (int16_t) (fun_idx + 1);
                 StaticVar = true;
             }
-            if (FAILED(cstring_cpy(VarName, argv[i], sizeof(VarName)))) ERROR_LINE_LENGTH;
+            // A name alone, as most are, has no numbers.
+            const char *declaration = (*name_end || name_end[-1] == ')') ? declaration_in_numbers(argv[i], type) : argv[i];
+            if (FAILED(cstring_cpy(VarName, declaration, sizeof(VarName)))) ERROR_LINE_LENGTH;
 
             vartbl_owner = owner;
             v = findvar(VarName, type | V_NOFIND_NULL);             // check if the variable exists
@@ -221,7 +288,7 @@ void cmd_dim(void) {
                 }
                 type = ImpliedType;
             } else {
-                if(!StaticVar) error_throw_legacy("$ already declared", VarName);
+                if(!StaticVar) error_throw_legacy("$ already declared", argv[i]);
             }
 
             // if it is a STATIC var create a local var pointing to the global var
@@ -230,9 +297,9 @@ void cmd_dim(void) {
                 // Cut the text again where the char was restored above, so that
                 // findvar() reads the name, its dimensions and LENGTH but not "= value".
                 *chPosit = 0;
-                tv = findvar(argv[i], typeSave | V_LOCAL | V_NOFIND_NULL);                        // check if the local variable exists
+                tv = findvar(VarName, typeSave | V_LOCAL | V_NOFIND_NULL);                        // check if the local variable exists
                 if(tv != NULL) error_throw_legacy("$ already declared", argv[i]);
-                tv = findvar(argv[i], typeSave | V_LOCAL | V_FIND | V_DIM_VAR);                   // create the variable
+                tv = findvar(VarName, typeSave | V_LOCAL | V_FIND | V_DIM_VAR);                   // create the variable
                 if(vartbl[VIndexSave].dims[0] > 0 || (vartbl[VIndexSave].type & (T_STR | T_STRUCT))) {
                     FreeMemory(tv);                                                               // we don't need the memory allocated to the local
                     vartbl[VarIndex].val.s = vartbl[VIndexSave].val.s;                            // point to the memory of the global variable

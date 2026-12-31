@@ -44,6 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <assert.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <math.h>
 #include <string.h>
 
@@ -53,7 +54,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 
 static MmResult cmd_polygon_single(int argc, char **argv) {
-    int n = getint(argv[0], 0, UINT32_MAX);
+    int n = getint(argv[0], 0, INT_MAX);
 
     MMINTEGER *xptr = NULL; // Pointer to x-coordinates (if INTEGER).
     MMFLOAT *xfptr = NULL; // Pointer to x-coordinates (if FLOAT).
@@ -103,15 +104,21 @@ static MmResult cmd_polygon_multiple(int argc, char **argv) {
     int count = 0; // Number of polygons.
     getargaddress(argv[0], &pn, &pfn, &count);
 
-    // Validate the number of vertices for each polygon.
+    // Validate the number of vertices for each polygon; a 0 ends the list.
+    int *vertices = GetTempMemory(count * sizeof(int));
     int total_n = 0;
     int max_n = 0;
     for (int i = 0; i < count; ++i) {
-        const int n = pfn ? (int) pfn[i] : (int) pn[i];
-        if (n == 1 || n == 2 || n > 9999) {
+        const MMINTEGER n = pfn ? FloatToInt64(pfn[i]) : pn[i];
+        if (n == 0) {
+            count = i;
+            break;
+        }
+        if (n < 3 || n > 9999) {
             return mmresult_ex(kGraphicsInvalidVertices,
                                "Invalid number of vertices, polygon %i", i);
         }
+        vertices[i] = (int) n;
         total_n += n;
         max_n = max(max_n, n);
     }
@@ -180,13 +187,13 @@ static MmResult cmd_polygon_multiple(int argc, char **argv) {
     float *py = GetTempMemory((max_n + 1) * sizeof(float));
     int start = 0;
     for (int i = 0; i < count && SUCCEEDED(result); ++i) {
-        int n = pfn ? (int) pfn[i] : (int) pn[i];
+        int n = vertices[i];
         for (int j = 0; j < n; ++j) {
             px[j] = xfptr ? (float) xfptr[start + j] : (float) xptr[start + j];
             py[j] = yfptr ? (float) yfptr[start + j] : (float) yptr[start + j];
         }
 
-        start += pn[i];
+        start += n;
 
         if (px[n - 1] != px[0] || py[n - 1] != py[0]) {
             // Close the polygon.
@@ -215,6 +222,7 @@ void cmd_polygon(void) {
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
 
     getargs(&cmdline, 9, DELIM_COMMA);
+    if (argc < 5) ERROR_ARGUMENT_COUNT;
 
     MMINTEGER *pn = NULL;
     MMFLOAT *pfn = NULL;

@@ -79,6 +79,9 @@ typedef struct {
 extern ErrorState *mmb_error_state_ptr;
 extern ErrorState mmb_normal_error_state;
 
+/** The start, its T_NEWLINE, of the line of the program in which this place is. */
+const char *error_line_start(const char *place);
+
 void error_get_line_and_file(int *line, char *file_path);
 MmResult error_init(ErrorState *error_state);
 

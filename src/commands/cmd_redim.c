@@ -156,6 +156,8 @@ void cmd_redim(void) {
         if (preserve && var->dims[0] > 0 && !redim_last_only(var->dims, newdims)) {
             error_throw_legacy("Only the last array index can be changed");
         }
+        erase_check(VarIndex);
+        variable_loops_end(VarIndex);
 
         const int type = (var->type & T_STRUCT) ? T_STRUCT | STRUCT_TYPE_BITS(var->size) : TypeMask(var->type);
         const int length = var->size;

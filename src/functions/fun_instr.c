@@ -71,7 +71,7 @@ void fun_instr(void) {
             if (argc != 5) ERROR_SYNTAX;
             s1 = GetTempStrMemory();
             Mstrcpy(s1, s);
-            iret = parse_regex_search(s1 + 1, *(unsigned char *) s1, 0, argv[2], argv[4]);
+            iret = parse_regex_search(s1 + 1, *(unsigned char *) s1, 0, parse_regex_pattern(argv[2]), argv[4]);
             targ = T_INT;
             return;
         }
@@ -82,9 +82,10 @@ void fun_instr(void) {
             error_throw_legacy("$", buf);
         }
         start = (int) i - 1;
-        s1 = getstring(argv[2]);
+        s1 = getstring_kept(argv, argc, 2);
         if (argc == 7) {
-            iret = parse_regex_search(s1 + 1, *(unsigned char *) s1, start, argv[4], argv[6]);
+            const char *pattern = parse_regex_pattern(argv[4]);
+            iret = parse_regex_search(s1 + 1, *(unsigned char *) s1, start, pattern, argv[6]);
             targ = T_INT;
             return;
         }
@@ -92,7 +93,7 @@ void fun_instr(void) {
     }
     else if(argc == 3) {
         start = 0;
-        s1 = getstring(argv[0]);
+        s1 = getstring_kept(argv, argc, 0);
         s2 = getstring(argv[2]);
     }
     else {

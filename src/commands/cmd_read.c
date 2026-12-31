@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../core/commandtbl.h"
 #include "../core/structs.h"
+#include "../core/tokentbl.h"
 
 #include <assert.h>
 #include <string.h>
@@ -79,11 +80,7 @@ static void cmd_read_restore(void) {
 /** Is this a(), all of the array findvar() just found, or pts().x ? */
 static bool read_is_whole_array(const char *arg) {
     if (struct_is_strided(&vartbl[VarIndex])) return true;
-    const char *end = arg + strlen(arg);
-    while (end > arg && end[-1] == ' ') end--;
-    if (end == arg || *--end != ')') return false;
-    while (end > arg && end[-1] == ' ') end--;
-    return end > arg && end[-1] == '(';
+    return is_whole_array(arg);
 }
 
 void cmd_read_data(void) {
@@ -94,6 +91,8 @@ void cmd_read_data(void) {
     int vsize[MAX_ARG_COUNT];
     int vcount[MAX_ARG_COUNT];  // values to read: a whole array, READ a(), takes one per element
     int vcnt, vidx, element = 0;
+    const char *read_line = CurrentLinePtr;  // after an error ExecuteProgram() puts it back
+    bool moved = false;          // a FUNCTION in the DATA has read or restored itself
     getargs(&cmdline, (MAX_ARG_COUNT * 2) - 1, DELIM_COMMA);  // getargs macro must be the first executable stmt in a block
 
     if (argc == 0) ERROR_SYNTAX;
@@ -180,10 +179,22 @@ search_again:
                 memcpy(vtbl[vidx], buf, len + 1);
                 CtoM(vtbl[vidx]);                                   // convert to a MMBasic string
             }
-            else if(vtype[vidx] & T_INT)
-                *((long long int *)vtbl[vidx]) = getinteger(argv[NextData]); // much easier if integer variable
-            else
-                *((MMFLOAT *)vtbl[vidx]) = getnumber(argv[NextData]);      // same for numeric variable
+            else {
+                // A FUNCTION in the DATA can READ or RESTORE itself: it finds the element after this
+                // one, and what it leaves is where this READ goes on.
+                char *item = argv[NextData];
+                const int next = NextData + 2;
+                const bool calls = calls_function(item, E_END);
+                if (calls) NextData = next;
+                if(vtype[vidx] & T_INT)
+                    *((long long int *)vtbl[vidx]) = getinteger(item);  // much easier if integer variable
+                else
+                    *((MMFLOAT *)vtbl[vidx]) = getnumber(item);         // same for numeric variable
+                if (calls) {
+                    moved = NextDataLine != lineptr || NextData != next;
+                    if (!moved) NextData -= 2;                      // it is counted below
+                }
+            }
 
             if (++element == vcount[vidx]) {
                 element = 0;
@@ -191,9 +202,16 @@ search_again:
             } else {
                 vtbl[vidx] += (vtype[vidx] & T_STR) ? vsize[vidx] + 1 : 8;
             }
+            if (moved && vidx == vcnt) break;
+            if (moved) {
+                moved = false;
+                p = lineptr = NextDataLine;
+                goto search_again;
+            }
             NextData += 2;
         }
     }
+    CurrentLinePtr = read_line;  // the rest of the line is not the DATA's
 }
 
 void cmd_read(void) {

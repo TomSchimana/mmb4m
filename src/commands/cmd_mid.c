@@ -47,19 +47,21 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../core/tokentbl.h"
 
-#define ERROR_NOT_A_STRING              error_throw_ex(kError, "Expected a string")
 #define ERROR_SELECTION_EXCEEDS_LENGTH  error_throw_ex(kError, "Selection exceeds length of string")
 
 void cmd_mid(void) {
     // Left hand side of expression.
     getargs(&cmdline, 5, DELIM_COMMA);
-    findvar(argv[0], V_NOFIND_ERR);
-    if (vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
-    if (!(vartbl[VarIndex].type & T_STR)) ERROR_NOT_A_STRING;
-    const int size = vartbl[VarIndex].size;
-    char *sourcestring = getstring(argv[0]);
-    const int start = getint(argv[2], 1, sourcestring[0]);
-    int num = (argc == 5) ? getint(argv[4], 0, sourcestring[0]) : -1;
+    if (argc != 3 && argc != 5) ERROR_ARGUMENT_COUNT;
+    int size;
+    char *sourcestring = string_to_change(argv[0], &size, "Expected a string");
+    // Each checked against the length as it is then: a FUNCTION can change the string.
+    const MMINTEGER first = getinteger(argv[2]);
+    int_check(first, 1, sourcestring[0]);
+    const MMINTEGER count = (argc == 5) ? getinteger(argv[4]) : -1;
+    if (argc == 5) int_check(count, 0, sourcestring[0]);
+    const int start = (int) first;
+    int num = (int) count;
     if (start + (num < 0 ? 0 : num - 1) > sourcestring[0]) ERROR_SELECTION_EXCEEDS_LENGTH;
 
     cmdline = GetAssignedValue(cmdline);  // the '=' after the closing bracket, fixed in PicoMite ad5caaf
@@ -67,6 +69,14 @@ void cmd_mid(void) {
     // Right hand side of expression.
     skipspace(cmdline);
     char *value = getstring(cmdline);
+    // A FUNCTION in the value, or in the numbers, can have made the string shorter.
+    if (start + (num < 0 ? 0 : num - 1) > sourcestring[0]) ERROR_SELECTION_EXCEEDS_LENGTH;
+    if (value == sourcestring) {
+        // fixed in PicoMite 4f2fb43
+        // MID$(a$, 2, 3) = a$: the end of a$ moves before it is copied.
+        value = GetTempStrMemory();
+        Mstrcpy(value, sourcestring);
+    }
     char *p = &value[1];
     if (num == -1) {
         // Without a length as many characters are replaced as the string
@@ -96,24 +106,31 @@ void cmd_mid(void) {
 void cmd_lmid(void) {
     getargs(&cmdline, 5, DELIM_COMMA);
     if (argc != 3 && argc != 5) ERROR_ARGUMENT_COUNT;
+    // The numbers and the value first: a FUNCTION in one of them can change the long string.
+    const int64_t first = getinteger(argv[2]), count = (argc == 5) ? getinteger(argv[4]) : -1;
+
+    cmdline = GetAssignedValue(cmdline);  // the '=' after the closing bracket, fixed in PicoMite ad5caaf
+    skipspace(cmdline);
+    if (!*cmdline) ERROR_SYNTAX;
+    char *value = string_kept(getstring(cmdline), argv[0], E_END);
+    const int vlen = (unsigned char) value[0];
+
     void *ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     if (!(vartbl[VarIndex].type & T_INT)) ERROR_ARG_NOT_INTEGER_ARRAY(1);
     if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
     if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
     if (vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
+    ERROR_ON_LONGSTRING_ELEMENT(ptr1);
     int64_t *dest = (int64_t *) ptr1;
+    ERROR_ON_LONGSTRING_LENGTH(dest);
     char *ls = (char *) &dest[1];
     const int capacity = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
     const int length = (int) dest[0];
-    const int start = getint(argv[2], 1, length) - 1;  // 0-based from here
-    int num = (argc == 5) ? getint(argv[4], 0, length) : -1;
+    int_check(first, 1, length);
+    if (argc == 5) int_check(count, 0, length);
+    const int start = (int) first - 1;  // 0-based from here
+    int num = (int) count;
     if (num > 0 && start + num > length) ERROR_SELECTION_EXCEEDS_LENGTH;
-
-    cmdline = GetAssignedValue(cmdline);  // the '=' after the closing bracket, fixed in PicoMite ad5caaf
-    skipspace(cmdline);
-    if (!*cmdline) ERROR_SYNTAX;
-    char *value = getstring(cmdline);
-    const int vlen = (unsigned char) value[0];
 
     if (num == -1) {
         num = vlen;

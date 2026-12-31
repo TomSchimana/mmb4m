@@ -65,11 +65,14 @@ static MmResult image_get_source(int argc, char **argv, int optional, ImageSourc
         ON_FAILURE_RETURN(parse_read_page(argv[optional], &src_id));
         src = &graphics_surfaces[src_id];
     }
+    if (!src) return kGraphicsInvalidReadSurface;
     const int x = getint(argv[0], 0, src->width - 1);
     const int y = getint(argv[2], 0, src->height - 1);
     image->w = getint(argv[4], 1, src->width - x);
     image->h = getint(argv[6], 1, src->height - y);
     image->skip_black = has_arg(optional + 2) && getint(argv[optional + 2], 0, 1) == 1;
+    // Again: a FUNCTION in a later argument can have made the source smaller, or closed it.
+    if (x + image->w > src->width || y + image->h > src->height) return kGraphicsInvalidReadSurface;
     const int top = graphics_top_row(src, y, image->h);
     uint32_t *pixels = GetTempMemory((size_t) image->w * image->h * sizeof(uint32_t));
     for (int row = 0; row < image->h; ++row) {
@@ -115,11 +118,13 @@ static MmResult cmd_image_resize(const char *p) {
     getargs(&p, 19, DELIM_COMMA);
     if (argc < 15) RETURN_RESULT(kArgumentCount);
     ImageSource image = { 0 };
+    const int width = graphics_current->width, height = graphics_current->height;
     ON_FAILURE_RETURN(image_get_source(argc, argv, 16, &image));
-    const int dx = getint(argv[8], INT32_MIN / 2, graphics_current->width - 1);
-    const int dy = getint(argv[10], INT32_MIN / 2, graphics_current->height - 1);
-    const int dw = getint(argv[12], 1, (int64_t) graphics_current->width - dx);
-    const int dh = getint(argv[14], 1, (int64_t) graphics_current->height - dy);
+    const int dx = getint(argv[8], INT32_MIN / 2, width - 1);
+    const int dy = getint(argv[10], INT32_MIN / 2, height - 1);
+    const int dw = getint(argv[12], 1, (int64_t) width - dx);
+    const int dh = getint(argv[14], 1, (int64_t) height - dy);
+    GRAPHICS_NEED_SURFACE();
 
     const float x_ratio = (float) image.w / dw, y_ratio = (float) image.h / dh;
     for (int y = max(0, -dy); y < dh; ++y) {
@@ -149,6 +154,8 @@ static MmResult cmd_image_resize_fast(const char *p) {
     }
     MmSurface *src_surface = (src_id == -1) ? graphics_current : &graphics_surfaces[src_id];
     MmSurface *dst_surface = graphics_current;
+    if (!src_surface) return kGraphicsInvalidReadSurface;
+    if (!dst_surface) return kGraphicsInvalidWriteSurface;
 
     const int sx = getint(argv[0], 0, src_surface->width - 1);
     const int sy = getint(argv[2], 0, src_surface->height - 1);
@@ -176,10 +183,12 @@ static MmResult cmd_image_rotate(const char *p) {
     getargs(&p, 17, DELIM_COMMA);
     if (argc < 13) RETURN_RESULT(kArgumentCount);
     ImageSource image = { 0 };
+    const int width = graphics_current->width, height = graphics_current->height;
     ON_FAILURE_RETURN(image_get_source(argc, argv, 14, &image));
-    const int dx = getint(argv[8], INT32_MIN / 2, graphics_current->width - 1);
-    const int dy = getint(argv[10], INT32_MIN / 2, graphics_current->height - 1);
+    const int dx = getint(argv[8], INT32_MIN / 2, width - 1);
+    const int dy = getint(argv[10], INT32_MIN / 2, height - 1);
     const double angle = getnumber(argv[12]) * M_PI / 180.0;
+    GRAPHICS_NEED_SURFACE();
     const float cosine = (float) cos(angle), sine = (float) sin(angle);
 
     const float x_mid = (image.w - 1) / 2.0f, y_mid = (image.h - 1) / 2.0f;
@@ -208,10 +217,12 @@ static MmResult cmd_image_rotate_fast(const char *p) {
     getargs(&p, 17, DELIM_COMMA);
     if (argc < 13) RETURN_RESULT(kArgumentCount);
     ImageSource image = { 0 };
+    const int width = graphics_current->width, height = graphics_current->height;
     ON_FAILURE_RETURN(image_get_source(argc, argv, 14, &image));
-    const int dx = getint(argv[8], INT32_MIN / 2, graphics_current->width - 1);
-    const int dy = getint(argv[10], INT32_MIN / 2, graphics_current->height - 1);
+    const int dx = getint(argv[8], INT32_MIN / 2, width - 1);
+    const int dy = getint(argv[10], INT32_MIN / 2, height - 1);
     const double angle = -getnumber(argv[12]) * M_PI / 180.0;
+    GRAPHICS_NEED_SURFACE();
     const int sine = (int) lround(sin(angle) * 65536.0);
     const int cosine = (int) lround(cos(angle) * 65536.0);
 
@@ -239,11 +250,10 @@ static MmResult cmd_image_warp(const char *p, bool vertical) {
     getargs(&p, 23, DELIM_COMMA);
     if (argc < 19) RETURN_RESULT(kArgumentCount);
     ImageSource image = { 0 };
-    ON_FAILURE_RETURN(image_get_source(argc, argv, 20, &image));
-
     // 'along' runs from the first side to the second, 'across' on each of them.
     const int along_max = vertical ? graphics_current->height : graphics_current->width;
     const int across_max = vertical ? graphics_current->width : graphics_current->height;
+    ON_FAILURE_RETURN(image_get_source(argc, argv, 20, &image));
     const int first = vertical ? 10 : 8, second = vertical ? 16 : 14;
     const int along1 = getint(argv[first], 0, along_max - 1);
     const int across1 = getint(argv[vertical ? 8 : 10], 0, across_max - 1);
@@ -251,6 +261,7 @@ static MmResult cmd_image_warp(const char *p, bool vertical) {
     const int along2 = getint(argv[second], along1 + 1, along_max - 1);
     const int across2 = getint(argv[vertical ? 14 : 16], 0, across_max - 1);
     const int size2 = getint(argv[18], 1, across_max - across2);
+    GRAPHICS_NEED_SURFACE();
 
     const int src_along = vertical ? image.h : image.w;
     const int src_across = vertical ? image.w : image.h;

@@ -190,7 +190,7 @@ static void cmd_nn_open(const char *p) {
     if (argc != 1) ON_FAILURE_ERROR(kArgumentCount);
     const char *name = getCstring(argv[0]);
     char path[STRINGSIZE];
-    ON_FAILURE_ERROR(parse_filename(argv[0], path, STRINGSIZE));
+    ON_FAILURE_ERROR(parse_filename_of(name, path, STRINGSIZE));
     FILE *file = fopen(path, "rb");
     if (!file) error_throw_ex(kError, "Cannot find $", name);
     tm_mdlbin_t head = { 0 };
@@ -238,11 +238,13 @@ static void nn_assign(const char *p, MMFLOAT value) {
 static void cmd_nn_info(const char *p) {
     getargs(&p, 7, DELIM_COMMA);
     if (argc != 7) ON_FAILURE_ERROR(kArgumentCount);
-    const uint16_t *dims = nn.model.b->in_dims;
-    nn_assign(argv[0], dims[2]);
-    nn_assign(argv[2], dims[1]);
-    nn_assign(argv[4], dims[3]);
-    nn_assign(argv[6], nn.outputs);
+    // Copies: a FUNCTION in the index of one can close the model.
+    const int width = nn.model.b->in_dims[2], height = nn.model.b->in_dims[1];
+    const int channels = nn.model.b->in_dims[3], outputs = nn.outputs;
+    nn_assign(argv[0], width);
+    nn_assign(argv[2], height);
+    nn_assign(argv[4], channels);
+    nn_assign(argv[6], outputs);
 }
 
 /** A whole array of floating point numbers. */
@@ -302,6 +304,7 @@ static void nn_put_picture(const uint32_t *pixels, int width, int height) {
 }
 
 static void nn_need_channels(void) {
+    nn_need_model();  // again: a FUNCTION in an argument can have closed it
     const int c = nn.model.b->in_dims[3];
     if (c != 1 && c != 3) {
         error_throw_ex(kError, "SCREEN and PICTURE need a model whose input has 1 or 3 channels");
@@ -325,12 +328,11 @@ static void nn_input_from_screen(int64_t x, int64_t y, int w, int h) {
     nn_put_picture(area, w, h);
 }
 
-/** NN RUN PICTURE file$ */
-static void nn_input_from_picture(const char *p) {
+/** NN RUN PICTURE file$, the name worked out */
+static void nn_input_from_picture(const char *name) {
     nn_need_channels();
-    const char *name = getCstring(p);
     char path[STRINGSIZE];
-    ON_FAILURE_ERROR(parse_filename(p, path, STRINGSIZE));
+    ON_FAILURE_ERROR(parse_filename_of(name, path, STRINGSIZE));
     MmSurface picture = { 0 };
     const MmResult result = image_load_picture(path, &picture);
     if (result == kImageInvalidFormat) error_throw_ex(kError, "$ is neither a JPEG nor a PNG", name);
@@ -341,32 +343,36 @@ static void nn_input_from_picture(const char *p) {
 
 /** NN RUN in(), out() | SCREEN x, y, w, h, out() | PICTURE file$, out() */
 static void cmd_nn_run(const char *p) {
+    // The arrays and all arguments first: a FUNCTION in one can RUN the model itself, open another
+    // or close it, and the input is the model's own memory.
     const char *q;
-    int count, out_argno = 2;
-    char out_name[STRINGSIZE];
+    int count;
+    MMFLOAT *to;
     if ((q = checkstring(p, "SCREEN"))) {
         getargs(&q, 9, DELIM_COMMA);
         if (argc != 9) ON_FAILURE_ERROR(kArgumentCount);
-        nn_input_from_screen(getinteger(argv[0]), getinteger(argv[2]), getint(argv[4], 1, 4096),
-                             getint(argv[6], 1, 4096));
-        ON_FAILURE_ERROR(cstring_cpy(out_name, argv[8], STRINGSIZE));
-        out_argno = 5;
+        const MMINTEGER x = getinteger(argv[0]), y = getinteger(argv[2]);
+        const int w = getint(argv[4], 1, 4096), h = getint(argv[6], 1, 4096);
+        to = nn_floats(argv[8], 5, true, &count);
+        nn_input_from_screen(x, y, w, h);
     } else if ((q = checkstring(p, "PICTURE"))) {
         getargs(&q, 3, DELIM_COMMA);
         if (argc != 3) ON_FAILURE_ERROR(kArgumentCount);
-        nn_input_from_picture(argv[0]);
-        ON_FAILURE_ERROR(cstring_cpy(out_name, argv[2], STRINGSIZE));
+        const char *name = getCstring(argv[0]);
+        to = nn_floats(argv[2], 2, true, &count);
+        nn_input_from_picture(name);
     } else {
         getargs(&p, 3, DELIM_COMMA);
         if (argc != 3) ON_FAILURE_ERROR(kArgumentCount);
-        const MMFLOAT *in = nn_floats(argv[0], 1, false, &count);
-        if (count != nn.inputs) {
-            error_throw_ex(kError, "The model's input is % numbers; the array has %", nn.inputs, count);
+        int inputs;
+        const MMFLOAT *in = nn_floats(argv[0], 1, false, &inputs);
+        to = nn_floats(argv[2], 2, true, &count);
+        nn_need_model();
+        if (inputs != nn.inputs) {
+            error_throw_ex(kError, "The model's input is % numbers; the array has %", nn.inputs, inputs);
         }
-        for (int i = 0; i < count; ++i) nn_put(i, in[i]);
-        ON_FAILURE_ERROR(cstring_cpy(out_name, argv[2], STRINGSIZE));
+        for (int i = 0; i < inputs; ++i) nn_put(i, in[i]);
     }
-    MMFLOAT *to = nn_floats(out_name, out_argno, true, &count);
     if (count != nn.outputs) {
         error_throw_ex(kError, "The model has % outputs; the array has %", nn.outputs, count);
     }
@@ -389,7 +395,7 @@ static void cmd_nn_read(const char *p) {
     if (argc != 3 && argc != 5 && argc != 7) ON_FAILURE_ERROR(kArgumentCount);
     const char *name = getCstring(argv[0]);
     char path[STRINGSIZE];
-    ON_FAILURE_ERROR(parse_filename(argv[0], path, STRINGSIZE));
+    ON_FAILURE_ERROR(parse_filename_of(name, path, STRINGSIZE));
     MMFLOAT *floats = NULL;
     MMINTEGER *integers = NULL;
     const int count = parse_number_array(argv[2], &floats, &integers, 2, 0, NULL, true);

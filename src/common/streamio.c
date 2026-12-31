@@ -373,6 +373,7 @@ void streamio_seek(int fnbr, int64_t idx) {
     if (file_table[fnbr].type == fet_closed) {
         THROW_ERROR_VOID(kFileNotOpen);
     }
+    if (file_table[fnbr].type != fet_file) THROW_ERROR_VOID(kFileInvalidOperation);  // a serial port has no FILE
 
     FILE *f = file_table[fnbr].file_ptr;
 

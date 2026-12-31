@@ -47,18 +47,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../core/tokentbl.h"
 
-#define ERROR_NOT_A_STRING  error_throw_ex(kError, "Not a string")
-
 /** BYTE(var$, n) = 0..255, as on the PicoMite. */
 void cmd_byte(void) {
     getargs(&cmdline, 3, DELIM_COMMA);
     if (argc != 3) ERROR_ARGUMENT_COUNT;
-    findvar(argv[0], V_NOFIND_ERR);
-    if (vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
-    if (!(vartbl[VarIndex].type & T_STR)) ERROR_NOT_A_STRING;
-    unsigned char *s = (unsigned char *) getstring(argv[0]);
-    const int pos = getint(argv[2], 1, s[0]);
+    int size;
+    unsigned char *s = (unsigned char *) string_to_change(argv[0], &size, "Not a string");
+    const MMINTEGER pos = getinteger(argv[2]);
+    int_check(pos, 1, s[0]);
 
     cmdline = GetAssignedValue(cmdline);  // the '=' after the closing bracket, fixed in PicoMite ad5caaf
-    s[pos] = getint(cmdline, 0, 255);
+    const int value = getint(cmdline, 0, 255);
+    int_check(pos, 1, s[0]);              // a FUNCTION in the value can have made the string shorter
+    s[pos] = value;
 }

@@ -216,9 +216,10 @@ static void peek_word(int argc, char **argv, const char *p) {
  */
 static void peek_postinc(int argc, const char *p, int width) {
     if (argc != 1) ERROR_SYNTAX;
-    findvar(p, V_FIND | V_NOFIND_ERR);
+    MMINTEGER *var = findvar(p, V_FIND | V_NOFIND_ERR);  // an element's or a parameter's too
     if (!(vartbl[VarIndex].type & T_INT)) error_throw_ex(kError, "Not integer variable");
-    uintptr_t addr = (uintptr_t) vartbl[VarIndex].val.i;
+    if (vartbl[VarIndex].type & T_CONST) ERROR_CANNOT_CHANGE_A_CONSTANT;
+    uintptr_t addr = (uintptr_t) *var;
     if (width == 2 && (addr & 1)) error_throw_ex(kError, "Not on short boundary");
     if (width == 4 && (addr & 3)) error_throw_ex(kError, "Not on word boundary");
     uint8_t byte;
@@ -238,7 +239,7 @@ static void peek_postinc(int argc, const char *p, int width) {
             g_integer_rtn = word;
             break;
     }
-    vartbl[VarIndex].val.i += width;
+    *var += width;
     g_rtn_type = T_INT;
 }
 

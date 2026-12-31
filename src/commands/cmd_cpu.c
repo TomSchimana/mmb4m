@@ -57,7 +57,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 void cmd_cpu(void) {
     const char *p;
     if ((p = checkstring(cmdline, "SLEEP"))) {
-        thread_resume_statement();
+        if (pause_goes_on()) return;
         const MMFLOAT seconds = getnumber(p);
         if (seconds <= 0) error_throw_legacy("Invalid period");
         if (seconds > 9e9) ERROR_NUMBER_OUT_OF_BOUNDS;  // the nanoseconds in 64 bits

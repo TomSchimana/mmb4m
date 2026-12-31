@@ -190,8 +190,9 @@ static MmResult cmd_option_set_boolean(const char *p, const OptionsDefinition *d
 }
 
 static MmResult cmd_option_set_integer(const char *p, const OptionsDefinition *def) {
+    const MMINTEGER value = getinteger(p);  // first: a FUNCTION in it can DIM an array
     if (def->id == kOptionBase && DimUsed) ERROR_INVALID_OPTION_BASE;
-    return options_set_integer_value(&mmb_options, def->id, getinteger(p));
+    return options_set_integer_value(&mmb_options, def->id, value);
 }
 
 static MmResult cmd_option_set_string(const char *p, const OptionsDefinition *def) {
@@ -496,13 +497,10 @@ static void cmd_option_picomite(const char *p) {
     if (n > 1 && ((board = checkstring(rest, "RP2350A")) || (board = checkstring(rest, "RP2350B")))) rest = board;
     if (!parse_is_end(rest)) ERROR_SYNTAX;
 
-    const bool is_picomite = mmb_options.simulate == kSimulatePicomiteVga
-            || mmb_options.simulate == kSimulatePicomiteVgaUsb || mmb_options.simulate == kSimulatePicomiteHdmi;
     OptionsSimulate device = names[n].device;
     int resolution = -1;
     if (device == kSimulateUnspecified) {
         if (argc != 1) ERROR_SYNTAX;
-        device = is_picomite ? before : mmb_options.simulate;
     } else if (argc > 1) {
         // The other resolutions only with HDMI; at 640x480 the speed changes nothing.
         resolution = graphics_hdmi_find_resolution(argv[2]);
@@ -513,6 +511,10 @@ static void cmd_option_picomite(const char *p) {
             (void) getint(argv[4], 252000, 378000);
         }
     }
+    // Now: a FUNCTION in an argument can have changed the device.
+    const bool is_picomite = mmb_options.simulate == kSimulatePicomiteVga
+            || mmb_options.simulate == kSimulatePicomiteVgaUsb || mmb_options.simulate == kSimulatePicomiteHdmi;
+    if (device == kSimulateUnspecified) device = is_picomite ? before : mmb_options.simulate;
     if (device == kSimulateUnspecified) return;
     if (device != mmb_options.simulate) {
         if (!is_picomite) before = mmb_options.simulate;

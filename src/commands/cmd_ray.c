@@ -133,6 +133,13 @@ static void ray_need_map(void) {
     if (!ray.map) error_throw_ex(kError, "No map defined");
 }
 
+/** Again after the last argument: a FUNCTION in one can have closed the map or made another. */
+static void ray_need_map_at(int x, int y) {
+    ray_need_map();
+    int_check(x, 0, ray.w - 1);
+    int_check(y, 0, ray.h - 1);
+}
+
 /** A colour as a pixel; dim is for the walls seen from the north or south. */
 static uint32_t ray_colour(uint32_t c, bool dim) {
     if (c >= 1 && c <= 15) {
@@ -366,8 +373,13 @@ static void cmd_ray_map(const char *p) {
     const int h = getint(argv[2], 1, RAY_MAX_MAP);
     uint8_t cells[RAY_MAX_MAP];
 
-    const char *data = (const char *) findvar(argv[4], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
-    const bool strings = vartbl[VarIndex].type & T_STR;
+    // An element goes straight to parse_number_array(): its index is worked out once.
+    const bool whole = is_whole_array(argv[4]);
+    if (!whole && isnamestart(*argv[4]) && FindSubFun(argv[4], kFunction) < 0 && findvar_type(argv[4], V_NOFIND_NULL)
+            && (vartbl[VarIndex].type & T_STR)) error_throw_ex(kError, "Argument 3 must be a 1D array");
+    const char *data = !whole ? NULL
+            : (const char *) findvar(argv[4], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
+    const bool strings = data && (vartbl[VarIndex].type & T_STR);
     uint8_t *map = (uint8_t *) GetTempMemory((size_t) w * h);
 
     if (strings) {
@@ -501,7 +513,9 @@ static void cmd_ray_cell(const char *p) {
     ray_need_map();
     const int x = getint(argv[0], 0, ray.w - 1);
     const int y = getint(argv[2], 0, ray.h - 1);
-    ray.map[y * ray.w + x] = (uint8_t) ray_wall_type(argv[4], 0);
+    const int type = ray_wall_type(argv[4], 0);
+    ray_need_map_at(x, y);
+    ray.map[y * ray.w + x] = (uint8_t) type;
 }
 
 /** RAY CAST angle */
@@ -592,6 +606,7 @@ static void cmd_ray_minimap(const char *p) {
     const int mx = getint(argv[0], 0, surface->width - 1);
     const int my = getint(argv[2], 0, surface->height - 1);
     const int size = getint(argv[4], 4, 256);
+    ray_need_map();
     const int w = max(ray.w >= ray.h ? size : (size * ray.w + ray.h - 1) / ray.h, 1);
     const int h = max(ray.w >= ray.h ? (size * ray.h + ray.w - 1) / ray.w : size, 1);
 
@@ -711,7 +726,9 @@ void cmd_ray(void) {
 
 /** The column of RAY(DIST and RAY(WALL. */
 static int ray_column(const char *p) {
-    return getint(p, 0, ray.columns > 0 ? ray.columns - 1 : 0);
+    const MMINTEGER column = getinteger(p);  // first: a RAY RENDER in it can change the columns
+    int_check(column, 0, ray.columns > 0 ? ray.columns - 1 : 0);
+    return (int) column;
 }
 
 static void ray_number(float value) {
@@ -756,7 +773,7 @@ void fun_ray(void) {
         if (ray.map) {
             const int x = getint(argv[0], 0, ray.w - 1);
             const int y = getint(argv[2], 0, ray.h - 1);
-            iret = ray.map[y * ray.w + x];
+            iret = ray.map && x < ray.w && y < ray.h ? ray.map[y * ray.w + x] : 0;
             targ = T_INT;
         }
     } else if ((p = checkstring(ep, "DOOR"))) {

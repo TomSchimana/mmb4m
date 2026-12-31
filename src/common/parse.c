@@ -758,6 +758,11 @@ MmResult parse_sprite_id(const char *p, uint64_t flags, MmSurfaceId *sprite_id) 
     return kOk;
 }
 
+MmResult parse_filename_of(const char *name, char *out, size_t out_sz) {
+    if (mmb_option_error_continue) error_clear_message();  // as below
+    return path_munge(name, out, out_sz);
+}
+
 MmResult parse_filename(const char *p, char *out, size_t out_sz) {
     // Under OPTION ERROR CONTINUE a program asks MM.ERRNO after each file command,
     // which on the CMM2 is 0 again when the command begins.
@@ -890,13 +895,16 @@ int parse_string_constant(const char *p, const char *end, char *out) {
     return o - out;
 }
 
-MMINTEGER parse_regex_search(const char *text, size_t len, size_t start, const char *pattern,
-                             const char *size_arg) {
+char *parse_regex_pattern(const char *p) {
+    const bool outer = mmb_regex_pattern;  // a pattern may be made with a search of its own
     mmb_regex_pattern = true;
-    char expression[STRINGSIZE];
-    strcpy(expression, getCstring(pattern));
-    mmb_regex_pattern = false;
+    char *expression = getCstring(p);
+    mmb_regex_pattern = outer;
+    return expression;
+}
 
+MMINTEGER parse_regex_search(const char *text, size_t len, size_t start, const char *expression,
+                             const char *size_arg) {
     void *size = NULL;
     int type = T_NOTYPE;
     if (size_arg) {

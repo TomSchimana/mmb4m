@@ -128,13 +128,15 @@ void fun_rgb(void) {
             colour |= getint(argv[2], 0, 255) << 24; // ... and replace it.
             break;
         case 5:
-            colour = RGB(getint(argv[0], 0, 255), getint(argv[2], 0, 255),
-                         getint(argv[4], 0, 255), 255);
+        case 7: {
+            // From left to right, which the macro alone leaves open.
+            const int red = getint(argv[0], 0, 255);
+            const int green = getint(argv[2], 0, 255);
+            const int blue = getint(argv[4], 0, 255);
+            const int alpha = argc == 7 ? getint(argv[6], 0, 255) : 255;
+            colour = RGB(red, green, blue, alpha);
             break;
-        case 7:
-            colour = RGB(getint(argv[0], 0, 255), getint(argv[2], 0, 255),
-                         getint(argv[4], 0, 255), getint(argv[6], 0, 255));
-            break;
+        }
         default:
             result = kArgumentCount;
             break;

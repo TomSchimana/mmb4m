@@ -85,6 +85,7 @@ loopback:
 breakout:
 
     // found a match
+    if (!forstack[i].var) error_throw_legacy("Cannot find a matching FOR");  // its variable was erased, see loops_end()
     // apply the STEP value to the variable and test against the TO value
     if(forstack[i].vartype & T_INT) {
         // Past the largest or smallest integer the loop is over; it went on from the other end.

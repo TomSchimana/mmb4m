@@ -83,15 +83,21 @@ bool parse_is_end(const char *p);
  *              function token whose name ends in '('.
  * @return      \p buf holding "NAME (" and the rest of \p p, or \p p itself.
  */
+/** The pattern argument of INSTR() and LINSTR(), a regular expression; OPTION ESCAPE does not apply to it. */
+char *parse_regex_pattern(const char *p);
+
+/** As parse_filename() for a name that has been worked out, so that a FUNCTION giving it runs once. */
+MmResult parse_filename_of(const char *name, char *out, size_t out_sz);
+
 /**
  * Searches text for a regular expression, for INSTR() and LINSTR().
  *
- * @param  pattern   the pattern argument; OPTION ESCAPE does not apply to it.
+ * @param  expression  from parse_regex_pattern().
  * @param  size_arg  the argument naming the numeric variable that is given the
  *                   length of the match, 0 if there is none; or NULL.
  * @return           the position of the match counted from 1, or 0.
  */
-MMINTEGER parse_regex_search(const char *text, size_t len, size_t start, const char *pattern,
+MMINTEGER parse_regex_search(const char *text, size_t len, size_t start, const char *expression,
                              const char *size_arg);
 
 const char *parse_keyword_from_function(const char *p, char *buf);

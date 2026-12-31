@@ -115,6 +115,19 @@ void cmd_for(void) {
         vtype = TypeMask(vartbl[VarIndex].type);
         if((vtype & T_STR) || (vartbl[VarIndex].type & T_STRUCT)) error_throw_legacy("Invalid variable");   // sanity check
 
+        // All three before the loop is on the stack: an error in one of them leaves no entry
+        // behind, and the loops of a FUNCTION in them end with it.
+        union { MMFLOAT f; MMINTEGER i; } to, step;
+        if(vtype & T_NBR) {
+            *(MMFLOAT *)vptr = getnumber(argv[2]);                  // get the starting value for a float and save
+            to.f = getnumber(argv[4]);                              // get the to value
+            step.f = argc == 7 ? getnumber(argv[6]) : 1.0;          // and the step, default is +1
+        } else {
+            *(MMINTEGER *)vptr = getinteger(argv[2]);               // the same for an integer
+            to.i = getinteger(argv[4]);
+            step.i = argc == 7 ? getinteger(argv[6]) : 1;
+        }
+
         // check if the FOR variable is already in the stack and remove it if it is
         // this is necessary as the program can jump out of the loop without hitting
         // the NEXT statement and this will eventually result in a stack overflow
@@ -140,23 +153,13 @@ void cmd_for(void) {
         forstack[forindex].var = vptr;                              // save the variable index
         forstack[forindex].vartype = vtype;                         // save the type of the variable
         forstack[forindex].level = LocalIndex;                      // save the level of the variable in terms of sub/funs
-        forindex++;                                                 // incase functions use for loops
         if(vtype & T_NBR) {
-            *(MMFLOAT *)vptr = getnumber(argv[2]);                  // get the starting value for a float and save
-            forstack[forindex - 1].tovalue.f = getnumber(argv[4]);  // get the to value and save
-            if(argc == 7)
-                forstack[forindex - 1].stepvalue.f = getnumber(argv[6]);// get the step value for a float and save
-            else
-                forstack[forindex - 1].stepvalue.f = 1.0;           // default is +1
+            forstack[forindex].tovalue.f = to.f;
+            forstack[forindex].stepvalue.f = step.f;
         } else {
-            *(MMINTEGER *)vptr = getinteger(argv[2]);               // get the starting value for an integer and save
-            forstack[forindex - 1].tovalue.i = getinteger(argv[4]); // get the to value and save
-            if(argc == 7)
-                forstack[forindex - 1].stepvalue.i = getinteger(argv[6]);// get the step value for an integer and save
-            else
-                forstack[forindex - 1].stepvalue.i = 1;             // default is +1
+            forstack[forindex].tovalue.i = to.i;
+            forstack[forindex].stepvalue.i = step.i;
         }
-        forindex--;
 
         forstack[forindex].forptr = nextstmt + 1;                   // return to here when looping
 

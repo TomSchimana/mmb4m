@@ -371,14 +371,18 @@ static void fun_struct_find(const char *p) {
 
     if (argc == 7) {
         if (!(col.type & T_STR)) error_throw_ex(kError, "Regex search only works with string members");
-        for (int i = start; i < col.count; i++) {
+        // The pattern and the variable for the size are worked out once, not for each element.
+        const char *pattern = parse_regex_pattern(argv[2]);
+        const unsigned char *found = NULL;
+        for (int i = start; i < col.count && !found; i++) {
             const unsigned char *s = (const unsigned char *) col.values + (size_t) i * col.width;
-            if (parse_regex_search((const char *) s + 1, *s, 0, argv[2], argv[6])) {
-                at_index = i + mmb_options.base;
-                break;
-            }
+            if (!parse_regex_search((const char *) s + 1, *s, 0, pattern, NULL)) continue;
+            found = s;
+            at_index = i + mmb_options.base;
         }
-        if (start >= col.count) (void) parse_regex_search("", 0, 1, argv[2], argv[6]);  // the size is 0
+        // Again for the size of the match; there is none beyond the end of a text: 0.
+        if (found) (void) parse_regex_search((const char *) found + 1, *found, 0, pattern, argv[6]);
+        else (void) parse_regex_search("", 0, 1, pattern, argv[6]);
         targ = T_INT;
         iret = at_index;
         return;

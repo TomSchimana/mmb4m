@@ -116,9 +116,13 @@ static MmResult cmd_pixel_default(const char *p) {
 static MmResult cmd_pixel_fill(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc != 5) return kArgumentCount;
-    const int x = getint(argv[0], 0, graphics_current->width - 1);
-    const int y = getint(argv[2], 0, graphics_current->height - 1);
+    const MMINTEGER x = getinteger(argv[0]);
+    const MMINTEGER y = getinteger(argv[2]);
     const MmGraphicsColour colour = graphics_get_colour(argv[4], RGB_BLACK);
+    // Now: a FUNCTION in an argument can change the surface.
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    int_check(x, 0, graphics_current->width - 1);
+    int_check(y, 0, graphics_current->height - 1);
     return graphics_fill(graphics_current, x, y, colour, -1);
 }
 

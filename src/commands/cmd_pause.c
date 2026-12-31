@@ -64,13 +64,7 @@ static void cmd_pause_in_interrupt(int64_t duration_ns) {
 
 int64_t cmd_pause_wakeup_ns = 0;
 
-static void cmd_pause_in_main_program(int64_t duration_ns) {
-
-    if (!interrupt_pause_needs_resuming()) {
-        // Completely new PAUSE.
-        cmd_pause_wakeup_ns = mmtime_now_ns() + duration_ns;
-    }
-
+static void cmd_pause_in_main_program(void) {
     const char *statement = thread_keep_statement();
     while (mmtime_now_ns() < cmd_pause_wakeup_ns) {
         perform_background_tasks();
@@ -92,8 +86,16 @@ static void cmd_pause_in_main_program(int64_t duration_ns) {
     }
 }
 
+bool pause_goes_on(void) {
+    const bool kept = thread_resume_statement();
+    if (interrupt_running() || !interrupt_pause_needs_resuming() || !kept) return false;
+    cmd_pause_in_main_program();
+    return true;
+}
+
 void cmd_pause(void) {
-    thread_resume_statement();
+    // One that an interrupt cut short works out its argument no second time.
+    if (pause_goes_on()) return;
     int64_t duration_ns = (int64_t) (getnumber(cmdline) * 1000000.0);
     if (duration_ns < 0) ERROR_NUMBER_OUT_OF_BOUNDS;
     pause_for_ns(duration_ns);
@@ -108,7 +110,8 @@ void pause_for_ns(int64_t duration_ns) {
     } else if (interrupt_running()) {
         cmd_pause_in_interrupt(duration_ns);
     } else {
-        cmd_pause_in_main_program(duration_ns);
+        cmd_pause_wakeup_ns = mmtime_now_ns() + duration_ns;
+        cmd_pause_in_main_program();
     }
 }
 

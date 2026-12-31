@@ -106,6 +106,8 @@ typedef struct {
     int64_t limit_ns;
     char statement[TKNBUF_SIZE];
     const char *next;
+    WaitKind kind;  // of a THREAD LOCK or WAIT, and of what
+    int arg;
 } Wait;
 
 typedef struct {
@@ -156,7 +158,8 @@ typedef struct {
     char sub_name[MAXVARLEN + 2], interrupt_name[MAXVARLEN + 2];
     int16_t owner;
     int var_index, array_count, print_fnbr, print_mode;
-    bool undeclared_is_zero;
+    uint8_t in_page;
+    const PageExpression *page_expression;
     char input[INPBUF_SIZE], tokens[TKNBUF_SIZE];
     StructWriteBack write_back;
     ProfileThread profile;
@@ -380,7 +383,8 @@ static void context_out(Thread *t) {
     t->var_index = VarIndex;
     t->array_count = fun_array_count;
     t->print_fnbr = streamio_print_fnbr;
-    t->undeclared_is_zero = undeclared_is_zero;
+    t->in_page = in_page;
+    t->page_expression = page_expression;
     t->print_mode = display_print_mode(0);
     memcpy(t->input, inpbuf, sizeof(t->input));
     memcpy(t->tokens, tknbuf, sizeof(t->tokens));
@@ -423,7 +427,8 @@ static void context_in(Thread *t) {
     VarIndex = t->var_index;
     fun_array_count = t->array_count;
     streamio_print_fnbr = t->print_fnbr;
-    undeclared_is_zero = t->undeclared_is_zero;
+    in_page = t->in_page;
+    page_expression = t->page_expression;
     (void) display_print_mode(t->print_mode);
     memcpy(inpbuf, t->input, sizeof(t->input));
     memcpy(tknbuf, t->tokens, sizeof(t->tokens));
@@ -668,9 +673,9 @@ void thread_interrupt_own(const char *routine) {
 }
 
 bool thread_is_on_a_page(void) {
-    if (undeclared_is_zero) return true;
+    if (in_page) return true;
     for (int i = 0; cur && i <= MAX_THREADS; ++i) {
-        if (threads[i] != cur && alive(threads[i]) && threads[i]->undeclared_is_zero) return true;
+        if (threads[i] != cur && alive(threads[i]) && threads[i]->in_page) return true;
     }
     return false;
 }
@@ -977,9 +982,17 @@ const char *thread_keep_statement(void) {
     return w->statement;
 }
 
-void thread_resume_statement(void) {
+bool thread_resume_statement(void) {
     const Wait *w = my_wait();
-    if (is_kept(w)) nextstmt = w->next;
+    if (!is_kept(w)) return false;
+    nextstmt = w->next;
+    return true;
+}
+
+/** Is this THREAD LOCK or WAIT the one an interrupt cut short? Its arguments are not worked out again. */
+static bool wait_goes_on(WaitKind kind) {
+    const Wait *w = my_wait();
+    return w->resume && w->kind == kind && is_kept(w) && !interrupt_running();
 }
 
 // Waits until the thing is so (1) or its time is up (0). -1 is an interrupt
@@ -1009,6 +1022,8 @@ static int wait_for(WaitKind kind, int arg, int64_t limit_ns) {
         if (interrupt_check()) {
             interrupt_return_to(w->statement);
             w->resume = true;
+            w->kind = kind;
+            w->arg = arg;
             if (cur) cur->doing = 0;
             return -1;
         }
@@ -1086,9 +1101,11 @@ static void cmd_thread_start(const char *p) {
 static void cmd_thread_lock(const char *p) {
     getargs(&p, 3, DELIM_COMMA);
     if (argc != 1 && argc != 3) ERROR_SYNTAX;
-    const int k = getint(argv[0], 1, MAX_LOCKS);
+    const bool again = wait_goes_on(kWaitLock);
+    const int k = again ? my_wait()->arg : getint(argv[0], 1, MAX_LOCKS);
+    const int64_t limit_ns = again ? -1 : time_limit(argc, argv);  // it can have locked it, too
     if (lock_owner[k] == thread_current + 1) error_throw_ex(kError, "Lock % is already held by this thread", k);
-    switch (wait_for(kWaitLock, k, time_limit(argc, argv))) {
+    switch (wait_for(kWaitLock, k, limit_ns)) {
         case 1: lock_owner[k] = thread_current + 1; break;
         case 0: error_throw_ex(kError, "Lock % timed out", k); break;
         default: break;
@@ -1104,8 +1121,10 @@ static void cmd_thread_wait(const char *p) {
     }
     getargs(&p, 3, DELIM_COMMA);
     if (argc != 1 && argc != 3) ERROR_SYNTAX;
-    const int k = kind == kWaitFlag ? getint(argv[0], 0, 63) : getint(argv[0], 1, MAX_THREADS);
-    const int64_t limit_ns = time_limit(argc, argv);
+    const bool again = wait_goes_on(kind);
+    const int k = again ? my_wait()->arg
+            : kind == kWaitFlag ? getint(argv[0], 0, 63) : getint(argv[0], 1, MAX_THREADS);
+    const int64_t limit_ns = again ? -1 : time_limit(argc, argv);
     if (kind == kWaitThread && k == thread_current) error_throw_ex(kError, "A thread cannot wait for itself");
     // Inside THREAD HOLD the hold is let go while the thread waits and taken
     // again after it, as a condition variable's wait does with its mutex.

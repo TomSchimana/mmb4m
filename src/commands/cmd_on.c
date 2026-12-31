@@ -140,6 +140,11 @@ static MmResult on_number(const char *p) {
     int r = getint(argv[0], 0, 255);  // evaluate the expression controlling the statement
     if (r == 0 || r > argc / 2) return kOk;  // microsoft say that we just go on to the next line
 
+    // The target first: an error in it leaves no return pointer behind, and LOCALs count.
+    const char *target = isnamestart(*argv[r * 2])
+            ? findlabel(argv[r * 2])                         // must be a label
+            : findline(getinteger(argv[r * 2]), true);       // try for a line number
+
     if (funtok == tokenGOSUB) {
         // this is a GOSUB, same as a GOTO but we need to first push the return pointer.
         if (gosubindex >= MAXGOSUB) ERROR_TOO_MANY_NESTED_GOSUB;
@@ -150,11 +155,7 @@ static MmResult on_number(const char *p) {
         LocalIndex++;
     }
 
-    if (isnamestart(*argv[r * 2])) {
-        nextstmt = findlabel(argv[r * 2]);  // must be a label
-    } else {
-        nextstmt = findline(getinteger(argv[r * 2]), true);  // try for a line number
-    }
+    nextstmt = target;
     return kOk;
 }
 

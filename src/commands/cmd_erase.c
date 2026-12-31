@@ -69,6 +69,8 @@ void cmd_erase(void) {
         result = vartbl_find(name, GLOBAL_VAR, &var_idx, NULL);
         switch (result) {
             case kOk:
+                erase_check(var_idx);
+                variable_loops_end(var_idx);
                 vartbl_delete(var_idx);
                 math_pid_check();
                 break;

@@ -88,8 +88,9 @@ void fun_abs(void) {
     MMINTEGER i64;
 
     // fixed in PicoMite 16d0413
-    targ = T_NOTYPE;
-    (void) evaluate(ep, &f, &i64, &s, &targ, false);                 // get the value and type of the argument
+    int t = T_NOTYPE;                                                // not targ, which a function in it sets
+    (void) evaluate(ep, &f, &i64, &s, &t, false);                    // get the value and type of the argument
+    targ = t;
     if (targ & T_STR) error_throw_legacy("Expected a number");
     if (targ & T_NBR) {
         fret = fabs(f);

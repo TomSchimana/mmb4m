@@ -160,6 +160,7 @@ MmResult display_inverse(bool inverse);
  * @return           the mode before.
  */
 int display_print_mode(int mode);
+extern int display_print_mode_now;
 
 /**
  * Writes a character to the display without flushing.

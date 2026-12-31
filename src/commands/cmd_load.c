@@ -228,12 +228,11 @@ static MmResult cmd_load_gif(const char *p) {
     gif_stop();
     if (argc == 0) return kOk;
     if (argc % 2 == 0) return kArgumentCount;
-    if (!graphics_current) return kGraphicsInvalidWriteSurface;
-
     char *filename = GetTempStrMemory();
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
     const int y = load_top(has_arg(4) ? argv[4] : NULL);
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
     return gif_load(graphics_current->id, filename, x, y);
 }
 
@@ -347,6 +346,9 @@ void cmd_load(void) {
         const bool keep = checkstring(p, "KEEP") != NULL;
         if (!keep && !parse_is_end(p)) ERROR_SYNTAX;
         thread_none();
+        for (int i = 0; i < varcnt; i++) {
+            if (vartbl[i].type != T_NOTYPE && vartbl[i].level == 0) erase_in_function(i);
+        }
         ON_FAILURE_ERROR(context_restore(mmb_saved_context));
         if (!keep) context_free(&mmb_saved_context);
     } else {

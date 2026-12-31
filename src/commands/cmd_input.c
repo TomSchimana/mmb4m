@@ -51,6 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 void cmd_input(void) {
     char s[STRINGSIZE];
+    char line[STRINGSIZE];  // not inpbuf, which a FUNCTION in an index uses
     char *p, *sp, *tp;
     int i, fnbr;
     const DelimType delim[] = { ',', ';', 0 };
@@ -80,8 +81,8 @@ void cmd_input(void) {
 
     if(argc - i < 1) ERROR_SYNTAX;                                  // no variable to input to
 
-    MMgetline(fnbr, inpbuf);                                        // get the line
-    p = inpbuf;
+    MMgetline(fnbr, line);                                          // get the line
+    p = line;
 
     // step through the variables listed for the input statement
     // and find the next item on the line and assign it to the variable

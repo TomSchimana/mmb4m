@@ -948,6 +948,15 @@ int parseany(const char *tp, MMFLOAT **a1float, int64_t **a1int, char ** a1str, 
 	} else ERROR_SYNTAX;
 	return *length;
 }
+/** A CRC's data, argument 0, and how much of it, argument 1, by default all of it. */
+static int crc_data(char **argv, int argc, MMFLOAT **a1float, int64_t **a1int, char **a1str) {
+	int all = 0, length = 0;
+	parseany(argv[0], a1float, a1int, a1str, &all, false);
+	if(*a1str) *a1str = argstring_kept(*a1str, argv, argc, 0);
+	if(argc > 1 && *argv[2]) length = getint(argv[2], 1, 65535);
+	if(length > all) error_throw_legacy(*a1str ? "String size" : "Array size");
+	return length ? length : all;
+}
 MMFLOAT farr2d(MMFLOAT *arr,int d1, int a, int b){
 	arr+=d1*b+a;
 	return *arr;
@@ -1130,6 +1139,7 @@ static void cmd_math_pid(const char *tp) {
         MMFLOAT *q1 = NULL;
         const int channel = getint(argv[0], 1, MAX_PID_CHANNELS);
         const int card = parsefloatrarray(argv[2], &q1, 2, 1, NULL, true);
+        const char *routine = GetIntAddress(argv[4]);  // before the checks: it can be an expression
         if (card != 14) error_throw_legacy("Argument 2 must be a 14 element floating point array");
         // fixed in PicoMite 57b74f8
         // The controller keeps using the array after this statement, so it must
@@ -1138,7 +1148,7 @@ static void cmd_math_pid(const char *tp) {
         PidController *pid = (PidController *) q1;
         if (pid->T < 0.001) error_throw_legacy("Invalid update rate");
         pid_channels[channel] = pid;
-        interrupt_set_pid(channel, GetIntAddress(argv[4]), (int64_t) (pid->T * 1e9));
+        interrupt_set_pid(channel, routine, (int64_t) (pid->T * 1e9));
     } else {
         ERROR_SYNTAX;
     }
@@ -1198,17 +1208,7 @@ static void math_aes128(const char *tp) {
 	if(card % 16) error_throw_legacy("input must be multiple of 16 elements long");
 	if(card < -ivadd) error_throw_legacy("input must be at least 16 elements long");
 	uint8_t *inx = (uint8_t *)GetTempMemory(card + 16);
-	length = 0;
-	const int card3 = parseany(argv[4], &outflt, &outint, &outstr, &length, false);
-	// fixed in PicoMite 51a1a57
-	// A string's room is its LENGTH: an element of a string array declared
-	// with a short one is followed at once by the next element.
-	const int outmax = outstr ? vartbl[VarIndex].size : MAXSTRLEN;
-	if(card3 != card + ivadd && outstr == NULL) error_throw_legacy("Array size mismatch");
-	if(ivadd == 16) {
-		if(argc == 7) aes_get16(argv[6], iv, "Initialisation vector must be 16 elements long");
-		else aes_random_iv(iv);
-	}
+	// Now: a FUNCTION in the output's index or the vector can change the input.
 	for(int i = 0; i < card; i++) {
 		if(a2int) {
 			if(a2int[i] < 0 || a2int[i] > 255) error_throw_legacy("input number out of bounds 0-255");
@@ -1219,6 +1219,17 @@ static void math_aes128(const char *tp) {
 		} else {
 			inx[i] = a2str[i + 1];
 		}
+	}
+	length = 0;
+	const int card3 = parseany(argv[4], &outflt, &outint, &outstr, &length, false);
+	// fixed in PicoMite 51a1a57
+	// A string's room is its LENGTH: an element of a string array declared
+	// with a short one is followed at once by the next element.
+	const int outmax = outstr ? vartbl[VarIndex].size : MAXSTRLEN;
+	if(card3 != card + ivadd && outstr == NULL) error_throw_legacy("Array size mismatch");
+	if(ivadd == 16) {
+		if(argc == 7) aes_get16(argv[6], iv, "Initialisation vector must be 16 elements long");
+		else aes_random_iv(iv);
 	}
 
 	struct AES_ctx ctx;
@@ -1367,7 +1378,7 @@ static bool math_of_strings(const char *p, int n, void (*array_command)(void)) {
     const char *args = p;
     getargs(&p, 2 * MAXDIM + 3, DELIM_COMMA);
     if (argc <= n) return false;
-    findvar(argv[n], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
+    findvar_type(argv[n], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
     if (!(vartbl[VarIndex].type & T_STR)) return false;
     cmdline = args;
     array_command();
@@ -2555,11 +2566,7 @@ void fun_math(void){
 			if(argc != 3) ERROR_SYNTAX;
 			int length = 0;
 			const int card = parseany(argv[0], &infloat, &inint, &instr, &length, false);
-			length = 0;
-			const int card2 = parseany(argv[2], &outfloat, &outint, &outstr, &length, false);
-			// fixed in PicoMite 51a1a57
-			// A string's room is its LENGTH, not 255.
-			const unsigned outmax = outstr ? vartbl[VarIndex].size : MAXSTRLEN;
+			// Now: a FUNCTION in the output's index can change the input.
 			unsigned char *in = GetTempMemory(card + 1);
 			for(int i = 0; i < card; i++) {
 				if(inint) {
@@ -2572,6 +2579,11 @@ void fun_math(void){
 					in[i] = instr[i + 1];
 				}
 			}
+			length = 0;
+			const int card2 = parseany(argv[2], &outfloat, &outint, &outstr, &length, false);
+			// fixed in PicoMite 51a1a57
+			// A string's room is its LENGTH, not 255.
+			const unsigned outmax = outstr ? vartbl[VarIndex].size : MAXSTRLEN;
 			const unsigned need = encode ? b64e_size(card) : b64d_size(b64_count(in, card));
 			if(!outstr && card2 < (int) need) error_throw_legacy("Output array too small");
 			if(outstr && need > outmax) error_throw_legacy("Output exceeds string size");
@@ -2613,16 +2625,18 @@ void fun_math(void){
 				fret=(MMFLOAT)cimagf(getComplex(tp));
 				targ=T_NBR;
 			} else if((tp=checkstring(&ep[2], "MOD"))){
-				MMFLOAT a=(MMFLOAT)crealf(getComplex(tp));
-				MMFLOAT b=(MMFLOAT)cimagf(getComplex(tp));
+				const fcplx x=getComplex(tp);
+				MMFLOAT a=(MMFLOAT)crealf(x);
+				MMFLOAT b=(MMFLOAT)cimagf(x);
 				a*=a;
 				b*=b;
 				b+=a;
 				fret=sqrt(b);
 				targ=T_NBR;
 			} else if((tp=checkstring(&ep[2], "PHASE"))){
-				MMFLOAT a=(MMFLOAT)crealf(getComplex(tp));
-				MMFLOAT b=(MMFLOAT)cimagf(getComplex(tp));
+				const fcplx x=getComplex(tp);
+				MMFLOAT a=(MMFLOAT)crealf(x);
+				MMFLOAT b=(MMFLOAT)cimagf(x);
 				fret=atan2(b,a)*ANGLE_CONVERSION;
 				targ=T_NBR;
 			} else if((tp=checkstring(&ep[2], "CARG")) || (tp=checkstring(&ep[2], "ARG"))){
@@ -2633,31 +2647,41 @@ void fun_math(void){
 				// fixed in PicoMite c1a5645
 				// The second argument is not optional: argv[2] would be a stale pointer.
 				if(argc != 3) ERROR_ARGUMENT_COUNT;
-				fcplx x = caddf(getComplex(argv[0]), getComplex(argv[2]));
+				fcplx a = getComplex(argv[0]);  // one after the other: C leaves the order open
+				fcplx b = getComplex(argv[2]);
+				fcplx x = caddf(a, b);
 				retComplex(x);
 			} else if((tp=checkstring(&ep[2], "MUL"))){
 				getargs(&tp,3, DELIM_COMMA);
 				// fixed in PicoMite c1a5645
 				if(argc != 3) ERROR_ARGUMENT_COUNT;
-				fcplx x = cmulf(getComplex(argv[0]), getComplex(argv[2]));
+				fcplx a = getComplex(argv[0]);  // one after the other: C leaves the order open
+				fcplx b = getComplex(argv[2]);
+				fcplx x = cmulf(a, b);
 				retComplex(x);
 			} else if((tp=checkstring(&ep[2], "SUB"))){
 				getargs(&tp,3, DELIM_COMMA);
 				// fixed in PicoMite c1a5645
 				if(argc != 3) ERROR_ARGUMENT_COUNT;
-				fcplx x = csubf(getComplex(argv[0]), getComplex(argv[2]));
+				fcplx a = getComplex(argv[0]);  // one after the other: C leaves the order open
+				fcplx b = getComplex(argv[2]);
+				fcplx x = csubf(a, b);
 				retComplex(x);
 			} else if((tp=checkstring(&ep[2], "DIV"))){
 				getargs(&tp,3, DELIM_COMMA);
 				// fixed in PicoMite c1a5645
 				if(argc != 3) ERROR_ARGUMENT_COUNT;
-				fcplx x = cdivf(getComplex(argv[0]), getComplex(argv[2]));
+				fcplx a = getComplex(argv[0]);  // one after the other: C leaves the order open
+				fcplx b = getComplex(argv[2]);
+				fcplx x = cdivf(a, b);
 				retComplex(x);
 			} else if((tp=checkstring(&ep[2], "POW"))){
 				getargs(&tp,3, DELIM_COMMA);
 				// fixed in PicoMite c1a5645
 				if(argc != 3) ERROR_ARGUMENT_COUNT;
-				fcplx x=cpowf(getComplex(argv[0]),getComplex(argv[2]));
+				fcplx a = getComplex(argv[0]);  // one after the other: C leaves the order open
+				fcplx b = getComplex(argv[2]);
+				fcplx x = cpowf(a, b);
 				retComplex(x);
 			} else if((tp=checkstring(&ep[2], "CONJ"))){
 				fcplx x=conjf(getComplex(tp));
@@ -2718,7 +2742,9 @@ void fun_math(void){
 				getargs(&tp,3, DELIM_COMMA);
 				// fixed in PicoMite c1a5645
 				if(argc != 3) ERROR_ARGUMENT_COUNT;
-				fcplx x = FCOMPLEX(getnumber(argv[0]), getnumber(argv[2]));
+				MMFLOAT re = getnumber(argv[0]);
+				MMFLOAT im = getnumber(argv[2]);
+				fcplx x = FCOMPLEX(re, im);
 				retComplex(x);
 			} else if((tp=checkstring(&ep[2], "POLAR"))){
 				getargs(&tp,3, DELIM_COMMA);
@@ -2746,10 +2772,9 @@ void fun_math(void){
 			uint8_t reverseIn=false;
 			uint8_t reverseOut=false;
 			char *a1str=NULL;
-			int length=0;
-			if(argc>1 && *argv[2])length=getint(argv[2],1,65535);
-			length=parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-			uint8_t *array=GetTempMemory(length);
+			const int length=crc_data(argv, argc, &a1float, &a1int, &a1str);
+			uint8_t *array=GetTempMemory(length + 1);	// an empty string has no bytes
+			if(a1str) memcpy(array,&a1str[1],length);	// first: a FUNCTION in the arguments below can change it
 			if(argc>3 && *argv[4])polynome=getint(argv[4],0,255);
 			if(argc>5 && *argv[6])startmask=getint(argv[6],0,255);
 			if(argc>7 && *argv[8])endmask=getint(argv[8],0,255);
@@ -2763,7 +2788,7 @@ void fun_math(void){
 				} else if(a1int){
 					if(a1int[i]>255)error_throw_legacy("Variable > 255");
 					else array[i]=(uint8_t)a1int[i];
-				} else 	memcpy(array,&a1str[1],length);
+				}
 			}
 			iret=crc8(array, length, polynome, startmask, endmask, reverseIn, reverseOut);
 			targ=T_INT;
@@ -2782,10 +2807,9 @@ void fun_math(void){
 			uint8_t reverseIn=false;
 			uint8_t reverseOut=false;
 			char *a1str=NULL;
-			int length=0;
-			if(argc>1 && *argv[2])length=getint(argv[2],1,65535);
-			length=parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-			uint8_t *array=GetTempMemory(length);
+			const int length=crc_data(argv, argc, &a1float, &a1int, &a1str);
+			uint8_t *array=GetTempMemory(length + 1);	// an empty string has no bytes
+			if(a1str) memcpy(array,&a1str[1],length);	// first: a FUNCTION in the arguments below can change it
 			if(argc>3 && *argv[4])polynome=getint(argv[4],0,4095);
 			if(argc>5 && *argv[6])startmask=getint(argv[6],0,4095);
 			if(argc>7 && *argv[8])endmask=getint(argv[8],0,4095);
@@ -2799,7 +2823,7 @@ void fun_math(void){
 				} else if(a1int){
 					if(a1int[i]>255)error_throw_legacy("Variable > 255");
 					else array[i]=(uint8_t)a1int[i];
-				} else 	memcpy(array,&a1str[1],length);
+				}
 			}
 			iret=crc12(array, length, polynome, startmask, endmask, reverseIn, reverseOut);
 			targ=T_INT;
@@ -2818,10 +2842,9 @@ void fun_math(void){
 			uint8_t reverseIn=false;
 			uint8_t reverseOut=false;
 			char *a1str=NULL;
-			int length=0;
-			if(argc>1 && *argv[2])length=getint(argv[2],1,65535);
-			length=parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-			uint8_t *array=GetTempMemory(length);
+			const int length=crc_data(argv, argc, &a1float, &a1int, &a1str);
+			uint8_t *array=GetTempMemory(length + 1);	// an empty string has no bytes
+			if(a1str) memcpy(array,&a1str[1],length);	// first: a FUNCTION in the arguments below can change it
 			if(argc>3 && *argv[4])polynome=getint(argv[4],0,65535);
 			if(argc>5 && *argv[6])startmask=getint(argv[6],0,65535);
 			if(argc>7 && *argv[8])endmask=getint(argv[8],0,65535);
@@ -2835,7 +2858,7 @@ void fun_math(void){
 				} else if(a1int){
 					if(a1int[i]>255)error_throw_legacy("Variable > 255");
 					else array[i]=(uint8_t)a1int[i];
-				} else 	memcpy(array,&a1str[1],length);
+				}
 			}
 			iret=crc16(array, length, polynome, startmask, endmask, reverseIn, reverseOut);
 			targ=T_INT;
@@ -2854,10 +2877,9 @@ void fun_math(void){
 			uint8_t reverseIn=false;
 			uint8_t reverseOut=false;
 			char *a1str=NULL;
-			int length=0;
-			if(argc>1 && *argv[2])length=getint(argv[2],1,65535);
-			length=parseany(argv[0], &a1float, &a1int, &a1str, &length, false);
-			uint8_t *array=GetTempMemory(length);
+			const int length=crc_data(argv, argc, &a1float, &a1int, &a1str);
+			uint8_t *array=GetTempMemory(length + 1);	// an empty string has no bytes
+			if(a1str) memcpy(array,&a1str[1],length);	// first: a FUNCTION in the arguments below can change it
 			if(argc>3 && *argv[4])polynome=getint(argv[4],0,0xFFFFFFFF);
 			if(argc>5 && *argv[6])startmask=getint(argv[6],0,0xFFFFFFFF);
 			if(argc>7 && *argv[8])endmask=getint(argv[8],0,0xFFFFFFFF);
@@ -2871,7 +2893,7 @@ void fun_math(void){
 				} else if(a1int){
 					if(a1int[i]>255)error_throw_legacy("Variable > 255");
 					else array[i]=(uint8_t)a1int[i];
-				} else 	memcpy(array,&a1str[1],length);
+				}
 			}
 			iret=crc32(array, length, polynome, startmask, endmask, reverseIn, reverseOut);
 			targ=T_INT;
@@ -3780,8 +3802,9 @@ static void array_copy_element(const ArrayRef *src, int si, const ArrayRef *dst,
 
 /** Numeric ARRAY forms are MATH's: run MATH with the same arguments. */
 static void array_as_math(const char *sub) {
-    static char buf[STRINGSIZE * 2];
-    snprintf(buf, sizeof(buf), "%s %s", sub, cmdline);
+    const size_t size = strlen(sub) + strlen(cmdline) + 2;
+    char *buf = (char *) GetTempMemory(size);  // not static: a FUNCTION in an index can come here
+    snprintf(buf, size, "%s %s", sub, cmdline);
     cmdline = buf;
     cmd_math();
 }
@@ -3791,14 +3814,15 @@ void cmd_array_set(void) {
     const char *args = cmdline;
     getargs(&cmdline, 3, DELIM_COMMA);
     if (argc != 3) ERROR_ARGUMENT_COUNT;
-    findvar(argv[2], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
+    findvar_type(argv[2], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
     if (!(vartbl[VarIndex].type & T_STR)) {
         cmdline = args;
         array_as_math("SET");
         return;
     }
     ArrayRef a = array_ref(argv[2], 2, true);
-    const char *s = getstring(argv[0]);
+    char *s = GetTempStrMemory();  // a copy: it may be an element of the array
+    Mstrcpy(s, getstring(argv[0]));
     if ((unsigned char) *s >= a.elsize) ERROR_STRING_TOO_LONG;
     memset(a.base, 0, (size_t) a.count * a.elsize);
     for (int i = 0; i < a.count; i++) memcpy(a.base + (size_t) i * a.elsize, s, (unsigned char) *s + 1);
@@ -3809,7 +3833,7 @@ void cmd_array_add(void) {
     const char *args = cmdline;
     getargs(&cmdline, 5, DELIM_COMMA);
     if (argc != 5) ERROR_ARGUMENT_COUNT;
-    findvar(argv[0], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
+    findvar_type(argv[0], V_FIND | V_EMPTY_OK | V_NOFIND_ERR);
     if (!(vartbl[VarIndex].type & T_STR)) {
         cmdline = args;
         array_as_math("ADD");
@@ -3819,7 +3843,8 @@ void cmd_array_add(void) {
     ArrayRef out = array_ref(argv[4], 3, true);
     if (!(out.type & T_STR)) error_throw_ex(kError, "Arrays must be the same type");
     if (in.count != out.count) error_throw_ex(kError, "Array size mismatch");
-    const char *s = getstring(argv[2]);
+    char *s = GetTempStrMemory();  // a copy: it may be an element of the array
+    Mstrcpy(s, getstring(argv[2]));
     char tmp[STRINGSIZE];
     for (int i = 0; i < in.count; i++) {
         const char *from = in.base + (size_t) i * in.elsize;

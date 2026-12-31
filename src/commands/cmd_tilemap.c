@@ -102,6 +102,11 @@ static Tilemap *get_map(const char *p) {
     return tm;
 }
 
+/** Again after the last argument: a FUNCTION in one can have destroyed it. */
+static void need_map(const Tilemap *tm) {
+    if (!tm->map) error_throw_ex(kError, "Tilemap % not created", (int) (tm - tilemaps) + 1);
+}
+
 /** The sprite of an argument, which must have been made. */
 static TileSprite *get_sprite(const char *p) {
     const int id = getint(p, 1, TILEMAP_MAX_SPRITES);
@@ -342,7 +347,11 @@ static void cmd_tilemap_set(const char *p) {
     Tilemap *tm = get_map(argv[0]);
     const int col = getint(argv[2], 0, tm->cols - 1);
     const int row = getint(argv[4], 0, tm->rows - 1);
-    tm->map[col + row * tm->cols] = (uint16_t) getint(argv[6], 0, 65535);
+    const int tile = getint(argv[6], 0, 65535);
+    need_map(tm);
+    int_check(col, 0, tm->cols - 1);
+    int_check(row, 0, tm->rows - 1);
+    tm->map[col + row * tm->cols] = (uint16_t) tile;
 }
 
 /** TILEMAP DRAW id, dest, viewx, viewy, x, y, w, h [, transparent] */
@@ -358,6 +367,8 @@ static void cmd_tilemap_draw(const char *p) {
     const int vw = getint(argv[12], 1, 3840);
     const int vh = getint(argv[14], 1, 2160);
     const int transparent = argc == 17 ? getint(argv[16], -1, 15) : -1;
+    need_map(tm);
+    if (dst->type == kGraphicsNone) ON_FAILURE_ERROR(kGraphicsInvalidWriteSurface);
     const Tileset set = get_tileset(tm->slot);
     tm->view_x = vx;
     tm->view_y = vy;
@@ -382,8 +393,10 @@ static void cmd_tilemap_scroll(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc != 5) ERROR_SYNTAX;
     Tilemap *tm = get_map(argv[0]);
-    const int64_t x = tm->view_x + (int64_t) getint(argv[2], INT32_MIN / 2, INT32_MAX / 2);
-    const int64_t y = tm->view_y + (int64_t) getint(argv[4], INT32_MIN / 2, INT32_MAX / 2);
+    const int dx = getint(argv[2], INT32_MIN / 2, INT32_MAX / 2);
+    const int dy = getint(argv[4], INT32_MIN / 2, INT32_MAX / 2);
+    need_map(tm);
+    const int64_t x = (int64_t) tm->view_x + dx, y = (int64_t) tm->view_y + dy;
     if (!graphics_current) ON_FAILURE_ERROR(kGraphicsInvalidWriteSurface);
     const int64_t max_x = (int64_t) tm->cols * tm->tile_w - graphics_current->width;
     const int64_t max_y = (int64_t) tm->rows * tm->tile_h - graphics_current->height;
@@ -398,8 +411,11 @@ static void cmd_tilemap_view(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc != 5) ERROR_SYNTAX;
     Tilemap *tm = get_map(argv[0]);
-    tm->view_x = getint(argv[2], INT32_MIN / 2, INT32_MAX / 2);
-    tm->view_y = getint(argv[4], INT32_MIN / 2, INT32_MAX / 2);
+    const int x = getint(argv[2], INT32_MIN / 2, INT32_MAX / 2);
+    const int y = getint(argv[4], INT32_MIN / 2, INT32_MAX / 2);
+    need_map(tm);
+    tm->view_x = x;
+    tm->view_y = y;
 }
 
 /** TILEMAP SPRITE CREATE id, map, tile, x, y */
@@ -422,8 +438,9 @@ static void cmd_sprite_move(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc != 5) ERROR_SYNTAX;
     TileSprite *sp = get_sprite(argv[0]);
-    sp->x = (int16_t) getinteger(argv[2]);
-    sp->y = (int16_t) getinteger(argv[4]);
+    const MMINTEGER x = getinteger(argv[2]), y = getinteger(argv[4]);
+    sp->x = (int16_t) x;
+    sp->y = (int16_t) y;
 }
 
 /** TILEMAP SPRITE SET id, tile */
@@ -534,8 +551,9 @@ void fun_tilemap(void) {
         getargs(&p, 5, DELIM_COMMA);
         if (argc != 5) ERROR_SYNTAX;
         const Tilemap *tm = get_map(argv[0]);
-        const MMINTEGER col = getinteger(argv[2]) / tm->tile_w;
-        const MMINTEGER row = getinteger(argv[4]) / tm->tile_h;
+        const MMINTEGER x = getinteger(argv[2]), y = getinteger(argv[4]);
+        need_map(tm);
+        const MMINTEGER col = x / tm->tile_w, row = y / tm->tile_h;
         iret = col < 0 || col >= tm->cols || row < 0 || row >= tm->rows
                 ? 0 : tm->map[col + row * tm->cols];
     } else if ((p = checkstring(ep, "COLLISION"))) {
@@ -548,6 +566,7 @@ void fun_tilemap(void) {
         const int w = getint(argv[6], INT32_MIN / 2, INT32_MAX / 2);
         const int h = getint(argv[8], INT32_MIN / 2, INT32_MAX / 2);
         const MMINTEGER mask = argc == 11 ? getinteger(argv[10]) : 0;
+        need_map(tm);
         const int col_end = min((x + w - 1) / tm->tile_w, tm->cols - 1);
         const int row_end = min((y + h - 1) / tm->tile_h, tm->rows - 1);
         iret = 0;

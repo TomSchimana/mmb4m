@@ -80,8 +80,8 @@ void thread_sleep(int64_t until_ns);
  */
 const char *thread_keep_statement(void);
 
-/** At the start of such a statement: when it is the copy, the program goes on after the original. */
-void thread_resume_statement(void);
+/** At the start of such a statement: when it is the copy, the program goes on after the original, true. */
+bool thread_resume_statement(void);
 
 /** As thread_sleep(), for a wait that takes no interrupt: INPUT (0), SYNC. */
 void thread_poll(int64_t until_ns);

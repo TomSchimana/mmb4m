@@ -48,21 +48,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // S$ = MID$(s, spos [, nbr])
 void fun_mid(void) {
     char *s, *p1, *p2;
-    int spos, nbr = 0, i;
+    int spos, nbr, i;
     getargs(&ep, 5, DELIM_COMMA);
 
-    if(argc == 5) {                                                   // we have MID$(s, n, m)
-        nbr = getint(argv[4], 0, MAXSTRLEN);                          // nbr of chars to return
-    }
-    else if(argc == 3) {                                              // we have MID$(s, n)
-        nbr = MAXSTRLEN;                                              // default to all chars
-    }
-    else {
-        error_throw_legacy("Argument count");
-    }
-
-    s = getstring(argv[0]);                                           // the string
+    if(argc != 3 && argc != 5) error_throw_legacy("Argument count");
+    s = getstring_kept(argv, argc, 0);                                // the string
     spos = getint(argv[2], 1, MAXSTRLEN);                             // the mid position
+    nbr = (argc == 5) ? getint(argv[4], 0, MAXSTRLEN) : MAXSTRLEN;    // nbr of chars to return, by default all
 
     sret = GetTempStrMemory();                                        // this will last for the life of the command
     targ = T_STR;

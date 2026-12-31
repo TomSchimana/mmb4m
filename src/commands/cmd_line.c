@@ -78,6 +78,7 @@ static MmResult cmd_line_legacy(const char *p) {
 
 /** LINE PLOT ydata() [, nbr] [, xstart] [, xinc] [, ystart] [, yinc] [, colour] */
 static MmResult cmd_line_plot(const char *p) {
+    const int hres = graphics_current->width;
     int n = 0;
     MMINTEGER *y1ptr;
     MMFLOAT *y1fptr;
@@ -87,14 +88,15 @@ static MmResult cmd_line_plot(const char *p) {
     getargaddress(argv[0], &y1ptr, &y1fptr, &n);
     if (n == 1) ERROR_ARG_NOT_ARRAY(1);
     int nc = n;
-    if (argc >= 3 && *argv[2]) nc = getint(argv[2], 1, HRes - 1);
+    if (argc >= 3 && *argv[2]) nc = getint(argv[2], 1, hres - 1);
     if (nc > n) nc = n;
-    if (argc >= 5 && *argv[4]) xs = getint(argv[4], 0, HRes - 1);
-    if (argc >= 7 && *argv[6]) xinc = getint(argv[6], 1, HRes - 1);
+    if (argc >= 5 && *argv[4]) xs = getint(argv[4], 0, hres - 1);
+    if (argc >= 7 && *argv[6]) xinc = getint(argv[6], 1, hres - 1);
     if (argc >= 9 && *argv[8]) ys = getint(argv[8], mmb_options.base, n - 2 + mmb_options.base) - mmb_options.base;
     if (argc >= 11 && *argv[10]) yinc = getint(argv[10], 1, n - 1);
     int w = 1;  // setup the defaults
     MmGraphicsColour colour = (argc == 13) ? graphics_get_colour(argv[12], RGB_BLACK) : graphics_fcolour;
+    GRAPHICS_NEED_SURFACE();
 
     MmResult result = kOk;
     for (int i = 0; SUCCEEDED(result) && i < nc - 1; ++i) {
@@ -152,6 +154,7 @@ static MmResult cmd_line_graph(const char *p) {
 static MmResult cmd_line_aa(const char *p) {
     MMFLOAT x1, y1, x2, y2;
     getargs(&p, 11, DELIM_COMMA);
+    if (argc < 7) return kArgumentCount;
     x1 = getnumber(argv[0]);
     y1 = getnumber(argv[2]);
     x2 = getnumber(argv[4]);
@@ -174,10 +177,9 @@ static MmResult cmd_line_default(const char *p) {
     MMFLOAT *x1fptr = NULL, *y1fptr = NULL, *x2fptr = NULL, *y2fptr = NULL;
 
     getargs(&cmdline, 11, DELIM_COMMA);
-    if (!(argc & 1) || argc < 3) return kArgumentCount;
+    if (!(argc & 1) || argc < 7) return kArgumentCount;
     getargaddress(argv[0], &x1ptr, &x1fptr, &n);
     if (n != 1) {
-        if (argc < 7) return kArgumentCount;
         getargaddress(argv[2], &y1ptr, &y1fptr, &n);
         getargaddress(argv[4], &x2ptr, &x2fptr, &n);
         getargaddress(argv[6], &y2ptr, &y2fptr, &n);

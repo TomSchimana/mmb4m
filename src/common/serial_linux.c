@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/ioctl.h>
@@ -187,7 +188,7 @@ static void serial_parse_comspec(const char* comspec_str, ComSpec *comspec) {
     comspec->rx_interrupt_count = COM_DEFAULT_INTERRUPT_COUNT;
     strcpy(comspec->device, argv[0]);
 
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 6 && argc > 1; i++) {
         if (cstring_casecmp(argv[argc - 1], "OC") == 0) { // Open collector option.
             ERROR_UNSUPPORTED_FLAG("OC");
         }
@@ -253,7 +254,7 @@ static void serial_parse_comspec(const char* comspec_str, ComSpec *comspec) {
 
     // Buffer size as a number.
     if (argc >= 5 && *argv[4]) {
-        comspec->bufsize = getinteger(argv[4]);
+        comspec->bufsize = getint(argv[4], 1, INT_MAX);
     }
 
     // Received data interrupt location.
@@ -284,6 +285,8 @@ MmResult serial_open(const char *comspec_str, int fnbr) {
     ComSpec comspec = { 0 };
     serial_parse_comspec(comspec_str, &comspec);
     // serial_dump_spec(&comspec);
+    if (entry->type != fet_closed) return kFileAlreadyOpen;  // by a FUNCTION in the specification
+    FreeMemory(GetMemory(comspec.bufsize));  // the error for too large a buffer, before anything is open
 
     errno = 0;
     int fd = open(comspec.device, O_RDWR | O_NOCTTY); //  | O_NDELAY);

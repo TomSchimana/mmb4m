@@ -231,11 +231,12 @@ MmResult display_inverse(bool inverse) {
     return kOk;
 }
 
+int display_print_mode_now = 0;
+
 int display_print_mode(int mode) {
-    static int current = 0;
-    const int old_mode = current;
+    const int old_mode = display_print_mode_now;
     if (mode == old_mode) return old_mode;
-    current = mode;
+    display_print_mode_now = mode;
     if (TTY_TERMINAL_ENABLED()) (void) console_inverse(mode == 2 || mode == 5);
     termgfx_print_mode(mode);
     return old_mode;

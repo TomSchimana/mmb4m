@@ -84,6 +84,7 @@ void cmd_end(void) {
     if (!noend && !mmb_state.in_mm_end && FindSubFun("MM.END", kSub) >= 0) {
         mmb_end_command[0] = '\0';  // as on the PicoMite, MM.END takes the place of cmd$
         mmb_state.in_mm_end = true;
+        calls_are_over(true);  // END does not go back to the SUB or FUNCTION it is in
         ExecuteProgram("MM.END\0");
     }
     mmb_state.in_mm_end = false;

@@ -89,6 +89,9 @@ static MmResult framebuffer_create(const char *p) {
     const int min_h = graphics_current ? graphics_current->height : graphics_surfaces[0].height;
     const int w = has_arg(0) ? getint(argv[0], min_w, WORLD_MAX_WIDTH) : min_w;
     const int h = has_arg(2) ? getint(argv[2], min_h, WORLD_MAX_HEIGHT) : min_h;
+    if (is_written(GRAPHICS_SURFACE_WORLD)) {  // by a FUNCTION in an argument
+        return mmresult_ex(kError, "Framebuffer is set for write");
+    }
 
     for (MmSurfaceId id = GRAPHICS_SURFACE_WORLD_BACKUP; id <= GRAPHICS_SURFACE_WORLD; id++) {
         if (graphics_surface_exists(id)) {
@@ -166,6 +169,13 @@ static MmResult framebuffer_restore(const char *p) {
         x = getint(argv[0], 0, world->width - w);
         y = getint(argv[2], 0, world->height - h);
     }
+    // Again: a FUNCTION in an argument can have closed or remade them.
+    if (!graphics_surface_exists(GRAPHICS_SURFACE_WORLD)
+            || !graphics_surface_exists(GRAPHICS_SURFACE_WORLD_BACKUP)
+            || x + w > min(world->width, backup->width)
+            || y + h > min(world->height, backup->height)) {
+        return kGraphicsSurfaceSizeMismatch;
+    }
     copy_rect(backup, x, graphics_top_row(backup, y, h), world, x,
               graphics_top_row(world, y, h), w, h);
     return kOk;
@@ -190,6 +200,11 @@ static MmResult framebuffer_window(const char *p) {
     // B waits for the frame blanking; I copies in the background there, here at once.
     if (argc == 7 && !checkstring(argv[6], "I") && !checkstring(argv[6], "B")) return kSyntax;
     if (argc == 7 && checkstring(argv[6], "B")) frame_wait();
+    // Again: a FUNCTION in an argument can have closed or resized them.
+    if (!graphics_surface_exists(GRAPHICS_SURFACE_WORLD) || !graphics_surface_exists(page_id)
+            || x + page->width > world->width || y + page->height > world->height) {
+        return kGraphicsSurfaceSizeMismatch;
+    }
     copy_rect(world, x, graphics_top_row(world, y, page->height), page, 0, 0, page->width,
               page->height);
     return kOk;

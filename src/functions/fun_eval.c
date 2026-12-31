@@ -65,8 +65,9 @@ void fun_eval(void) {
     strcpy(st, tknbuf + 1 + tokensize(tokenEQUAL) + sizeof(CommandToken));
     // All of the line is given back, and before the expression runs: a function in it may use EXECUTE.
     memcpy(tknbuf, temp_tknbuf, TKNBUF_SIZE);
-    targ = T_NOTYPE;
-    evaluate(st, &fret, &iret, &s, &targ, false);                   // get the value and type of the argument
+    int t = T_NOTYPE;                                               // not targ, which a function in it sets
+    evaluate(st, &fret, &iret, &s, &t, false);                      // get the value and type of the argument
+    targ = t;
     if(targ & T_STR) {
         Mstrcpy(st, s);                                             // if it is a string then save it
         sret = st;

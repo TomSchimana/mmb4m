@@ -66,10 +66,8 @@ struct s_Context {
     int level;              // LocalIndex.
     int base;               // OPTION BASE.
     bool dim_used;
-    struct s_forstack loops[MAXFORLOOPS + 1];  // The FOR and DO loops, which SAVE CONTEXT CLEAR ends.
+    struct s_forstack loops[MAXFORLOOPS + 1];  // The FOR loops: SAVE CONTEXT CLEAR takes their counters.
     int loop_count;
-    struct s_dostack do_loops[MAXDOLOOPS];
-    int do_loop_count;
 };
 
 /** The bytes a variable has of its own on the heap: 0 for a number and for a pointer. */
@@ -110,8 +108,6 @@ MmResult context_save(Context **context, bool globals_only) {
     if (!globals_only) {
         c->loop_count = forindex;
         memcpy(c->loops, forstack, (size_t) forindex * sizeof(forstack[0]));
-        c->do_loop_count = doindex;
-        memcpy(c->do_loops, dostack, (size_t) doindex * sizeof(dostack[0]));
     }
     memcpy(c->hashmap, vartbl_hashmap, sizeof(c->hashmap));
     c->vars = (struct s_vartbl *) calloc((size_t) varcnt + 1, sizeof(struct s_vartbl));
@@ -144,12 +140,16 @@ MmResult context_save(Context **context, bool globals_only) {
 }
 
 /** Is the variable at i still the one that was saved, its data of the same size ? */
-static bool context_still_there(const Context *c, int i) {
+static bool context_same_variable(const Context *c, int i) {
     const struct s_vartbl *now = &vartbl[i], *then = &c->vars[i];
-    return i < varcnt && now->type == then->type && now->level == then->level && now->owner == then->owner
-            && now->size == then->size && now->val.s && mmb_options.base == c->base
+    return i < varcnt && i < c->count && now->type == then->type && now->level == then->level && now->owner == then->owner
+            && now->size == then->size && (now->dims[0] == 0 || mmb_options.base == c->base)
             && memcmp(now->dims, then->dims, sizeof(now->dims)) == 0
             && strncmp(now->name, then->name, MAXVARLEN) == 0;
+}
+
+static bool context_still_there(const Context *c, int i) {
+    return context_same_variable(c, i) && vartbl[i].val.s;
 }
 
 MmResult context_restore(const Context *c) {
@@ -169,6 +169,16 @@ MmResult context_restore(const Context *c) {
     }
     mmb_options.base = base;
     if (!fits) return mmresult_ex(kError, "The TYPEs are not those of the saved structures");
+
+    // Nothing has been changed yet: a global variable that goes may be a running SUB's argument.
+    for (int i = 0; i < varcnt; i++) {
+        if (vartbl[i].type != T_NOTYPE && vartbl[i].level == 0 && !context_same_variable(c, i)) erase_check(i);
+    }
+
+    // A loop that counts in what goes is over.
+    for (int i = 0; i < varcnt; i++) {
+        if (vartbl[i].type != T_NOTYPE && !context_same_variable(c, i)) variable_loops_end(i);
+    }
 
     // The table as it was, with the memory of what is still there.
     char **memory = (char **) calloc((size_t) c->count + 1, sizeof(char *));
@@ -207,14 +217,14 @@ MmResult context_restore(const Context *c) {
         memcpy(memory[i], c->data[i], c->bytes[i]);
     }
 
-    // Loops that SAVE CONTEXT CLEAR ended go on.
-    if (forindex < c->loop_count) {
-        memcpy(forstack, c->loops, (size_t) c->loop_count * sizeof(forstack[0]));
-        forindex = c->loop_count;
-    }
-    if (doindex < c->do_loop_count) {
-        memcpy(dostack, c->do_loops, (size_t) c->do_loop_count * sizeof(dostack[0]));
-        doindex = c->do_loop_count;
+    // A loop that SAVE CONTEXT CLEAR ended goes on, if it counts in a variable of its own. An element's or a member's
+    // memory has gone.
+    for (int i = 0; i < forindex && i < c->loop_count; i++) {
+        const char *var = (const char *) c->loops[i].var;
+        if (!forstack[i].var && forstack[i].forptr == c->loops[i].forptr && forstack[i].level == c->loops[i].level
+                && var >= (const char *) vartbl && var < (const char *) (vartbl + MAXVARS)) {
+            forstack[i].var = c->loops[i].var;
+        }
     }
 
     // What pointed into the data of a variable points there again.

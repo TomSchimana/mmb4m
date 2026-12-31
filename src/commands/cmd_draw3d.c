@@ -125,9 +125,15 @@ static MmSurface *draw3d_surface(void) {
     return graphics_current;
 }
 
+/** An object, asked for after the last argument: a FUNCTION in one can have closed it. */
+static Object *draw3d_object(int n) {
+    if (!objects[n]) error_throw_ex(kError, "Object % does not exist", n);
+    return objects[n];
+}
+
 static int draw3d_number(const char *p) {
     const int n = getint(p, 1, MAX_OBJECTS);
-    if (!objects[n]) error_throw_ex(kError, "Object % does not exist", n);
+    (void) draw3d_object(n);
     return n;
 }
 
@@ -493,8 +499,16 @@ static void draw3d_create(const char *p) {
         error_throw_ex(kError, "Vertex array must be (2, n) with n at least the vertex count");
     }
 
-    // Everything is checked before the object is made, as an error does not come back.
+    // All arrays first: a FUNCTION in the index of one can change what is in another.
+    int nfaces = 0, ncolours = 0;
     const MMINTEGER *facecount = draw3d_array(argv[10], 6, nf, NULL);
+    const MMINTEGER *faces = draw3d_array(argv[12], 7, 0, &nfaces);
+    const MMINTEGER *colours = draw3d_array(argv[14], 8, 0, &ncolours);
+    const MMINTEGER *line = *argv[16] ? draw3d_array(argv[16], 9, nf, NULL) : NULL;
+    const MMINTEGER *fill = argc == 19 ? draw3d_array(argv[18], 10, nf, NULL) : NULL;
+    if (objects[n]) error_throw_ex(kError, "Object already exists");
+
+    // Everything is checked before the object is made, as an error does not come back.
     int total = 0, vmax = 0;
     for (int f = 0; f < nf; f++) {
         const MMINTEGER c = facecount[f];
@@ -506,17 +520,13 @@ static void draw3d_create(const char *p) {
         total += c;
         vmax = max(vmax, (int) c);
     }
-    const MMINTEGER *faces = draw3d_array(argv[12], 7, total, NULL);
+    if (nfaces < total) error_throw_ex(kError, "Argument % is too small", 7);
     for (int i = 0; i < total; i++) {
         if (faces[i] < 0 || faces[i] >= nv) {
             error_throw_ex(kError, "Vertex % does not exist (face/vertex array element %)",
                            (int) faces[i], i + mmb_options.base);
         }
     }
-    int ncolours = 0;
-    const MMINTEGER *colours = draw3d_array(argv[14], 8, 0, &ncolours);
-    const MMINTEGER *line = *argv[16] ? draw3d_array(argv[16], 9, nf, NULL) : NULL;
-    const MMINTEGER *fill = argc == 19 ? draw3d_array(argv[18], 10, nf, NULL) : NULL;
     for (int f = 0; f < nf; f++) {
         const MMINTEGER l = line ? line[f] - mmb_options.base : 0;
         if (line && (l < 0 || l >= ncolours)) {
@@ -600,8 +610,10 @@ static void draw3d_show(const char *p, bool clear) {
     getargs(&p, 11, DELIM_COMMA);
     if (argc < 7) error_throw(kArgumentCount);
     const int n = getint(argv[0], 1, MAX_OBJECTS);
-    const Vector at = { getint(argv[2], -32766, 32766), getint(argv[4], -32766, 32766),
-                        getint(argv[6], INT32_MIN, INT32_MAX) };
+    const int x = getint(argv[2], -32766, 32766);
+    const int y = getint(argv[4], -32766, 32766);
+    const int z = getint(argv[6], INT32_MIN, INT32_MAX);
+    const Vector at = { x, y, z };
     const int nonormals = has_arg(8) ? getint(argv[8], 0, 1) : 0;
     const int depthmode = has_arg(10) ? getint(argv[10], 0, 2) : 0;
     if (!objects[n]) error_throw_ex(kError, "Object % does not exist", n);
@@ -612,10 +624,13 @@ static void draw3d_show(const char *p, bool clear) {
 static void draw3d_diagnose(const char *p) {
     getargs(&p, 9, DELIM_COMMA);
     if (argc < 7) error_throw(kArgumentCount);
-    Object *o = objects[draw3d_number(argv[0])];
-    const Vector at = { getint(argv[2], -32766, 32766), getint(argv[4], -32766, 32766),
-                        getint(argv[6], INT32_MIN, INT32_MAX) };
+    const int n = draw3d_number(argv[0]);
+    const int x = getint(argv[2], -32766, 32766);
+    const int y = getint(argv[4], -32766, 32766);
+    const int z = getint(argv[6], INT32_MIN, INT32_MAX);
+    const Vector at = { x, y, z };
     const int sort = has_arg(8) ? getint(argv[8], 0, 1) : 1;
+    Object *o = draw3d_object(n);
     if (!cameras[o->camera].defined) error_throw_ex(kError, "Camera position not defined");
     draw3d_prepare(o, at, 0);
     for (int i = 0; i < o->nf; i++) {
@@ -633,22 +648,29 @@ static void draw3d_diagnose(const char *p) {
 static void draw3d_light(const char *p) {
     getargs(&p, 9, DELIM_COMMA);
     if (argc != 9) error_throw(kArgumentCount);
-    Object *o = objects[draw3d_number(argv[0])];
-    o->light.x = getint(argv[2], -32766, 32766);
-    o->light.y = getint(argv[4], -32766, 32766);
-    o->light.z = getint(argv[6], -32766, 32766);
-    o->ambient = getint(argv[8], 0, 100) / 100.0f;
+    const int n = draw3d_number(argv[0]);
+    const int x = getint(argv[2], -32766, 32766);
+    const int y = getint(argv[4], -32766, 32766);
+    const int z = getint(argv[6], -32766, 32766);
+    const int ambient = getint(argv[8], 0, 100);
+    Object *o = draw3d_object(n);
+    o->light.x = x;
+    o->light.y = y;
+    o->light.z = z;
+    o->ambient = ambient / 100.0f;
 }
 
 /** DRAW3D SET FLAGS n, flags, face, count [, face, count ...] */
 static void draw3d_set_flags(const char *p) {
     getargs(&p, ((MAX_ARG_COUNT - 1) * 2) - 1, DELIM_COMMA);
     if ((argc & 3) != 3 || argc < 7) error_throw(kSyntax);
-    Object *o = objects[draw3d_number(argv[0])];
+    const int n = draw3d_number(argv[0]);
     const int flags = getint(argv[2], 0, 255);
     for (int i = 4; i < argc; i += 4) {
-        const int face = getint(argv[i], 0, o->nf - 1);
-        const int count = getint(argv[i + 2], 1, o->nf - face);
+        const int face = getint(argv[i], 0, draw3d_object(n)->nf - 1);
+        const int count = getint(argv[i + 2], 1, draw3d_object(n)->nf - face);
+        Object *o = draw3d_object(n);
+        int_check((MMINTEGER) face + count, 1, o->nf);
         memset(o->flags + face, flags, count);
     }
 }

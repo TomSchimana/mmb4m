@@ -44,6 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/mmb4l.h"
 #include "../common/error.h"
+#include "../core/tokentbl.h"
 
 void cmd_inc(void) {
     getargs(&cmdline, 3, DELIM_COMMA);
@@ -67,13 +68,22 @@ void cmd_inc(void) {
     } else {
         if (vtype & T_STR) {
             const uint8_t max_size = vartbl[VarIndex].size;
+            // The old value is read first, as in s$ = s$ + ...: a FUNCTION in the second argument can change it.
+            char *was = string_kept(p, argv[2], E_END);
             char *q = getstring(argv[2]);  // Will change VarIndex
-            if (*p + *q > max_size) ON_FAILURE_ERROR(kStringTooLong);
-            Mstrcat(p, q);
+            if (*was + *q > max_size) ON_FAILURE_ERROR(kStringTooLong);
+            if (was != p) {
+                Mstrcat(was, q);
+                Mstrcpy(p, was);
+            } else {
+                Mstrcat(p, q);
+            }
         } else if (vtype & T_NBR) {
-            *(MMFLOAT *)p = *(MMFLOAT *)p + getnumber(argv[2]);
+            const MMFLOAT was = *(MMFLOAT *)p;
+            *(MMFLOAT *)p = was + getnumber(argv[2]);
         } else if (vtype & T_INT) {
-            *(MMINTEGER *)p = *(MMINTEGER *)p + getinteger(argv[2]);
+            const MMINTEGER was = *(MMINTEGER *)p;
+            *(MMINTEGER *)p = was + getinteger(argv[2]);
         } else {
             ON_FAILURE_ERROR(kSyntax);
         }

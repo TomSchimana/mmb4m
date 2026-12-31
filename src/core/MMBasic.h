@@ -105,7 +105,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 extern int VarIndex;                                  // index of the current variable.  set after the findvar() function has found/created a variable
 extern int ExecDepth;                                 // how deep ExecuteProgram() is nested, 0 at the prompt
 extern int ContinueErrorSkip, ContinueErrorSkipDepth;  // the program's ON ERROR, kept for CONTINUE
-extern bool undeclared_is_zero;                       // in an {expression} of a page: an undeclared name is 0
+#define IN_PAGE_EXPRESSION 1                          // in an {expression} of a page: an undeclared name is 0
+#define IN_PAGE_ANSWERED   2                          // the same, and in a FUNCTION called there
+extern uint8_t in_page;
+
+/** The {expression} being worked out, in tokens, and the one whose FUNCTION sends this page; for ERASE. */
+typedef struct s_page_expression {
+    const char *text;
+    const struct s_page_expression *outer;
+} PageExpression;
+extern const PageExpression *page_expression;
 bool IsLoopOfCaller(int level, const char *start, const char *end);  // not of the running SUB or FUNCTION
 extern int LocalIndex;                                // used to track the level of local variables
 
@@ -291,7 +300,52 @@ const char *doexpr(const char *p, MMFLOAT *fa, MMINTEGER *ia, char **sa, Functio
 MMFLOAT getnumber(const char *p);
 MMINTEGER getinteger(const char *p);
 MMINTEGER getint(const char *p, MMINTEGER min, MMINTEGER max);
+
+/**
+ * The string of MID$(s$, ...) = and BYTE(s$, n) =, found once, as its index can call a FUNCTION. More than a variable,
+ * as in a$ + b$, is a string of its own, and the change is lost.
+ */
+char *string_to_change(const char *p, int *size, const char *not_a_string);
+
+/** The error of getint() for a number read before its limits are known. */
+void int_check(MMINTEGER i, MMINTEGER min, MMINTEGER max);
 char *getstring(const char *p);
+
+/*
+ * A string's value is a pointer, a variable's to the variable's own text. A FUNCTION in what is evaluated next may change
+ * that text, so whoever still needs the string has to keep a copy: s$ + change$() used the changed s$. The text is looked
+ * at first, as few expressions call one. As on the PicoMite and the CMM2.
+ */
+
+/**
+ * Can the expression at p call a FUNCTION?
+ *
+ * @param  o  E_END for all of the text, or the operator before p for its right operand alone.
+ */
+bool calls_function(const char *p, FunctionToken o);
+
+/**
+ * findvar() for the type of an array that is looked up again: vartbl[VarIndex] is the variable's,
+ * and the address that of its first element if its index has a FUNCTION, which is not run here.
+ */
+void *findvar_type(const char *arg, int action);
+
+/** Is this argument, a name to its end, a() with nothing in the brackets? */
+bool is_whole_array(const char *arg);
+
+/** The string s, or a copy of it if the expression at p can call a FUNCTION. */
+char *string_kept(char *s, const char *p, FunctionToken o);
+
+/** The string s of argv[i], safe from a FUNCTION in the arguments after it. */
+char *argstring_kept(char *s, char **argv, int argc, int i);
+
+/** The same for getstring(argv[i]). Here, as most programs have no FUNCTION and MID$() is called often. */
+extern bool funtbl_has_function;
+static inline char *getstring_kept(char **argv, int argc, int i) {
+    char *s = getstring(argv[i]);
+    return funtbl_has_function ? argstring_kept(s, argv, argc, i) : s;
+}
+
 #define TOKENISE_PROMPT  2  // for tokenise(): a line typed at the prompt
 void tokenise(int console);
 void ExecuteProgram(const char *);
@@ -330,6 +384,35 @@ typedef struct {
     int gosubindex;
     int localindex;
 } DefinedSubFunState;
+
+/*
+ * ERASE, REDIM and SAVE CONTEXT CLEAR give a variable's memory back. Whoever is still using it has its address: the
+ * statement that called a FUNCTION which is still running, as it may have looked up an element already, and a SUB that
+ * was given the variable as an argument. The PicoMite and the CMM2 refuse them in every FUNCTION; here only for a
+ * variable that the calling line uses, as there are programs, MMB4L's own tests among them, that do it for others.
+ */
+
+/** Stops with an error if a FUNCTION is running and the line that called it uses this variable. */
+void erase_in_function(int var_idx);
+
+/** Stops with an error if this variable is still being used, see above. */
+void erase_check(int var_idx);
+
+/** Is this the data of a STATIC whose SUB or FUNCTION is running? */
+bool static_is_live(int var_idx);
+
+/** Is a SUB or FUNCTION running? Not one that a break or an error left. */
+bool calls_live(void);
+
+/** At the prompt and in MM.END the calls and locals that are still there are over; false: they go on. */
+void calls_are_over(bool over);
+
+/**
+ * The FORs that count in this memory are over. They stay in the table, so that EXIT FOR leaves that loop and not
+ * the one around it, but their NEXT finds no FOR.
+ */
+void loops_end(const void *memory, size_t bytes);
+void variable_loops_end(int var_idx);
 
 void DefinedSubFunSaveState(DefinedSubFunState *state);
 void DefinedSubFunRestoreState(DefinedSubFunState *state);

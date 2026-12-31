@@ -188,12 +188,13 @@ static MmResult cmd_framebuffer_layer(const char *p, MmSurfaceId id) {
  */
 MmResult framebuffer_merge_lcd(int x, int y, int w, int h, MmGraphicsColour transparent,
                                const char *mode, const char *rate) {
+    const bool again = mode && checkstring(mode, "R");
+    const uint32_t interval = again && rate ? getint(rate, 0, 10 * 60 * 1000) : 0;
     if (!graphics_surface_exists(GRAPHICS_SURFACE_L)
             || !graphics_surface_exists(GRAPHICS_SURFACE_F)) {
         return kGraphicsInvalidReadSurface;
     }
-    if (mode && checkstring(mode, "R")) {
-        const uint32_t interval = rate ? getint(rate, 0, 10 * 60 * 1000) : 0;
+    if (again) {
         // The screen is the merge's from here on.
         if (graphics_current && graphics_current->id == GRAPHICS_SURFACE_N) {
             ON_FAILURE_RETURN(graphics_surface_write(GRAPHICS_SURFACE_F));
@@ -217,11 +218,11 @@ static MmResult cmd_framebuffer_merge(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc == 2 || argc == 4) return kArgumentCount;
 
-    const int w = graphics_surfaces[GRAPHICS_SURFACE_N].width;
-    const int h = graphics_surfaces[GRAPHICS_SURFACE_N].height;
-
     if (is_lcd()) {
-        return framebuffer_merge_lcd(0, 0, w, h, has_arg(0) ? framebuffer_transparent(argv[0]) : RGB_BLACK,
+        const MmGraphicsColour transparent = has_arg(0) ? framebuffer_transparent(argv[0]) : RGB_BLACK;
+        const int w = graphics_surfaces[GRAPHICS_SURFACE_N].width;
+        const int h = graphics_surfaces[GRAPHICS_SURFACE_N].height;
+        return framebuffer_merge_lcd(0, 0, w, h, transparent,
                                      has_arg(2) ? argv[2] : NULL, has_arg(4) ? argv[4] : NULL);
     }
 
@@ -231,6 +232,8 @@ static MmResult cmd_framebuffer_merge(const char *p) {
     const MmGraphicsColour transparent =
             has_arg(0) && graphics_mode != 1 ? framebuffer_transparent(argv[0]) : RGB_BLACK;
     if (has_arg(2)) frame_wait();
+    const int w = graphics_surfaces[GRAPHICS_SURFACE_N].width;
+    const int h = graphics_surfaces[GRAPHICS_SURFACE_N].height;
     return graphics_merge(GRAPHICS_SURFACE_F2, 0, 0, w, h, transparent);
 }
 

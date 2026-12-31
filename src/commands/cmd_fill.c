@@ -56,8 +56,9 @@ void cmd_fill(void) {
     if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
     getargs(&cmdline, 7, DELIM_COMMA);
     if (argc != 5 && argc != 7) ERROR_ARGUMENT_COUNT;
-    const int x = getint(argv[0], 0, graphics_current->width - 1);
-    const int y = getint(argv[2], 0, graphics_current->height - 1);
+    const int width = graphics_current->width, height = graphics_current->height;
+    const int x = getint(argv[0], 0, width - 1);
+    const int y = getint(argv[2], 0, height - 1);
     const MmGraphicsColour colour = graphics_get_colour(argv[4], RGB_BLACK);
     const MmGraphicsColour border = (argc == 7) ? graphics_get_colour(argv[6], RGB_BLACK) : -1;
     ON_FAILURE_ERROR(graphics_fill(graphics_current, x, y, colour, border));

@@ -689,8 +689,10 @@ int main(int argc, char *argv[]) {
         SDL_AtomicSet(&MMAbort, false);
         LocalIndex = 0;     // this should not be needed but it ensures that all
                             // space will be cleared
+        calls_are_over(true);
         pointer_program_end();
-        undeclared_is_zero = false;
+        in_page = 0;
+        page_expression = NULL;
         streamio_print_fnbr = 0;  // a break or an END inside PRINT #n leaves it set
         ClearTempMemory();  // clear temp string space (might have been used by
                             // the prompt)
@@ -714,8 +716,10 @@ int main(int argc, char *argv[]) {
             // its call does not clear that SUB's locals and CONTINUE can still
             // go back into it.
             LocalIndex = ContinuePoint ? ContinueLocalIndex : 0;
+            calls_are_over(true);
             ExecuteProgram("MM.PROMPT\0");
             LocalIndex = 0;
+            calls_are_over(true);
             display_flush();
         } else if (mmb_args.show_prompt) {
             display_puts("> ");  // print the prompt

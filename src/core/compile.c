@@ -96,6 +96,7 @@ typedef struct Node {
     uint8_t op;
     uint8_t type;           // of a variable the type of its suffix; of an operator or function its flags
     uint8_t count;          // of an array's indices
+    bool keep;              // of an operator: the right operand can call a FUNCTION, which may change the left one's text
     FunctionToken token;
     int16_t symbol;
     Value value;            // of a constant
@@ -513,6 +514,7 @@ static Node *parse_operator(Parser *x, const char **pp, Node *left, FunctionToke
     if (++x->depth > MAX_DEPTH) return NULL;
     const FunctionToken token = *next;
     FunctionToken after;
+    const bool keep = calls_function(*pp, token);
     Node *right = parse_operand(x, pp, &after);
     while (right && after != E_END && tokenprecedence(token) > tokenprecedence(after)) {
         right = parse_operator(x, pp, right, &after);
@@ -521,6 +523,7 @@ static Node *parse_operator(Parser *x, const char **pp, Node *left, FunctionToke
     Node *n = new_node(operator_of(token));
     n->token = token;
     n->type = tokentype(token);
+    n->keep = keep;
     n->left = left;
     n->right = right;
     *next = after;
@@ -779,6 +782,11 @@ static __attribute__((noinline)) int value_of(const Node *n, Value *v) {
 
     Value a, b;
     int t1 = simple_value(n->left, &a);
+    if (__builtin_expect(n->keep, 0) && (t1 & T_STR)) {
+        char *copy = (char *) GetTempStrMemory();
+        Mstrcpy(copy, a.s);
+        a.s = copy;
+    }
     int t2 = simple_value(n->right, &b);
     switch (n->op) {
         case kAdd:       ARITHMETIC(+);
@@ -847,6 +855,7 @@ static void check_with_text(const Expr *e, int type, Value v) {
     t = TypeMask(t);
     const bool same = t == type && ((t & T_NBR) ? memcmp(&f, &v.f, sizeof(f)) == 0 || (f != f && v.f != v.f)
             : (t & T_INT) ? i == v.i : Mstrcmp(s, v.s) == 0);
+    if (s != v.s) ClearTempValue(s);  // a SELECT CASE of hundreds of texts would run out of them
     if (!same) error_throw_ex(kInternalFault, "OPTION COMPILE SHADOW: not the value the text gives");
 }
 
@@ -1191,7 +1200,10 @@ static bool run_call(const Call *c, bool is_function, Value *v, int *type) {
         LocalIndex++;
     }
     error_clear_callback();
+    const uint8_t page = in_page;
+    if (page) in_page = IN_PAGE_ANSWERED;  // the names here are the program's
     ExecuteProgram(d->body);
+    if (page) in_page = page;
     mmb_regex_pattern = regex_pattern;
     if (*type & T_STR) v->s = data; else v->i = *(const MMINTEGER *) data;
     DefinedSubFunRestoreState(&state);
@@ -1572,6 +1584,18 @@ static bool run_for(Statement *s) {
     }
     if (vartbl[VarIndex].type & T_CONST) error_throw_legacy("Cannot change a constant");
     if ((type & T_STR) || (vartbl[VarIndex].type & T_STRUCT)) error_throw_legacy("Invalid variable");
+    // Before the loop is on the stack, as in cmd_for(): an error in one leaves no entry behind.
+    const char *next = nextstmt;
+    union { MMFLOAT f; MMINTEGER i; } to, step;
+    if (type & T_NBR) {
+        *(MMFLOAT *) data = expression_number(s->a);
+        to.f = expression_number(s->b);
+        step.f = s->c ? expression_number(s->c) : 1.0;
+    } else {
+        *(MMINTEGER *) data = expression_integer(s->a);
+        to.i = expression_integer(s->b);
+        step.i = s->c ? expression_integer(s->c) : 1;
+    }
     for (int i = 0; i < forindex; i++) {
         if (forstack[i].var == data && forstack[i].level == LocalIndex) {
             memmove(&forstack[i], &forstack[i + 1], (size_t) (forindex - 1 - i) * sizeof(forstack[0]));
@@ -1584,19 +1608,14 @@ static bool run_for(Statement *s) {
     f->var = data;
     f->vartype = type;
     f->level = LocalIndex;
-    forindex++;  // in case functions use FOR loops
-    const char *next = nextstmt;
-    bool over;
     if (type & T_NBR) {
-        *(MMFLOAT *) data = expression_number(s->a);
-        f->tovalue.f = expression_number(s->b);
-        f->stepvalue.f = s->c ? expression_number(s->c) : 1.0;
+        f->tovalue.f = to.f;
+        f->stepvalue.f = step.f;
     } else {
-        *(MMINTEGER *) data = expression_integer(s->a);
-        f->tovalue.i = expression_integer(s->b);
-        f->stepvalue.i = s->c ? expression_integer(s->c) : 1;
+        f->tovalue.i = to.i;
+        f->stepvalue.i = step.i;
     }
-    forindex--;
+    bool over;
     f->forptr = next + 1;
     if (!s->target) s->target = cmd_for_find_next(s->name, s->name_length, next);
     f->nextptr = s->target;
@@ -1627,7 +1646,7 @@ static bool run_next(const Statement *s) {
     } else {
         while (i >= 0 && forstack[i].nextptr != s->base.text) i--;
     }
-    if (i < 0) return false;
+    if (i < 0 || !forstack[i].var) return false;
     struct s_forstack *f = &forstack[i];
     bool over;
     if (f->vartype & T_INT) {

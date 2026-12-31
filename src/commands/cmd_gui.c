@@ -52,6 +52,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 MmResult cmd_gui_bitmap(const char *p) {
     getargs(&p, 15, DELIM_COMMA);
     if (!(argc & 1) || argc < 5) return kArgumentCount;
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    const int max_w = graphics_current->width, max_h = graphics_current->height;
 
     int x = getinteger(argv[0]);
     int y = getinteger(argv[2]);
@@ -68,11 +70,12 @@ MmResult cmd_gui_bitmap(const char *p) {
     } else if (t & T_INT) {
         s = (char *) &i64;
     } else if (t & T_STR) {
-        num_bytes = *s++;
+        s = argstring_kept(s, argv, argc, 4);
+        num_bytes = (unsigned char) *s++;
     }
 
-    int width = (argc > 5 && *argv[6]) ? getint(argv[6], 1, graphics_current->width) : 8;
-    int height = (argc > 7 && *argv[8]) ? getint(argv[8], 1, graphics_current->height) : 8;
+    int width = (argc > 5 && *argv[6]) ? getint(argv[6], 1, max_w) : 8;
+    int height = (argc > 7 && *argv[8]) ? getint(argv[8], 1, max_h) : 8;
     int scale = (argc > 9 && *argv[10]) ? getint(argv[10], 1, 15) : 1;
     int fcolour = (argc > 11 && *argv[12]) ? graphics_get_colour(argv[12], RGB_BLACK) : graphics_fcolour;
     int bcolour = (argc == 15) ? graphics_get_colour(argv[14], -1) : graphics_bcolour;

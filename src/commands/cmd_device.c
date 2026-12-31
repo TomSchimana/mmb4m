@@ -164,7 +164,7 @@ static MmResult cmd_device_gamepad_rumble(const char *p) {
     uint16_t high_freq = 0;
     uint32_t duration = 0;
     const char *p2;
-    if ((p2 = checkstring(argv[2], "OFF"))) {
+    if (has_arg(2) && (p2 = checkstring(argv[2], "OFF"))) {
         if (argc != 3) return kArgumentCount;
     } else {
         low_freq = has_arg(2) ? getint(argv[2], 0, UINT16_MAX) : UINT16_MAX;
@@ -186,7 +186,7 @@ static MmResult cmd_device_gamepad_rumble_triggers(const char *p) {
     uint16_t right = 0;
     uint32_t duration = 0;
     const char *p2;
-    if ((p2 = checkstring(argv[2], "OFF"))) {
+    if (has_arg(2) && (p2 = checkstring(argv[2], "OFF"))) {
         if (argc != 3) return kArgumentCount;
     } else {
         left = has_arg(2) ? getint(argv[2], 0, UINT16_MAX) : UINT16_MAX;

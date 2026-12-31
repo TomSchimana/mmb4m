@@ -83,6 +83,7 @@ static MmResult mandelbrot_draw(void) {
             RGB_MIDGREEN, RGB_GREEN, RGB_MYRTLE, RGB_YELLOW,
             RGB_BROWN, RGB_RUST, RGB_RED, RGB_MAGENTA,
             RGB_FUCHSIA, RGB_LILAC, RGB_WHITE, RGB_BLUE };
+    GRAPHICS_NEED_SURFACE();
     const int width = graphics_current->width;
     const int height = graphics_current->height;
     const int64_t left = view.centre_r - (int64_t) view.scale * (width / 2);
@@ -140,12 +141,13 @@ void cmd_mandelbrot(void) {
     } else if ((p = checkstring(cmdline, "CENTRE")) || (p = checkstring(cmdline, "CENTER"))) {
         getargs(&p, 3, DELIM_COMMA);
         if (argc != 3) ERROR_ARGUMENT_COUNT;
-        const int x = getint(argv[0], 0, graphics_current->width - 1);
-        const int y = getint(argv[2], 0, graphics_current->height - 1);
+        const int width = graphics_current->width, height = graphics_current->height;
+        const int x = getint(argv[0], 0, width - 1);
+        const int y = getint(argv[2], 0, height - 1);
         view.centre_r = mandelbrot_clamp(view.centre_r
-                + (int64_t) view.scale * (x - graphics_current->width / 2));
+                + (int64_t) view.scale * (x - width / 2));
         view.centre_i = mandelbrot_clamp(view.centre_i
-                + (int64_t) view.scale * (y - graphics_current->height / 2));
+                + (int64_t) view.scale * (y - height / 2));
     } else if (checkstring(cmdline, "RESET")) {
         mandelbrot_reset();
         return;

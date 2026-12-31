@@ -210,6 +210,13 @@ extern const MmGraphicsColour GRAPHICS_RGB121_COLOURS[];
 
 extern MmSurface graphics_surfaces[];
 extern MmSurface *graphics_current;
+
+/**
+ * An error unless there is a surface to draw on. Before the drawing, after the last argument:
+ * a FUNCTION in one can have written to another surface, or to none.
+ */
+#define GRAPHICS_NEED_SURFACE() \
+    do { if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface); } while (0)
 extern MmGraphicsColour graphics_fcolour;
 extern MmGraphicsColour graphics_bcolour;
 extern uint32_t graphics_font;

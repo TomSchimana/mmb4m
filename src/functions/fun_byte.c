@@ -45,6 +45,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../common/mmb4l.h"
 #include "../common/error.h"
+#include "../core/tokentbl.h"
 
 #define ERROR_NOT_A_STRING  error_throw_ex(kError, "Not a string")
 
@@ -54,6 +55,9 @@ void fun_byte(void) {
     if (argc != 3) ERROR_ARGUMENT_COUNT;
     unsigned char *s = (unsigned char *) findvar(argv[0], V_NOFIND_ERR);
     if (!(vartbl[VarIndex].type & T_STR)) ERROR_NOT_A_STRING;
-    g_integer_rtn = s[getint(argv[2], 1, vartbl[VarIndex].size)];
+    const int size = vartbl[VarIndex].size;
+    s = (unsigned char *) string_kept((char *) s, argv[2], E_END);
+    const int pos = getint(argv[2], 1, size);
+    g_integer_rtn = s[pos];
     g_rtn_type = T_INT;
 }

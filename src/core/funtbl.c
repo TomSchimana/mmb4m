@@ -55,6 +55,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 struct s_funtbl funtbl[MAXSUBFUN];
 FunHashValue funtbl_hashmap[FUN_HASHMAP_SIZE];
 size_t funtbl_count = 0;
+bool funtbl_has_function = false;
 
 MmResult funtbl_add(const char *name, FunType type, const char *addr, int *fun_idx) {
     CHECK_PARAM(name != NULL);
@@ -99,6 +100,8 @@ MmResult funtbl_add(const char *name, FunType type, const char *addr, int *fun_i
     funtbl[funtbl_count].hash = hash;
     funtbl[funtbl_count].addr = addr;
 
+    if (type == kFunction) funtbl_has_function = true;
+
     *fun_idx = funtbl_count++;
     return kOk;
 }
@@ -107,6 +110,7 @@ MmResult funtbl_clear() {
     memset(funtbl, 0, sizeof(funtbl));
     memset(funtbl_hashmap, 0xFF, sizeof(funtbl_hashmap));
     funtbl_count = 0;
+    funtbl_has_function = false;
     return kOk;
 }
 

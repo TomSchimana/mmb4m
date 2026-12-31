@@ -54,12 +54,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  * Returns -1 if (x%, y%) is outside the graphics surface.
  */
 void fun_pixel(void) {
-    if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);
-
     getargs(&ep, 5, DELIM_COMMA);
     if (argc != 3 && !(argc == 5 && mmb_features.has_cmd_page)) ON_FAILURE_ERROR(kArgumentCount);
     const int x = getinteger(argv[0]);
     const int y = getinteger(argv[2]);
+    if (!graphics_current) error_throw(kGraphicsInvalidWriteSurface);  // now: a FUNCTION in an argument can change it
     MmGraphicsColour colour = -1;
     MmSurface *surface = graphics_current;
     if (argc == 5) {

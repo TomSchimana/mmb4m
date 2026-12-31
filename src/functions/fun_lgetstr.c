@@ -51,9 +51,12 @@ void fun_lgetstr(void) {
     char *p;
     char *s = NULL;
     int64_t *src = NULL;
-    int start, nbr, j;
+    int j;
     getargs(&ep, 5, DELIM_COMMA);
     if (argc != 5) ERROR_ARGUMENT_COUNT;
+    // The numbers first: a FUNCTION in one can change the long string.
+    const int64_t start = getinteger(argv[2]);
+    int64_t nbr = getinteger(argv[4]);
     ptr1 = findvar(argv[0], V_FIND | V_EMPTY_OK);
     ERROR_ON_LONGSTRING_ELEMENT(ptr1);  // fixed in PicoMite 6aa8870
     if (vartbl[VarIndex].type & T_INT) {
@@ -64,8 +67,7 @@ void fun_lgetstr(void) {
         s = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
-    start = getint(argv[2], 1, j);
-    nbr = getinteger(argv[4]);
+    int_check(start, 1, j);
     if (nbr < 1 || nbr > MAXSTRLEN) ERROR_NUMBER_OUT_OF_BOUNDS;
     if (start + nbr > src[0]) nbr = src[0] - start + 1;
     // fixed in PicoMite ee680d4

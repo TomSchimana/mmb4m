@@ -351,7 +351,6 @@ static MmResult fun_sprite_layer(int argc, char **argv) {
 
 /** SPRITE(N [, layer]) */
 static MmResult fun_sprite_count(int argc, char **argv) {
-    targ = T_INT;
     MmResult result = kOk;
     size_t total = 0;
     if (argc == 1) {
@@ -362,6 +361,7 @@ static MmResult fun_sprite_count(int argc, char **argv) {
     } else {
         result = kArgumentCount;
     }
+    targ = T_INT;  // after the arguments, which set it too
     if (SUCCEEDED(result)) iret = total;
     return result;
 }

@@ -252,6 +252,7 @@ static MmResult cmd_sprite_transparency(const char *p) {
     MmSurfaceId id = -1;
     ON_FAILURE_RETURN(parse_sprite_id(argv[0], kParseSpriteIdMustExist, &id));
     const uint32_t alpha = cmm2 ? getint(argv[2], 1, 15) * 17 : getint(argv[2], 1, 255);
+    if (!graphics_surface_exists(id)) return kGraphicsInvalidSprite;  // SPRITE CLOSE in alpha
     MmSurface *sprite = &graphics_surfaces[id];
     for (size_t i = 0; i < (size_t) sprite->width * sprite->height; ++i) {
         if (sprite->pixels[i] >> 24) {
@@ -277,8 +278,12 @@ static MmResult cmd_sprite_next(const char *p) {
     ON_FAILURE_RETURN(parse_sprite_id(argv[0], kParseSpriteIdMustExist, &surface_id));
     MmSurface *sprite = &graphics_surfaces[surface_id];
 
-    sprite->next_x = getint(argv[2], 1 - sprite->width, graphics_current->width - 1);
-    sprite->next_y = getint(argv[4], 1 - sprite->height, graphics_current->height - 1);
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    const int max_x = graphics_current->width - 1, max_y = graphics_current->height - 1;
+    const int x = getint(argv[2], 1 - sprite->width, max_x);
+    const int y = getint(argv[4], 1 - sprite->height, max_y);
+    sprite->next_x = x;
+    sprite->next_y = y;
 
     return kOk;
 }
@@ -328,6 +333,11 @@ MmResult cmd_sprite_scroll(const char *p) {
     const int y = getint(argv[2], -maxH / 2 - 1, maxH);
     MmGraphicsColour colour = -2; // Background wraps around.
     if (argc == 5) colour = get_scroll_colour(argv[4], -2);
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    // Again, before the sprites are hidden: a FUNCTION in the colour can have changed the surface.
+    if (abs(x) > graphics_current->width || abs(y) > graphics_current->height) {
+        return mmresult_ex(kError, "Scroll is larger than the surface");
+    }
     return sprite_scroll(x, y, colour);
 }
 
@@ -339,13 +349,19 @@ static MmResult cmd_sprite_scroll_area(const char *p) {
     getargs(&p, 13, DELIM_COMMA);
     if (argc != 11 && argc != 13) return kArgumentCount;
     if (!graphics_current) return kGraphicsInvalidWriteSurface;
-    const int x = getint(argv[0], 0, graphics_current->width - 2);
-    const int y = getint(argv[2], 0, graphics_current->height - 2);
-    const int width = getint(argv[4], 1, graphics_current->width - x);
-    const int height = getint(argv[6], 1, graphics_current->height - y);
+    const int max_w = graphics_current->width, max_h = graphics_current->height;
+    const int x = getint(argv[0], 0, max_w - 2);
+    const int y = getint(argv[2], 0, max_h - 2);
+    const int width = getint(argv[4], 1, max_w - x);
+    const int height = getint(argv[6], 1, max_h - y);
     const int dx = getint(argv[8], 1 - width, width - 1);
     const int dy = getint(argv[10], 1 - height, height - 1);
     const MmGraphicsColour colour = argc == 13 ? get_scroll_colour(argv[12], -1) : -1;
+    // Again: a FUNCTION in an argument can have changed the surface.
+    if (!graphics_current || x + width > graphics_current->width
+            || y + height > graphics_current->height) {
+        return kGraphicsInvalidWriteSurface;
+    }
     return sprite_scroll_area(x, y, width, height, dx, dy, colour == -1 ? -2 : colour);
 }
 
@@ -418,10 +434,14 @@ static MmResult cmd_sprite_show(const char *p) {
     ON_FAILURE_RETURN(parse_sprite_id(argv[0], kParseSpriteIdMustExist, &surface_id));
     MmSurface *sprite = &graphics_surfaces[surface_id];
 
-    const int x = getint(argv[2], -sprite->width + 1, graphics_current->width - 1);
-    const int y = getint(argv[4], -sprite->height + 1, graphics_current->height - 1);
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    const int max_x = graphics_current->width - 1, max_y = graphics_current->height - 1;
+    const int x = getint(argv[2], -sprite->width + 1, max_x);
+    const int y = getint(argv[4], -sprite->height + 1, max_y);
     const unsigned layer = getint(argv[6], 0, GRAPHICS_MAX_LAYER);
     const int flags = has_arg(8) ? getint(argv[8], 0, 7) : -1;
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    if (!graphics_surface_exists(surface_id)) return kGraphicsInvalidSprite;
 
 #if defined(SPRITE_DEBUG)
     printf("SPRITE SHOW #%d (%d), %d, %d, layer = %d, flags = %x - surface %d\n",
@@ -450,11 +470,15 @@ static MmResult cmd_sprite_show_safe(const char *p) {
     ON_FAILURE_RETURN(parse_sprite_id(argv[0], kParseSpriteIdMustExist, &surface_id));
     MmSurface *sprite = &graphics_surfaces[surface_id];
 
-    const int x = getint(argv[2], -sprite->width + 1, graphics_current->width - 1);
-    const int y = getint(argv[4], -sprite->height + 1, graphics_current->height - 1);
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    const int max_x = graphics_current->width - 1, max_y = graphics_current->height - 1;
+    const int x = getint(argv[2], -sprite->width + 1, max_x);
+    const int y = getint(argv[4], -sprite->height + 1, max_y);
     const unsigned layer = getint(argv[6], 0, GRAPHICS_MAX_LAYER);
     const int flags = has_arg(8) ? getint(argv[8], 0, 7) : -1;
     const unsigned ontop = has_arg(10) ? getint(argv[10], 0, 1) : 0;
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
+    if (!graphics_surface_exists(surface_id)) return kGraphicsInvalidSprite;
 
 #if defined(SPRITE_DEBUG)
     if (surface_id != 128) {

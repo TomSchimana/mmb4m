@@ -62,7 +62,8 @@ static bool mouse_value_mmb4w(const char *what, const char *scale) {
         iret = (mouse_state.buttons & MOUSE_BUTTON_MIDDLE) != 0;
     } else if (checkstring(what, "W")) {
         // Windows counts 120 for a notch, and MMB4W passes that on.
-        iret = mouse_state.wheel * INT64_C(120) / (scale ? getint(scale, 1, 100) : 1);
+        const MMINTEGER divisor = scale ? getint(scale, 1, 100) : 1;  // first: a FUNCTION in it can read the wheel
+        iret = mouse_state.wheel * INT64_C(120) / divisor;
         targ = T_INT;  // after the arguments: working one out as a float changes it
         mouse_state.wheel = 0;
     } else {

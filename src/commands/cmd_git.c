@@ -668,6 +668,7 @@ static void git_url_add(char *path, size_t size, const char *s) {
  Files
 **********************************************************************************/
 
+// Each command reads it, behind its arguments: a MM.INFO(GIT ...) in one empties 'git'.
 static void git_read_token(void) {
     char dir[PATH_MAX];
     if (FAILED(file_get_config_dir(dir, sizeof(dir)))) return;
@@ -1095,13 +1096,16 @@ static void git_clone(const char *p) {
     const long long start = git_now_ms();
     getargs(&p, 5, DELIM_COMMA);
     if (argc < 1 || !*argv[0]) git_fail("GIT CLONE \"owner/repo\" [, branch$] [, folder$]");
-    snprintf(git.repo, sizeof(git.repo), "%s", getCstring(argv[0]));
-    if (argc >= 3 && *argv[2]) snprintf(git.branch, sizeof(git.branch), "%s", getCstring(argv[2]));
+    const char *repo = getCstring(argv[0]);
+    const char *branch = (argc >= 3 && *argv[2]) ? getCstring(argv[2]) : NULL;
+    const bool has_folder = argc >= 5 && *argv[4];
+    if (has_folder) ON_FAILURE_ERROR(parse_filename(argv[4], folder, sizeof(folder)));
+    git_read_token();
+    snprintf(git.repo, sizeof(git.repo), "%s", repo);
+    if (branch) snprintf(git.branch, sizeof(git.branch), "%s", branch);
     if (!strchr(git.repo, '/')) git_fail("The repository is owner/name");
     if (!git_repo_ok(git.repo)) git_fail("%s is not a repository's name", git.repo);
-    if (argc >= 5 && *argv[4]) {
-        ON_FAILURE_ERROR(parse_filename(argv[4], folder, sizeof(folder)));
-    } else {
+    if (!has_folder) {
         snprintf(folder, sizeof(folder), "%s", strchr(git.repo, '/') + 1);
     }
     if (folder[0] == '/') {
@@ -1186,6 +1190,7 @@ static void git_pull(const char *p) {
     int updated = 0, deleted = 0, conflicts = 0;
     const long long start = git_now_ms();
     checkend(p);
+    git_read_token();
     git_load_state();
     git_find_changes();
     if (!git_branch_commit(now)) {
@@ -1369,6 +1374,7 @@ static void git_push(const char *p) {
     if (argc != 1) git_fail("GIT PUSH \"message\"");
     snprintf(message, sizeof(message), "%s", getCstring(argv[0]));
     if (!message[0]) git_fail("GIT PUSH needs a message");
+    git_read_token();
     if (!git.token[0]) git_fail("GIT PUSH needs a GitHub token, the first line of %s", git.token_file);
     git_load_state();
     const int n = git_find_changes();
@@ -1437,6 +1443,7 @@ static void git_log(const char *p) {
     char path[STRINGSIZE * 5], sha[48], date[32], who[64], message[120];
     skipspace(p);
     const int n = parse_is_end(p) ? 10 : (int) getint(p, 1, 100);
+    git_read_token();
     git_load_state();
     snprintf(path, sizeof(path), "/repos/%s/commits?per_page=%d&sha=", git.repo, n);
     git_url_add(path, sizeof(path), git.branch);
@@ -1504,7 +1511,6 @@ void cmd_git(void) {
     }
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); ++i) {
         if ((p = checkstring(cmdline, commands[i].name))) {
-            git_read_token();
             commands[i].fn(p);
             git_release();
             git_json();

@@ -69,6 +69,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 static MmResult cmd_save_image(const char *p, BmpFormat format) {
     if (!graphics_current) return kGraphicsInvalidReadSurface;
+    const int width = graphics_current->width, height = graphics_current->height;
 
     getargs(&p, 9, DELIM_COMMA);
     if (argc < 1 || argc > 9 || (argc % 2 == 0)) return kArgumentCount;
@@ -78,8 +79,9 @@ static MmResult cmd_save_image(const char *p, BmpFormat format) {
 
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
     const int y = has_arg(4) ? getinteger(argv[4]) : 0;
-    const int w = has_arg(6) ? getinteger(argv[6]) : graphics_current->width;
-    const int h = has_arg(8) ? getinteger(argv[8]) : graphics_current->height;
+    const int w = has_arg(6) ? getinteger(argv[6]) : width;
+    const int h = has_arg(8) ? getinteger(argv[8]) : height;
+    if (!graphics_current) return kGraphicsInvalidReadSurface;
 
     if (format == kBmpFormatFewestColours) {
         return bmp_save(graphics_current, filename, x, graphics_top_row(graphics_current, y, h), w, h);
@@ -93,6 +95,7 @@ static MmResult cmd_save_image(const char *p, BmpFormat format) {
  */
 static MmResult cmd_save_jpg(const char *p) {
     if (!graphics_current) return kGraphicsInvalidReadSurface;
+    const int width = graphics_current->width, height = graphics_current->height;
 
     getargs(&p, 9, DELIM_COMMA);
     if (argc < 1 || argc > 9 || (argc % 2 == 0)) return kArgumentCount;
@@ -102,8 +105,9 @@ static MmResult cmd_save_jpg(const char *p) {
 
     const int x = has_arg(2) ? getinteger(argv[2]) : 0;
     const int y = has_arg(4) ? getinteger(argv[4]) : 0;
-    const int w = has_arg(6) ? getinteger(argv[6]) : graphics_current->width;
-    const int h = has_arg(8) ? getinteger(argv[8]) : graphics_current->height;
+    const int w = has_arg(6) ? getinteger(argv[6]) : width;
+    const int h = has_arg(8) ? getinteger(argv[8]) : height;
+    if (!graphics_current) return kGraphicsInvalidReadSurface;
 
     return image_save_jpg(graphics_current, filename, x,
                           graphics_top_row(graphics_current, y, h), w, h, 100);
@@ -114,6 +118,7 @@ static MmResult cmd_save_jpg(const char *p) {
  */
 static MmResult cmd_save_png(const char *p) {
     if (!graphics_current) return kGraphicsInvalidReadSurface;
+    const int width = graphics_current->width, height = graphics_current->height;
 
     getargs(&p, 9, DELIM_COMMA);
     if (argc != 1 && argc != 9) return kArgumentCount;
@@ -121,12 +126,11 @@ static MmResult cmd_save_png(const char *p) {
     char *filename = GetTempStrMemory();
     ON_FAILURE_RETURN(parse_filename(argv[0], filename, STRINGSIZE));
 
-    const int width = graphics_current->width;
-    const int height = graphics_current->height;
     const int x = argc == 9 ? getint(argv[2], 0, width - 1) : 0;
     const int y = argc == 9 ? getint(argv[4], 0, height - 1) : 0;
     const int w = argc == 9 ? getint(argv[6], 1, width - x) : width;
     const int h = argc == 9 ? getint(argv[8], 1, height - y) : height;
+    if (!graphics_current) return kGraphicsInvalidReadSurface;
 
     return png_save(graphics_current, filename, x, graphics_top_row(graphics_current, y, h), w, h);
 }
@@ -237,15 +241,29 @@ void cmd_save(void) {
         const bool clear = checkstring(p, "CLEAR") != NULL;
         if (!clear && !parse_is_end(p)) ERROR_SYNTAX;
         thread_none();
+        if (clear) {
+            for (int i = 0; i < varcnt; i++) {
+                if (vartbl[i].type != T_NOTYPE && vartbl[i].level == 0 && !static_is_live(i)) erase_check(i);
+            }
+        }
         ON_FAILURE_ERROR(context_save(&mmb_saved_context, false));
         if (clear) {
-            // ClearVars(0) would also end the SUB this is in and free the
-            // temporary memory of the statements that called it.
-            vartbl_delete_all(0);
+            // The locals of the SUB this is in stay, as on the CMM2, and its STATICs, which they point to.
+            bool arrays = false;
+            for (int i = varcnt - 1; i >= 0; i--) {
+                if (vartbl[i].type == T_NOTYPE) continue;
+                if (vartbl[i].level != 0 || static_is_live(i)) {
+                    arrays = arrays || vartbl[i].dims[0] != 0;
+                    continue;
+                }
+                variable_loops_end(i);
+                vartbl_delete(i);
+            }
             math_pid_check();
-            forindex = doindex = 0;
-            mmb_options.base = 0;
-            DimUsed = false;
+            if (!arrays) {  // one that stays keeps its OPTION BASE
+                mmb_options.base = 0;
+                DimUsed = false;
+            }
         }
     } else if ((p = checkstring(cmdline, "PNG"))) {
         result = cmd_save_png(p);

@@ -52,9 +52,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 void fun_bit(void) {
     getargs(&ep, 3, DELIM_COMMA);
     if (argc != 3) ERROR_ARGUMENT_COUNT;
-    uint64_t *s = (uint64_t *) findvar(argv[0], V_NOFIND_ERR);
+    const uint64_t *s = (const uint64_t *) findvar(argv[0], V_NOFIND_ERR);
     if (!(vartbl[VarIndex].type & T_INT)) ERROR_NOT_AN_INTEGER;
+    const uint64_t value = *s;  // before the bit, which a FUNCTION may work out
     const int bit = getint(argv[2], 0, 63);
-    g_integer_rtn = (*s >> bit) & 1;
+    g_integer_rtn = (value >> bit) & 1;
     g_rtn_type = T_INT;
 }

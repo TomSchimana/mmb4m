@@ -126,13 +126,13 @@ static MmResult cmd_blit_memory332(const char *p) {
             && !(mmb_features.graphics_type == kGraphicsTypePicomiteHdmi && graphics_mode == 5)) {
         return mmresult_ex(kError, "Only available with an RGB332 display");
     }
-    if (!graphics_current) return kGraphicsInvalidWriteSurface;
     getargs(&p, 7, DELIM_COMMA);
     if (argc != 5 && argc != 7) return kArgumentCount;
     const uint8_t *data = (const uint8_t *) get_image_addr(argv[0]);
     const int x = getint(argv[2], INT32_MIN, INT32_MAX);
     const int y = getint(argv[4], INT32_MIN, INT32_MAX);
     const int transparent = argc == 7 ? getint(argv[6], 0, 255) : -1;
+    if (!graphics_current) return kGraphicsInvalidWriteSurface;
     uint16_t size[2];
     memcpy(size, data, sizeof(size));
     const int w = size[0] & 0x7FFF, h = size[1] & 0x7FFF;
@@ -148,9 +148,6 @@ static MmResult cmd_blit_flash(const char *p) {
     if (argc != 15 && argc != 17) return kArgumentCount;
 
     const int slot = getint(argv[0], 1, FLASH_NUM_IMAGE_SLOTS);
-    int width = 0, height = 0;
-    const uint8_t *pixels = NULL;
-    ON_FAILURE_RETURN(flash_get_image(slot - 1, &width, &height, &pixels));
     MmSurfaceId dst_id = -1;
     MmResult result = mmb_features.has_cmd_framebuffer ? parse_framebuffer(argv[2], &dst_id)
                                                       : parse_page(argv[2], &dst_id);
@@ -160,6 +157,9 @@ static MmResult cmd_blit_flash(const char *p) {
     const int y2 = getint(argv[10], INT32_MIN, INT32_MAX);
     const MMINTEGER w = getinteger(argv[12]), h = getinteger(argv[14]);
     const int transparent = argc == 17 ? getint(argv[16], -1, 15) : -1;
+    int width = 0, height = 0;
+    const uint8_t *pixels = NULL;
+    ON_FAILURE_RETURN(flash_get_image(slot - 1, &width, &height, &pixels));
     if (x1 < 0 || y1 < 0 || x1 > width || y1 > height || w > width - x1 || h > height - y1) {
         return mmresult_ex(kError, "Number out of bounds");
     }
@@ -285,7 +285,7 @@ MmResult cmd_blit_read(const char *p, bool sprite) {
         src_surface = &graphics_surfaces[src_id];
     }
 
-    if (src_surface->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
+    if (!src_surface || src_surface->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
 
     // Not sure we should be doing this.
     if (x < 0) { width += x; x = 0; }

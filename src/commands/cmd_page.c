@@ -144,8 +144,8 @@ static MmResult cmd_page_scroll(const char *p) {
 /** Three pages of one size: two to read and one, which may be one of them, to write. */
 static MmResult get_three_pages(char *const *argv, int first_source, MmSurface **a, MmSurface **b,
                                 MmSurface **to) {
-    const MmSurfaceId ids[3] = { get_page(argv[0], first_source), get_page(argv[2], first_source),
-                                 get_page(argv[4], 0) };
+    MmSurfaceId ids[3];
+    for (int i = 0; i < 3; i++) ids[i] = get_page(argv[2 * i], i < 2 ? first_source : 0);
     for (int i = 0; i < 3; i++) {
         if (!graphics_surface_exists(ids[i])) return kGraphicsInvalidSurface;
     }
@@ -165,8 +165,13 @@ static MmResult cmd_page_stitch(const char *p) {
     if (argc != 7) return kArgumentCount;
     MmSurface *a, *b, *to;
     ON_FAILURE_RETURN(get_three_pages(argv, first_hidden_page(), &a, &b, &to));
-    const int w = to->width;
+    const int w = to->width, h = to->height;
     const int offset = getint(argv[6], 0, w);
+    // Again: a FUNCTION in the offset can have resized a page.
+    if (a->width != w || b->width != w || to->width != w
+            || a->height != h || b->height != h || to->height != h) {
+        return kGraphicsSurfaceSizeMismatch;
+    }
     uint32_t *row = (uint32_t *) GetTempMemory(w * sizeof(uint32_t));
     for (int y = 0; y < to->height; y++) {
         // Built aside: the page written can be one of those read.
@@ -189,10 +194,16 @@ static MmResult cmd_page_merge(const char *p) {
     if (argc != 5 && argc != 7) return kArgumentCount;
     MmSurface *a, *b, *to;
     ON_FAILURE_RETURN(get_three_pages(argv, first_hidden_page(), &a, &b, &to));
+    const int w = to->width, h = to->height;
+    const uint32_t given = argc == 7 ? (uint32_t) graphics_get_colour(argv[6], RGB_BLACK) : 0;
     const uint32_t mask = graphics_colour_depth == 12 ? 0xFFFFFFFF : 0xFFFFFF;
-    const uint32_t colour =
-            (argc == 7 ? (uint32_t) graphics_get_colour(argv[6], RGB_BLACK) : 0) & mask;
-    const size_t n = (size_t) to->width * to->height;
+    const uint32_t colour = given & mask;
+    // Again: a FUNCTION in the colour can have resized a page.
+    if (a->width != w || b->width != w || to->width != w
+            || a->height != h || b->height != h || to->height != h) {
+        return kGraphicsSurfaceSizeMismatch;
+    }
+    const size_t n = (size_t) w * h;
     for (size_t i = 0; i < n; i++) {
         const uint32_t over = b->pixels[i];
         to->pixels[i] = (over & mask) != colour ? over : a->pixels[i];

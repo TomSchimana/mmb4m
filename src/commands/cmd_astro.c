@@ -827,7 +827,7 @@ static int tryGetStringArg(const char *cmd, char *nameBuf, int nameBufLen, const
     // V_NOFIND_NULL is safe on plain keywords — returns NULL without auto-creating.
     // (Only on a name: findvar raises "Variable name" on anything else, such as a function's token: the CMM2's.)
     // (Nor on a FUNCTION's call: findvar would evaluate its arguments as indices, the PicoMite's #102.)
-    if (isnamestart(*p) && FindSubFun(p, 1) < 0 && findvar(p, V_NOFIND_NULL) != NULL && (vartbl[VarIndex].type & T_STR))
+    if (isnamestart(*p) && FindSubFun(p, 1) < 0 && findvar_type(p, V_NOFIND_NULL) != NULL && (vartbl[VarIndex].type & T_STR))
       isStrExpr = 1;
   }
 

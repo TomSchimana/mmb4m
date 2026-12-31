@@ -117,6 +117,9 @@ void cmd_colour(void) {
     }
     getargs(&cmdline, 3, DELIM_COMMA);
     if (argc % 2 != 1 ) ON_FAILURE_ERROR(kArgumentCount);
-    graphics_fcolour = getColour(argv[0], false);
-    if (has_arg(2)) graphics_bcolour = getColour(argv[2], false);
+    // Both first: a FUNCTION in the second would draw with, or change, the first.
+    const MmGraphicsColour fcolour = getColour(argv[0], false);
+    const MmGraphicsColour bcolour = has_arg(2) ? getColour(argv[2], false) : graphics_bcolour;
+    graphics_fcolour = fcolour;
+    if (has_arg(2)) graphics_bcolour = bcolour;
 }

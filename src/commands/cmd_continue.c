@@ -72,5 +72,6 @@ void cmd_continue(void) {
     // A break in a SUB: its locals, and its END SUB clears its level, not
     // level 0 (every variable).
     LocalIndex = ContinueLocalIndex;
+    calls_are_over(false);
     nextstmt = ContinuePoint;
 }

@@ -134,7 +134,7 @@ void cmd_time(void) {
     int t = T_NOTYPE;
     evaluate(p, &f, &i64, &s, &t, false);
     if (!(t & T_STR)) {
-        const int64_t delta_s = getinteger(p);
+        const int64_t delta_s = (t & T_NBR) ? FloatToInt64(f) : i64;
         const int64_t clock_ns = mmtime_clock_ns();
         const int64_t now_s = NANOSECONDS_TO_SECONDS(clock_ns);
         if (delta_s < -now_s || delta_s > CLOCK_LAST_S - now_s) error_throw_legacy("Invalid time");
@@ -142,7 +142,9 @@ void cmd_time(void) {
         mmtime_move_clock_ns(SECONDS_TO_NANOSECONDS(wanted_s) - clock_ns);
         return;
     }
-    const char *arg = getCstring(p);
+    char *text = GetTempStrMemory();
+    Mstrcpy(text, s);
+    const char *arg = MtoC(text);
     const DelimType delim[] = { ':', 0 };
     getargs(&arg, 5, delim);
     if (argc % 2 == 0) ERROR_SYNTAX;

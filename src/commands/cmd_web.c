@@ -175,7 +175,7 @@ static void client_request(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     need_client();
     if (argc != 3 && argc != 5) ERROR_SYNTAX;
-    const char *request = getstring(argv[0]);
+    const char *request = getstring_kept(argv, argc, 0);
     int size;
     char *answer = long_string(argv[2], 2, &size);
     if (size < 8) net_fail("Array too small");
@@ -208,9 +208,10 @@ static void client_write(const char *p) {
     getargs(&p, 3, DELIM_COMMA);
     need_client();
     if (argc != 1 && argc != 3) ERROR_SYNTAX;
+    const int timeout_ms = argc == 3 ? getint(argv[2], 1, 100000) : 10000;
     size_t length;
     const char *data = long_string_data(argv[0], 1, &length);
-    client_send(data, length, argc == 3 ? getint(argv[2], 1, 100000) : 10000);
+    client_send(data, length, timeout_ms);
 }
 
 /** The variable of an argument that is written to in the background. */
@@ -229,7 +230,7 @@ static void client_stream(const char *p) {
     need_client();
     if (!client_is_stream) net_fail("Not opened with WEB OPEN TCP STREAM or TLS STREAM");
     if (argc != 7) ERROR_SYNTAX;
-    const char *request = getstring(argv[0]);
+    const char *request = getstring_kept(argv, argc, 0);
     int size;
     char *data = long_string(argv[2], 2, &size);
     const int data_index = VarIndex;
@@ -334,8 +335,9 @@ static FILE *transmitted = NULL;  // left open by a statement that Ctrl-C ended
 static FILE *open_transmitted(const char *arg, int number, long long *size) {
     char path[PATH_MAX];
     struct stat info;
-    if (!*getCstring(arg)) net_fail("Cannot find file");
-    ON_FAILURE_ERROR_EX(parse_filename(arg, path, sizeof(path)), NULL);
+    const char *name = getCstring(arg);
+    if (!*name) net_fail("Cannot find file");
+    ON_FAILURE_ERROR_EX(parse_filename_of(name, path, sizeof(path)), NULL);
     if (transmitted) fclose(transmitted);
     transmitted = fopen(path, "rb");
     if (transmitted && (fstat(fileno(transmitted), &info) != 0 || !S_ISREG(info.st_mode))) {
@@ -382,10 +384,13 @@ static void value_of(const char *expression, char *saved, char *st, char *result
     MMINTEGER i = 0;
     char *s = NULL;
     int type = T_NOTYPE;
-    const bool outer = undeclared_is_zero;
-    undeclared_is_zero = true;  // a name the program does not have is 0 on a page
+    const uint8_t outer = in_page;
+    in_page = IN_PAGE_EXPRESSION | IN_PAGE_ANSWERED;  // a name the program does not have is 0 on a page
+    const PageExpression here = { st, page_expression };
+    page_expression = &here;
     evaluate(st, &f, &i, &s, &type, false);
-    undeclared_is_zero = outer;
+    page_expression = here.outer;
+    in_page = outer;
     if (type & T_STR) {
         Mstrcpy(result, s);
     } else {
@@ -492,14 +497,16 @@ static void web_mqtt(const char *p) {
     } else if ((tp = checkstring(p, "PUBLISH"))) {
         getargs(&tp, 7, DELIM_COMMA);
         if (argc < 3) ERROR_SYNTAX;
-        const char *topic = getCstring(argv[0]), *message = getstring(argv[2]);
+        const char *topic = getCstring(argv[0]), *message = getstring_kept(argv, argc, 2);
         const int qos = argc >= 5 && *argv[4] ? getint(argv[4], 0, 2) : 1;
         const int retain = argc == 7 ? getint(argv[6], 0, 1) : 1;
         mqtt_publish(topic, message + 1, (unsigned char) *message, qos, retain);
     } else if ((tp = checkstring(p, "SUBSCRIBE"))) {
         getargs(&tp, 3, DELIM_COMMA);
         if (argc != 1 && argc != 3) ERROR_SYNTAX;
-        mqtt_subscribe(getCstring(argv[0]), argc == 3 ? getint(argv[2], 0, 2) : 0);
+        const char *topic = getCstring(argv[0]);
+        const int qos = argc == 3 ? getint(argv[2], 0, 2) : 0;
+        mqtt_subscribe(topic, qos);
     } else if ((tp = checkstring(p, "UNSUBSCRIBE"))) {
         mqtt_unsubscribe(getCstring(tp));
     } else if ((tp = checkstring(p, "CLOSE"))) {

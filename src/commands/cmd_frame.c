@@ -203,6 +203,7 @@ static Cells *text_cells(int id, int *ox, int *oy, int *pw, int *ph) {
 
 /** Grows the panel table so that there is a panel 'id'. */
 static void need_panel(int id) {
+    if (!frame.main.cells) error_throw_ex(kError, "Frame not created");  // closed by an argument
     if (id <= frame.num_panels) return;
     Panel *p = realloc(frame.panels, id * sizeof(Panel));
     if (!p) error_throw(kOutOfMemory);
@@ -211,11 +212,27 @@ static void need_panel(int id) {
     frame.num_panels = id;
 }
 
-static Panel *get_panel(const char *arg, int *id_out) {
-    const int id = getint(arg, 1, frame.num_panels);
-    if (!frame.panels[id - 1].active) error_throw_ex(kError, "Panel % not active", id);
-    if (id_out) *id_out = id;
+/**
+ * An active panel. The table moves when a panel is added and goes with FRAME CLEAR, and a FUNCTION
+ * in an argument can do either: asked for by its number after the last argument.
+ */
+static Panel *panel_of(int id) {
+    if (id > frame.num_panels || !frame.panels[id - 1].active) {
+        error_throw_ex(kError, "Panel % not active", id);
+    }
     return &frame.panels[id - 1];
+}
+
+/** The number of an argument's panel, which is active. */
+static int get_panel_id(const char *arg) {
+    const MMINTEGER id = getinteger(arg);
+    int_check(id, 1, frame.num_panels);
+    (void) panel_of((int) id);
+    return (int) id;
+}
+
+static Panel *get_panel(const char *arg) {
+    return panel_of(get_panel_id(arg));
 }
 
 static void set_panel(Panel *p, int x1, int y1, int x2, int y2, uint8_t fc) {
@@ -512,10 +529,11 @@ static void frame_box(const char *p) {
 static void frame_title(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc < 3) ERROR_ARGUMENT_COUNT;
-    int id;
-    const Panel *panel = get_panel(argv[0], &id);
+    const int id = get_panel_id(argv[0]);
     const uint8_t *text = (const uint8_t *) getCstring(argv[2]);
-    const uint8_t fc = has_arg(4) ? get_colour(argv[4]) : panel->fc;
+    const int colour = has_arg(4) ? get_colour(argv[4]) : -1;
+    const Panel *panel = panel_of(id);
+    const uint8_t fc = colour < 0 ? panel->fc : colour;
     const int pw = panel->x2 - panel->x1 + 1;
     const int len = max(0, min((int) strlen((const char *) text), pw - 2));
     const int start = panel->x1 + (pw - len) / 2;
@@ -538,11 +556,13 @@ static void frame_title(const char *p) {
 static void frame_hline(const char *p) {
     getargs(&p, 7, DELIM_COMMA);
     if (argc < 3) ERROR_ARGUMENT_COUNT;
-    int id;
-    const Panel *panel = get_panel(argv[0], &id);
-    const int y = panel->y1 + getint(argv[2], 0, panel->y2 - panel->y1);
+    const int id = get_panel_id(argv[0]);
+    const MMINTEGER row = getinteger(argv[2]);
+    int_check(row, 0, panel_of(id)->y2 - panel_of(id)->y1);
     const uint8_t fc = has_arg(4) ? get_colour(argv[4]) : to_rgb121(graphics_fcolour);
     const bool dual = has_arg(6) && is_double_arg(argv[6]);
+    const Panel *panel = panel_of(id);
+    const int y = panel->y1 + (int) row;
     Cells *dst = border_cells(id);
     const bool border_dual =
             (get_cell(dst, panel->x1 - 1, panel->y1 - 1) & 0xFF) == DUAL.top_left;
@@ -582,16 +602,17 @@ static void panel_putc(int id, uint8_t c, uint8_t fc) {
 static void frame_print(const char *p) {
     getargs(&p, 7, DELIM_COMMA);
     if (argc < 3) ERROR_ARGUMENT_COUNT;
-    int id;
-    Panel *panel = get_panel(argv[0], &id);
-    frame.last_panel = id;
+    const int id = get_panel_id(argv[0]);
     const uint8_t *s = (const uint8_t *) getCstring(argv[2]);
-    const uint8_t fc = has_arg(4) ? get_colour(argv[4]) : panel->fc;
+    const int colour = has_arg(4) ? get_colour(argv[4]) : -1;
     bool wrap = false;
     if (has_arg(6)) {
         if (!checkstring(argv[6], "WRAP")) ERROR_SYNTAX;
         wrap = true;
     }
+    Panel *panel = panel_of(id);
+    const uint8_t fc = colour < 0 ? panel->fc : colour;
+    frame.last_panel = id;
 
     int ox, oy, pw, ph;
     (void) text_cells(id, &ox, &oy, &pw, &ph);
@@ -617,15 +638,16 @@ static void frame_print(const char *p) {
 static void frame_input(const char *p) {
     getargs(&p, 7, DELIM_COMMA);
     if (argc < 3) ERROR_ARGUMENT_COUNT;
-    int id;
-    Panel *panel = get_panel(argv[0], &id);
+    const int id = get_panel_id(argv[0]);
     const uint8_t *prompt = has_arg(4) ? (const uint8_t *) getCstring(argv[4]) : NULL;
-    const uint8_t fc = has_arg(6) ? get_colour(argv[6]) : panel->fc;
+    const int colour = has_arg(6) ? get_colour(argv[6]) : -1;
 
     void *var = findvar(argv[2], V_FIND);
     if (vartbl[VarIndex].type & T_CONST) error_throw_legacy("Cannot change a constant");
     const int type = vartbl[VarIndex].type;
     const int size = vartbl[VarIndex].size;
+    Panel *panel = panel_of(id);
+    const uint8_t fc = colour < 0 ? panel->fc : colour;
 
     int ox, oy, pw, ph;
     Cells *dst = text_cells(id, &ox, &oy, &pw, &ph);
@@ -672,6 +694,9 @@ static void frame_input(const char *p) {
             mmtime_sleep_ns(MICROSECONDS_TO_NANOSECONDS(1000));
         }
         restore_inverted();
+        // Another thread may have added panels, which moves the table, or taken this one away.
+        panel = panel_of(id);
+        dst = text_cells(id, &ox, &oy, &pw, &ph);
 
         if (c == '\r' || c == '\n') {
             break;
@@ -716,8 +741,8 @@ static void frame_input(const char *p) {
 /** FRAME CLS [panel] */
 static void frame_cls(const char *p) {
     if (!parse_is_end(p)) {
-        int id;
-        Panel *panel = get_panel(p, &id);
+        const int id = get_panel_id(p);
+        Panel *panel = panel_of(id);
         int ox, oy, pw, ph;
         Cells *dst = text_cells(id, &ox, &oy, &pw, &ph);
         fill_cells(dst, ox, oy, ox + pw - 1, oy + ph - 1, CELL(' ', panel->fc, panel->bc));
@@ -749,12 +774,12 @@ static void frame_cursor(const char *p) {
     } else {
         getargs(&p, 5, DELIM_COMMA);
         if (argc < 5) ERROR_ARGUMENT_COUNT;
-        int id;
-        Panel *panel = get_panel(argv[0], &id);
+        const int id = get_panel_id(argv[0]);
         int ox, oy, pw, ph;
         (void) text_cells(id, &ox, &oy, &pw, &ph);
         const int cx = getint(argv[2], 0, pw - 1);
         const int cy = getint(argv[4], 0, ph - 1);
+        Panel *panel = panel_of(id);
         panel->cx = cx;
         panel->cy = cy;
     }
@@ -809,7 +834,9 @@ static void frame_overlay(const char *p) {
 }
 
 static Overlay *get_overlay(const char *arg) {
-    Overlay *ov = find_overlay(getint(arg, 1, frame.num_panels));
+    const MMINTEGER id = getinteger(arg);
+    int_check(id, 1, frame.num_panels);
+    Overlay *ov = find_overlay((int) id);
     if (!ov) error_throw_ex(kError, "Not an overlay panel");
     return ov;
 }
@@ -818,9 +845,11 @@ static Overlay *get_overlay(const char *arg) {
 static void frame_show(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc < 5) ERROR_ARGUMENT_COUNT;
-    Overlay *ov = get_overlay(argv[0]);
+    const int id = get_overlay(argv[0])->id;
     const int x = getint(argv[2], 0, frame.main.w - 1);
     const int y = getint(argv[4], 0, frame.main.h - 1);
+    Overlay *ov = find_overlay(id);  // now: a FUNCTION in x or y can have moved them
+    if (!ov) error_throw_ex(kError, "Not an overlay panel");
     ov->ox = x;
     ov->oy = y;
     ov->visible = true;
@@ -853,10 +882,11 @@ static void frame_destroy(const char *p) {
 static void frame_vbuf(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc < 5) ERROR_ARGUMENT_COUNT;
-    Panel *panel = get_panel(argv[0], NULL);
+    const int id = get_panel_id(argv[0]);
     const int w = getint(argv[2], 1, FRAME_MAX_VSIDE);
     const int h = getint(argv[4], 1, FRAME_MAX_VSIDE);
     if ((int64_t) w * h > FRAME_MAX_VCELLS) error_throw(kOutOfMemory);
+    Panel *panel = panel_of(id);
     uint16_t *cells = frame_alloc((size_t) w * h, sizeof(uint16_t));
     free(panel->virt.cells);
     panel->virt = (Cells) { cells, w, h };
@@ -868,10 +898,15 @@ static void frame_vbuf(const char *p) {
 static void frame_scroll(const char *p) {
     getargs(&p, 5, DELIM_COMMA);
     if (argc < 5) ERROR_ARGUMENT_COUNT;
-    Panel *panel = get_panel(argv[0], NULL);
+    const int id = get_panel_id(argv[0]);
+    if (!panel_of(id)->virt.cells) error_throw_ex(kError, "Panel has no virtual buffer");
+    const MMINTEGER sx = getinteger(argv[2]);
+    int_check(sx, 0, panel_of(id)->virt.w - (panel_of(id)->x2 - panel_of(id)->x1 + 1));
+    const MMINTEGER sy = getinteger(argv[4]);
+    Panel *panel = panel_of(id);
     if (!panel->virt.cells) error_throw_ex(kError, "Panel has no virtual buffer");
-    const int sx = getint(argv[2], 0, panel->virt.w - (panel->x2 - panel->x1 + 1));
-    const int sy = getint(argv[4], 0, panel->virt.h - (panel->y2 - panel->y1 + 1));
+    int_check(sx, 0, panel->virt.w - (panel->x2 - panel->x1 + 1));
+    int_check(sy, 0, panel->virt.h - (panel->y2 - panel->y1 + 1));
     panel->sx = sx;
     panel->sy = sy;
 }
@@ -923,9 +958,12 @@ void cmd_frame(void) {
     } else if ((p = checkstring(cmdline, "COLOUR"))) {
         getargs(&p, 5, DELIM_COMMA);
         if (argc < 3) ERROR_ARGUMENT_COUNT;
-        Panel *panel = get_panel(argv[0], NULL);
-        panel->fc = get_colour(argv[2]);
-        if (has_arg(4)) panel->bc = get_colour(argv[4]);
+        const int id = get_panel_id(argv[0]);
+        const uint8_t fc = get_colour(argv[2]);
+        const int bc = has_arg(4) ? get_colour(argv[4]) : -1;
+        Panel *panel = panel_of(id);
+        panel->fc = fc;
+        if (bc >= 0) panel->bc = bc;
     } else if ((p = checkstring(cmdline, "CURSOR"))) {
         frame_cursor(p);
     } else if ((p = checkstring(cmdline, "DESTROY"))) {
@@ -980,33 +1018,36 @@ void fun_frame(void) {
         fun_inkey();  // Enter as INKEY$ gives it
         return;
     } else if ((p = checkstring(ep, "PW"))) {
-        const Panel *panel = get_panel(p, NULL);
+        const Panel *panel = get_panel(p);
         iret = panel->x2 - panel->x1 + 1;
     } else if ((p = checkstring(ep, "PH"))) {
-        const Panel *panel = get_panel(p, NULL);
+        const Panel *panel = get_panel(p);
         iret = panel->y2 - panel->y1 + 1;
     } else if ((p = checkstring(ep, "PX"))) {
-        iret = get_panel(p, NULL)->cx;
+        iret = get_panel(p)->cx;
     } else if ((p = checkstring(ep, "PY"))) {
-        iret = get_panel(p, NULL)->cy;
+        iret = get_panel(p)->cy;
     } else if ((p = checkstring(ep, "FC"))) {
-        iret = get_panel(p, NULL)->fc;
+        iret = get_panel(p)->fc;
     } else if ((p = checkstring(ep, "BC"))) {
-        iret = get_panel(p, NULL)->bc;
+        iret = get_panel(p)->bc;
     } else if ((p = checkstring(ep, "VW"))) {
-        iret = get_panel(p, NULL)->virt.w;
+        iret = get_panel(p)->virt.w;
     } else if ((p = checkstring(ep, "VH"))) {
-        iret = get_panel(p, NULL)->virt.h;
+        iret = get_panel(p)->virt.h;
     } else if ((p = checkstring(ep, "SX"))) {
-        iret = get_panel(p, NULL)->sx;
+        iret = get_panel(p)->sx;
     } else if ((p = checkstring(ep, "SY"))) {
-        iret = get_panel(p, NULL)->sy;
+        iret = get_panel(p)->sy;
     } else if ((p = checkstring(ep, "ACTIVE"))) {
-        iret = frame.panels[getint(p, 1, frame.num_panels) - 1].active;
+        const MMINTEGER id = getinteger(p);
+        int_check(id, 1, frame.num_panels);
+        iret = frame.panels[id - 1].active;
     } else if ((p = checkstring(ep, "VISIBLE"))) {
-        const int id = getint(p, 1, frame.num_panels);
-        const Overlay *ov = find_overlay(id);
-        if (!ov) error_throw_ex(kError, "Panel % is not an overlay", id);
+        const MMINTEGER id = getinteger(p);
+        int_check(id, 1, frame.num_panels);
+        const Overlay *ov = find_overlay((int) id);
+        if (!ov) error_throw_ex(kError, "Panel % is not an overlay", (int) id);
         iret = ov->visible;
     } else if ((p = checkstring(ep, "CELL"))) {
         getargs(&p, 3, DELIM_COMMA);
@@ -1017,11 +1058,13 @@ void fun_frame(void) {
     } else if ((p = checkstring(ep, "PCELL"))) {
         getargs(&p, 5, DELIM_COMMA);
         if (argc != 5) ERROR_ARGUMENT_COUNT;
-        int id, ox, oy, pw, ph;
-        (void) get_panel(argv[0], &id);
-        const Cells *c = text_cells(id, &ox, &oy, &pw, &ph);
+        int ox, oy, pw, ph;
+        const int id = get_panel_id(argv[0]);
+        (void) text_cells(id, &ox, &oy, &pw, &ph);
         const int x = getint(argv[2], 0, pw - 1);
         const int y = getint(argv[4], 0, ph - 1);
+        (void) panel_of(id);
+        const Cells *c = text_cells(id, &ox, &oy, &pw, &ph);  // where they are now
         iret = get_cell(c, ox + x, oy + y);
     } else {
         error_throw_ex(kError, "Unknown FRAME function");

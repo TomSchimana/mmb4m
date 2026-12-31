@@ -52,7 +52,7 @@ void fun_right(void) {
     getargs(&ep, 3, DELIM_COMMA);
 
     if(argc != 3) error_throw_legacy("Argument count");
-    s = getstring(argv[0]);
+    s = getstring_kept(argv, argc, 0);
     nbr = getint(argv[2], 0, MAXSTRLEN);
     if(nbr > *s) nbr = *s;                                            // get the number of chars to copy
     sret = GetTempStrMemory();                                        // this will last for the life of the command

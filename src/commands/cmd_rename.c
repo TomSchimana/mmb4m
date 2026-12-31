@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/error.h"
 #include "../common/file.h"
 #include "../common/parse.h"
+#include "../common/path.h"
 #include "../core/tokentbl.h"
 
 void cmd_rename(void) {
@@ -59,11 +60,10 @@ void cmd_rename(void) {
     char *old_filename = GetTempStrMemory();
     ON_FAILURE_ERROR(parse_filename(argv[0], old_filename, STRINGSIZE));
 
-    char *new_filename = GetTempStrMemory();
-    ON_FAILURE_ERROR(parse_filename(argv[2], new_filename, STRINGSIZE));
-
     // The name as written, not the one of the file that differs only in case: that may be what is to change.
     const char *written = getCstring(argv[2]);
+    char *new_filename = GetTempStrMemory();
+    ON_FAILURE_ERROR(path_munge(written, new_filename, STRINGSIZE));
     const size_t len = strlen(written);
     const char *slash = strrchr(new_filename, '/');
     char *name = slash ? new_filename + (slash + 1 - new_filename) : new_filename;

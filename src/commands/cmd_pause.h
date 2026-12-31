@@ -46,9 +46,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if !defined(MMB4L_CMD_PAUSE_H)
 #define MMB4L_CMD_PAUSE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /** Waits as PAUSE does: interrupts, Ctrl-C and the other threads go on. The statement runs again after an interrupt. */
 void pause_for_ns(int64_t duration_ns);
+
+/** At the start of such a statement: true if it was one that an interrupt cut short, and it has now waited to its end. */
+bool pause_goes_on(void);
 
 #endif

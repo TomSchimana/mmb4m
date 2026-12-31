@@ -292,6 +292,7 @@ static int polygon_pattern(void) {
 // The cursor.
 
 static void cursor_hide(void) {
+    GRAPHICS_NEED_SURFACE();
     if (!cursor.drawn) return;
     cursor.drawn = false;
     MmSurface *s = cursor.surface;
@@ -304,7 +305,7 @@ static void cursor_hide(void) {
 }
 
 static void cursor_show(void) {
-    if (!turtle.visible || cursor.drawn) return;
+    if (!turtle.visible || cursor.drawn || !graphics_current) return;
     MmSurface *s = graphics_current;
     const int cx = to_pixel(turtle.x), cy = to_pixel(turtle.y);
     const float size = turtle.cursor_size;
@@ -680,8 +681,9 @@ void cmd_turtle(void) {
         const bool turned = keyword("ARECTANGLE|ARECT") != NULL;
         getargs(&p, 3, DELIM_COMMA);
         if (argc != 3) ERROR_ARGUMENT_COUNT;
+        const int height = graphics_current->height;
         const int w = getint(argv[0], 1, graphics_current->width);
-        const int h = getint(argv[2], 1, graphics_current->height);
+        const int h = getint(argv[2], 1, height);
         cursor_hide();
         if (turned) {
             turned_rectangle(w, h);
