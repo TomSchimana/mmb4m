@@ -293,12 +293,26 @@ void web_reply_end(int number) {
     v->since_ms = net_now_ms();
 }
 
-static void accept_visitors(void) {
-    for (int i = 0; listener != -1 && i < WEB_CONNECTIONS; ++i) {
+/** The place for the next visitor, or NULL. */
+static Visitor *free_place(void) {
+    Visitor *oldest = NULL;
+    for (int i = 0; i < WEB_CONNECTIONS; ++i) {
         Visitor *v = visitors + i;
-        if (net_is_open(&v->connection) || net_now_ms() < v->kept_until_ms) continue;
+        if (net_is_open(&v->connection)) continue;
+        if (net_now_ms() >= v->kept_until_ms) return v;
+        if (!oldest || v->kept_until_ms < oldest->kept_until_ms) oldest = v;
+    }
+    // fixed in PicoMite f5fc5fa
+    // None: the one given up longest ago. Eight requests left alone kept every other visitor out.
+    return oldest;
+}
+
+static void accept_visitors(void) {
+    Visitor *v;
+    while (listener != -1 && (v = free_place()) != NULL) {
         const int fd = accept(listener, NULL, NULL);
         if (fd == -1) return;
+        v->kept_until_ms = 0;
         const int on = 1;
         (void) on;
 #if defined(SO_NOSIGPIPE)
@@ -346,9 +360,9 @@ void web_hold_requests(int64_t ms) {
     hold_requests(ms, false);
 }
 
-/** Returns the number of a connection whose request the program has left alone for too long, or 0. */
-static int look_after_visitors(void) {
-    int late = 0;
+/** Returns the connections whose request the program has left alone for too long, bit 0 for number 1. */
+static unsigned look_after_visitors(void) {
+    unsigned late = 0;
     for (int i = 0; visitors_ready && i < WEB_CONNECTIONS; ++i) {
         Visitor *v = visitors + i;
         if (!net_is_open(&v->connection) || i + 1 == replying) continue;
@@ -363,7 +377,7 @@ static int look_after_visitors(void) {
         } else if (v->ended && !v->waits && !v->read) {
             forget(v);
         } else if (age_ms > mmb_options.tcp_timeout) {
-            if (v->waits && !v->ended && !late) late = i + 1;
+            if (v->waits && !v->ended) late |= 1u << i;
             if (v->read) forget_unanswered(v); else forget(v);
         }
     }
@@ -402,6 +416,13 @@ void web_background(void) {
     const int64_t now_ms = net_now_ms();
     if (last_ms && thread_is_on_a_page()) hold_requests(now_ms - last_ms, true);
     last_ms = now_ms;
-    const int late = look_after_visitors();
-    if (late) net_fail("No response to request from connection no. %d", late);
+    // fixed in PicoMite cbd88f3
+    // A warning: as an error it ended the program, and with it the server, for one request.
+    unsigned late = look_after_visitors();
+    for (int i = 1; late; i++, late >>= 1) {
+        if (!(late & 1)) continue;
+        char warning[80];
+        snprintf(warning, sizeof(warning), "Warning: No response to request from connection no. %d\r\n", i);
+        display_puts(warning);
+    }
 }
