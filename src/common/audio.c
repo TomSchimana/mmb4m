@@ -673,6 +673,11 @@ static void audio_render_frame(float frame[2]) {
         }
     }
 
+    // As on the CMM2 and in MMB4W: a tone follows PLAY VOLUME, PLAY SOUND has a volume of its own.
+    if (audio_state == P_TONE) {
+        for (int c = LEFT_CHANNEL; c <= RIGHT_CHANNEL; ++c) frame[c] *= audio_filter_volume[c];
+    }
+
     // One frame of tone duration consumed per output frame, regardless
     // of channel count - decremented here rather than inside
     // audio_callback_tone() so the per-channel synthesis function stays
