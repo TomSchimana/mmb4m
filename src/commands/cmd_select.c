@@ -63,7 +63,7 @@ void cmd_select(void) {
     if (type & T_INT) i64 = *(MMINTEGER *)v;
     if (type & T_STR) {
         Mstrcpy(s, (char *)v);
-        ClearSpecificTempMemory(v);  // Free temp memory now that value is copied
+        ClearTempValue(v);  // Free temp memory now that value is copied
         v = NULL;
     }
 
@@ -71,6 +71,8 @@ void cmd_select(void) {
     MMFLOAT ft = 0.0, ftt = 0.0;
     MMINTEGER i64t = 0, i64tt = 0;
     char *st = NULL, *stt = NULL;
+
+    int used = StrTmpIndex, copies = struct_write_back_count;
 
     // Now search through the program looking for a matching END SELECT statement
     // i tracks the nesting level of any nested SELECT CASE commands
@@ -95,14 +97,10 @@ void cmd_select(void) {
             // loop through the comparison elements on the CASE line.  Each element is separated by a comma
             do {
                 // Release temporary memory buffers from previous iteration
-                if (st) {
-                    ClearSpecificTempMemory(st);
-                    st = NULL;
-                }
-                if (stt) {
-                    ClearSpecificTempMemory(stt);
-                    stt = NULL;
-                }
+                // but for a member of all elements, which is written back when the statement ends
+                if (struct_write_back_count == copies) ClearTempFrom(used);
+                else used = StrTmpIndex, copies = struct_write_back_count;
+                st = stt = NULL;
 
                 p++;                                                // step over the comma, or the last byte of the CASE command token.
                 skipspace(p);
@@ -146,6 +144,7 @@ void cmd_select(void) {
                 if (tokentbl_peek(p) == tokenTO) {                  // is there is a TO keyword?
                     tokentbl_read(&p);
                     t = type;
+                    if (type & T_STR) st = string_kept(st, p, E_END);
                     p = evaluate(p, &ftt, &i64tt, &stt, &t, false); // evaluate the right hand side of the TO expression
                     if(((type & T_NBR) && f >= ft && f <= ftt) || ((type & T_INT) && i64 >= i64t && i64 <= i64tt) || (((type & T_STR) && Mstrcmp(s, st) >= 0) && (Mstrcmp(s, stt) <= 0))) {
                         skipelement(p);
