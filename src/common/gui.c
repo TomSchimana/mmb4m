@@ -736,6 +736,7 @@ void gui_delete(int n) {
 void gui_set_state(int n, int state) {
     GuiControl *c = gui_control(n);
     if (!c) return;
+    if (n == gui_open_ref && (state & (GUI_HIDDEN | GUI_DISABLED))) gui_cancel();  // its keypad or list goes with it
     gui_let_go(n);
     const bool was_shown = is_shown(n);
     c->state |= state;
@@ -899,6 +900,7 @@ static int key_touched(bool is_text) {
 }
 
 static void keys_erase(bool is_text) {
+    if (gui_open_waits) return;  // not drawn yet
     GuiControl *c = gui_controls[gui_open_ref];
     const KeyBox top_left = key_box(is_text ? 22 : 9, is_text);
     const KeyBox bottom_right = key_box(is_text ? 10 : 2, is_text);
@@ -1276,7 +1278,7 @@ static void list_open(int n) {
 static void list_close(int n) {
     GuiControl *c = gui_controls[n];
     const GuiList *l = &c->list;
-    if (draw_begin(gui_surface(c), c->font)) {
+    if (!gui_open_waits && draw_begin(gui_surface(c), c->font)) {
         draw_box(l->x1, l->y1, l->x2, l->y2, 0, RGB_BLACK, graphics_bcolour, 0);
         draw_end();
     }
