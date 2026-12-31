@@ -154,7 +154,7 @@ static void memory_set_internal(const char *p, size_t element_size, int64_t min,
     if (element_size == 1 && !screen_memory_has(to)) {
         memset((void *) to, (int) value, (size_t) num);
     } else {
-        for (int32_t i = 0; i < num; ++i) {
+        for (int64_t i = 0; i < num; ++i) {
             memory_write(to + element_size * i, &value, element_size);
         }
     }
@@ -173,7 +173,7 @@ static void memory_set_float(const char *p) {
     if ((uintptr_t) to % 8) ERROR_ADDRESS_NOT_DIVISIBLE_BY(8);
     MMFLOAT value = getnumber(argv[2]);
     int64_t num = getint64(argv[4], 0, UINT32_MAX);
-    for (int32_t i = 0; i < num; ++i) {
+    for (int64_t i = 0; i < num; ++i) {
         memory_write(to + 8 * i, &value, 8);
     }
 }

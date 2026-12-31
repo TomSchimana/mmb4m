@@ -42,6 +42,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <limits.h>
+
 #include "../common/mmb4l.h"
 #include "../common/display.h"
 #include "../common/error.h"
@@ -54,11 +56,11 @@ void fun_at_internal(bool pixel) {
     if (commandfunction(cmdtoken) != cmd_print) ERROR_INVALID("function");
     if (pixel ? argc < 1 : argc != 3) ERROR_ARGUMENT_COUNT;
 
-    int x = (int) getinteger(argv[0]);
+    int x = getint(argv[0], INT_MIN, INT_MAX);
     int y = 0;
     const bool has_y = argc >= 3 && (!pixel || *argv[2]);
     if (has_y) {
-        y = (int) getinteger(argv[2]);
+        y = getint(argv[2], INT_MIN, INT_MAX);
     } else {
         int old_x;
         ON_FAILURE_ERROR(display_get_cursor_pos(true, &old_x, &y));  // it stays in its row

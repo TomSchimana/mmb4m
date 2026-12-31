@@ -50,7 +50,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // s$ = STRING$( nbr,  string$ )
 // s$ = STRING$( nbr,  number )
 void fun_string(void) {
-    int i, j, t = T_NOTYPE;
+    int i, t = T_NOTYPE;
+    MMINTEGER j;
     void *p;
 
     getargs(&ep, 3, DELIM_COMMA);
@@ -64,11 +65,11 @@ void fun_string(void) {
     } else if(t & T_INT)
         j = *(MMINTEGER *)p;
     else
-        j = FloatToInt32(*((MMFLOAT *)p));
+        j = FloatToInt64(*((MMFLOAT *)p));
     if(j < 0 || j > 255) error_throw_legacy("Argument value: $", argv[2]);
 
     sret = GetTempStrMemory();                                      // this will last for the life of the command
-    memset(sret + 1, j, i);
+    memset(sret + 1, (int) j, i);
     *sret = i;
     targ = T_STR;
 }
