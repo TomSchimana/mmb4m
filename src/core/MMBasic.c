@@ -3446,8 +3446,10 @@ void FloatToStr(char *p, MMFLOAT f, int m, int n, unsigned char ch) {
         // we must use scientific notation
         if(exp < -300) { f *= 1e300; f /= pow(10, exp + 300); }     // pow(10, -324) is 0
         else f /= pow(10, exp);                                     // scale the number to 1.2345
-        if(f >= 10) { f /= 10; exp++; }
         if(n < 0) n = -n;                                           // negative indicates always use exponantial format
+        // fixed in PicoMite c4af551
+        // 10, or 10 once it is rounded to the digits shown: 9.99999999999E20 was 10e+20.
+        if(fabs(f) + 0.5 / pow(10, n == STR_AUTO_PRECISION ? STR_SIG_DIGITS : n) >= 10) { f /= 10; exp++; }
         FloatToStr(p, f, m, n, ch);                                 // recursively call ourself to convert that to a string
         p = p + strlen(p);
         *p++ = 'e';                                                 // add the exponent
