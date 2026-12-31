@@ -139,8 +139,10 @@ static void parse_items(const char *arg, GuiList *list) {
     if (!(var->type & T_STR) || !var->dims[0]) error_throw_ex(kError, "Expected a string array");
     if (var->dims[1]) error_throw_ex(kError, "Expected a one dimensional array");
     if (items != var->val.s) error_throw_ex(kError, "Expected a string array");
-    if (!array_is_global(items)) error_throw_ex(kError, "Must be a global variable");
+    const struct s_vartbl *global = array_global(items);
+    if (!global) error_throw_ex(kError, "Must be a global variable");
     list->items = items;
+    snprintf(list->name, sizeof(list->name), "%.*s", MAXVARLEN, global->name);
     list->stride = var->size + 1;
     list->count = DimUpper(var->dims[0]) - mmb_options.base + 1;
 }
@@ -515,8 +517,9 @@ void cmd_ctrlval(void) {
         case kGuiListbox:
             value = getinteger(cmdline);
             c = still_there(n, type);
-            if (value < 0) value = 0;
+            gui_find_items(&c->list);
             if (value > c->list.count - 1) value = c->list.count - 1;
+            if (value < 0) value = 0;
             if (value == c->value) return;
             break;
         case kGuiNumberbox: {

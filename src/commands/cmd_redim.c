@@ -46,6 +46,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <limits.h>
 #include <string.h>
 
+#include "../common/audio.h"
+#include "../common/gui.h"
 #include "../common/mmb4l.h"
 #include "../common/utility.h"
 #include "../core/maths.h"
@@ -96,6 +98,17 @@ size_t redim_bytes(const struct s_vartbl *var) {
     if (var->type & T_STR) return n * (var->size + 1);
     if (var->type & T_STRUCT) return n * struct_type(var->size)->size;
     return n * sizeof(MMINTEGER);
+}
+
+/** What plays or shows this memory stops doing so. */
+static void memory_goes(const char *memory, size_t bytes) {
+    if (!memory) return;
+    audio_forget_array(memory, bytes);
+    gui_forget_array(memory, bytes);
+}
+
+void array_on_free(const struct s_vartbl *var) {
+    memory_goes(var->val.s, redim_bytes(var));
 }
 
 // True when the bounds differ in the last one only: the first index varies
@@ -152,6 +165,7 @@ void cmd_redim(void) {
             oldmemory = var->val.s;
             oldsize = redim_bytes(var);
             var->val.s = NULL;  // kept for the copy, not freed with the record
+            memory_goes(oldmemory, oldsize);
         }
         vartbl_delete(VarIndex);
         math_pid_check();

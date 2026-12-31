@@ -101,6 +101,18 @@ static double level_step(double distance, int ms, int rate) {
     return ms > 0 ? distance / ((double) ms * rate / 1000.0) : 1.0;
 }
 
+static bool is_in(const void *data, const char *memory, size_t bytes) {
+    return (const char *) data >= memory && (const char *) data < memory + bytes;
+}
+
+bool audio_array_uses(const char *memory, size_t bytes) {
+    return is_in(array.data[0], memory, bytes) || is_in(array.data[1], memory, bytes);
+}
+
+bool audio_sample_uses(const char *memory, size_t bytes) {
+    return is_in(sample.data[0], memory, bytes) || is_in(sample.data[1], memory, bytes);
+}
+
 void audio_sample_start(const int64_t *left, const int64_t *right, int length,
                         const float frequency[2], const AudioEnvelope envelope[2], int rate) {
     sample = (SampleState){ .data = { left, right }, .length = length };

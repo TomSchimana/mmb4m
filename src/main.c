@@ -85,6 +85,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "common/utility.h"
 #include "common/watchdog.h"
 #include "common/web.h"
+#include "core/maths.h"
 #include "core/thread.h"
 #include "core/tokentbl.h"
 
@@ -639,6 +640,7 @@ int main(int argc, char *argv[]) {
 #endif
 
     ON_FAILURE_EXIT(InitBasic());
+    vartbl_on_free = array_on_free;
     ON_FAILURE_EXIT(keyboard_init());
 
     //printf("Commands\n--------\n");

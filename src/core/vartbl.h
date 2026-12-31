@@ -277,4 +277,7 @@ void vartbl_delete_all(int level);
 MmResult vartbl_find(
         const char *name, int level, int *var_idx, int *global_idx);
 
+/** Called with an array or a structure whose memory is about to be freed. */
+extern void (*vartbl_on_free)(const struct s_vartbl *var);
+
 #endif // #if !defined(MMB4L_VARTBL_H)

@@ -171,6 +171,9 @@ MmResult audio_load_sound(const uint16_t *table);
 MmResult audio_play_array(const int16_t *left, const int16_t *right, int64_t start, int64_t end,
                           float rate, const char *interrupt);
 
+/** Ends PLAY ARRAY or PLAY SAMPLE if it reads this memory, which is about to be freed. */
+void audio_forget_array(const char *memory, size_t bytes);
+
 /**
  * Plays the 16-bit samples of speech, which are read while they play.
  *

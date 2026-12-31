@@ -104,7 +104,8 @@ typedef struct {
 } GuiGauge;
 
 typedef struct {
-    const char *items;  // of a global string array, each a length and the characters
+    const char *items;  // of a global string array, each a length and the characters; NULL once it is gone
+    char name[MAXVARLEN + 1];
     int stride;
     int count;
     int max_rows;       // 0 for as many as fit
@@ -188,6 +189,10 @@ void gui_number_to_text(GuiControl *control);
 
 /** The keypad or the list that is open is closed, and its control has the value it had. */
 void gui_cancel(void);
+
+/** A LISTBOX whose array this is is empty until there is an array of that name again. */
+void gui_forget_array(const char *memory, size_t bytes);
+void gui_find_items(GuiList *list);
 
 /** The control whose keypad or list is open, 0 for none, and the text it had before. */
 extern int gui_open_ref;

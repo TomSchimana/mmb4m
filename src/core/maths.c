@@ -1058,15 +1058,20 @@ static PidController *pid_channels[MAX_PID_CHANNELS + 1];
 // one, declared at level 0 or a parameter or STATIC pointing at a global's
 // data, as in PicoMite V7.0.00b4 (RequireGlobal).
 bool array_is_global(const void *q1) {
-    if (vartbl[VarIndex].level == 0) return true;
-    if (!(vartbl[VarIndex].type & T_PTR)) return false;
+    return array_global(q1) != NULL;
+}
+
+/** That global variable, whose name a parameter does not have. */
+const struct s_vartbl *array_global(const void *q1) {
+    if (vartbl[VarIndex].level == 0) return &vartbl[VarIndex];
+    if (!(vartbl[VarIndex].type & T_PTR)) return NULL;
     for (int i = 0; i < varcnt; i++) {
         if (vartbl[i].type && vartbl[i].level == 0 && !(vartbl[i].type & T_PTR)
                 && vartbl[i].val.s == (const char *) q1) {
-            return true;
+            return &vartbl[i];
         }
     }
-    return false;
+    return NULL;
 }
 
 static MMFLOAT pid_update(PidController *pid, MMFLOAT setpoint, MMFLOAT measurement) {

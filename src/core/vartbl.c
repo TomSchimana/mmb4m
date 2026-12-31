@@ -304,6 +304,8 @@ bool vartbl_in_part(const struct s_vartbl *var, int dim, int64_t offset) {
     return part && dim == part->dim && offset < part->left;
 }
 
+void (*vartbl_on_free)(const struct s_vartbl *var) = NULL;
+
 void vartbl_delete(int var_idx) {
 
     assert(vartbl_init_called);
@@ -317,11 +319,12 @@ void vartbl_delete(int var_idx) {
     if (symbols_on) symbol_unlink(var_idx);
 
     // FreeMemory associated with string and array variables unless they are pointers.
-    if (((vartbl[var_idx].type & (T_STR | T_STRUCT)) || vartbl[var_idx].dims[0] != 0)
-            && !(vartbl[var_idx].type & T_PTR)) {
+    if (vartbl[var_idx].type & T_PTR) {
+        vartbl_parts[var_idx].left = 0;
+    } else if ((vartbl[var_idx].type & (T_STR | T_STRUCT)) || vartbl[var_idx].dims[0] != 0) {
+        if (vartbl_on_free && ((vartbl[var_idx].type & T_STRUCT) || vartbl[var_idx].dims[0])) vartbl_on_free(vartbl + var_idx);
         FreeMemory(vartbl[var_idx].val.s); // Free any memory (if allocated).
     }
-    if (vartbl[var_idx].type & T_PTR) vartbl_parts[var_idx].left = 0;
     memset(vartbl + var_idx, 0x0, sizeof(struct s_vartbl));
     if (var_idx == varcnt - 1) varcnt--;
     if (var_idx < vartbl_free_idx) vartbl_free_idx = var_idx;

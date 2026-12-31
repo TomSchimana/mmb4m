@@ -46,6 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define MMBASIC_AUDIO_ARRAY_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define AUDIO_ARRAY_MIN_FREQUENCY  10.0
@@ -71,6 +72,10 @@ void audio_array_start(const int16_t *left, const int16_t *right, int64_t start,
 
 /** The next frame of PLAY ARRAY, false when the array has ended. */
 bool audio_array_frame(float frame[2]);
+
+/** Whether what PLAY ARRAY or PLAY SAMPLE started last begins in this memory. */
+bool audio_array_uses(const char *memory, size_t bytes);
+bool audio_sample_uses(const char *memory, size_t bytes);
 
 /**
  * Starts PLAY SAMPLE.

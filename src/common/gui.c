@@ -680,7 +680,7 @@ static void gui_draw(int n) {
         case kGuiCaption:    draw_caption(c); break;
         case kGuiGauge:      draw_gauge(c); break;
         case kGuiBargauge:   draw_bargauge(c); break;
-        case kGuiListbox:    draw_listbox(c); break;
+        case kGuiListbox:    gui_find_items((GuiList *) &c->list); draw_listbox(c); break;
         case kGuiSlider:     draw_slider(c); break;
         case kGuiArea:
         case kGuiNone:       break;
@@ -1329,6 +1329,26 @@ void gui_cancel(void) {
     }
 }
 
+void gui_forget_array(const char *memory, size_t bytes) {
+    for (int n = 1; n <= gui_highest; ++n) {
+        GuiControl *c = gui_controls[n];
+        if (!c || c->type != kGuiListbox || c->list.items < memory || c->list.items >= memory + bytes) continue;
+        c->list.items = NULL;
+        c->list.count = 0;
+        if (n == gui_open_ref) gui_cancel();
+    }
+}
+
+void gui_find_items(GuiList *list) {
+    int i;
+    if (list->items || FAILED(vartbl_find(list->name, 0, &i, NULL))) return;
+    const struct s_vartbl *var = &vartbl[i];
+    if (!(var->type & T_STR) || !var->dims[0] || var->dims[1] || !var->val.s) return;
+    list->items = var->val.s;
+    list->stride = var->size + 1;
+    list->count = DimUpper(var->dims[0]) - mmb_options.base + 1;
+}
+
 // ---- What a press does ----
 
 /** A slider's value from where the touch is. */
@@ -1460,6 +1480,7 @@ static void gui_press_control(int n) {
             slider_follow(n);
             return;
         case kGuiListbox:
+            gui_find_items(&c->list);
             if (c->list.count > 0) gui_open(n);
             return;
         case kGuiNumberbox:

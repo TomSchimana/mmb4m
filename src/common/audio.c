@@ -1325,6 +1325,8 @@ static MmResult audio_stop_for_next(void) {
     return result;
 }
 
+static bool reads_variables = false;  // since a PLAY ARRAY or PLAY SAMPLE
+
 MmResult audio_play_array(const int16_t *left, const int16_t *right, int64_t start, int64_t end,
                           float rate, const char *interrupt) {
     ON_FAILURE_RETURN(audio_init());
@@ -1340,11 +1342,25 @@ MmResult audio_play_array(const int16_t *left, const int16_t *right, int64_t sta
     if (SUCCEEDED(result)) {
         audio_array_start(left, right, start, end, (double)rate / AUDIO_SAMPLE_RATE);
         audio_state = P_ARRAY;
+        reads_variables = true;
         interrupt_enable(kInterruptAudio1, interrupt);
     }
 
     UNLOCK_AUDIO("audio_play_array");
     return result;
+}
+
+void audio_forget_array(const char *memory, size_t bytes) {
+    if (!reads_variables) return;  // every END SUB with an array comes here
+    LOCK_AUDIO("audio_forget_array");
+    const bool array = audio_state == P_ARRAY || audio_state == P_PAUSE_ARRAY;
+    const bool sample = audio_state == P_SAMPLE || audio_state == P_PAUSE_SAMPLE;
+    const bool reads = (array && audio_array_uses(memory, bytes)) || (sample && audio_sample_uses(memory, bytes));
+    if (!array && !sample) reads_variables = false;
+    UNLOCK_AUDIO("audio_forget_array");
+    if (!reads) return;
+    interrupt_fire(kInterruptAudio1);  // it is over, and the program may wait for that
+    (void) audio_stop();
 }
 
 MmResult audio_play_speech(const int16_t *samples, size_t count, float rate, const char *interrupt) {
@@ -1423,6 +1439,7 @@ MmResult audio_play_sample(const int64_t *left, const int64_t *right, int length
     if (SUCCEEDED(result)) result = audio_configure(rate, 2);
     if (SUCCEEDED(result)) {
         audio_sample_start(left, right, length, frequency, envelope, rate);
+        reads_variables = true;
         audio_state = P_SAMPLE;
         interrupt_enable(kInterruptAudio1, interrupt);
     }
