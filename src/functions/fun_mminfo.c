@@ -272,13 +272,19 @@ static void mminfo_exists_symlink(const char *p) {
     g_integer_rtn = file_exists_symlink(path);
 }
 
+/** checkstring(), but the variable file$ is not the keyword FILE. */
+static const char *exists_keyword(const char *p, const char *keyword) {
+    skipspace(p);
+    return p[strlen(keyword)] == '$' ? NULL : checkstring(p, keyword);
+}
+
 static void mminfo_exists(const char *p) {
     const char *p2;
-    if ((p2 = checkstring(p, "DIR"))) {
+    if ((p2 = exists_keyword(p, "DIR"))) {
         mminfo_exists_dir(p2);
-    } else if ((p2 = checkstring(p, "FILE"))) {
+    } else if ((p2 = exists_keyword(p, "FILE"))) {
         mminfo_exists_file(p2);
-    } else if ((p2 = checkstring(p, "SYMLINK"))) {
+    } else if ((p2 = exists_keyword(p, "SYMLINK"))) {
         mminfo_exists_symlink(p2);
     } else {
         const char *path = get_path(p);
