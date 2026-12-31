@@ -60,6 +60,7 @@ void fun_lcompare(void) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(dest);
         q = (char *)&dest[1];
         d = dest[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
@@ -69,6 +70,7 @@ void fun_lcompare(void) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(2);
         src = (int64_t *)ptr2;
+        ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
         s = src[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);

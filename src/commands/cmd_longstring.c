@@ -63,6 +63,7 @@ static void longstring_append(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(dest);
         q = (char *)&dest[1];
         q += dest[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
@@ -114,6 +115,7 @@ static void longstring_copy(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(2);
         src = (int64_t *)ptr2;
+        ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
         i = src[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
@@ -137,6 +139,7 @@ static void longstring_concat(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(dest);
         d = dest[0];
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
@@ -147,6 +150,7 @@ static void longstring_concat(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(2);
         src = (int64_t *)ptr2;
+        ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
         i = s = src[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
@@ -169,6 +173,7 @@ static void longstring_lcase(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(dest);
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     i = dest[0];
@@ -202,6 +207,7 @@ static void longstring_left(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(2);
         src = (int64_t *)ptr2;
+        ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
     nbr = i = getint(argv[4], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
@@ -268,6 +274,7 @@ static void longstring_mid(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(2);
         src = (int64_t *)ptr2;
+        ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
     start = getint(argv[4], 1, src[0]);
@@ -320,6 +327,7 @@ static void longstring_print(const char *tp) {
                     ERROR_ARG_NOT_INTEGER_ARRAY(2);
             }
             dest = (int64_t *)ptr1;
+            ERROR_ON_LONGSTRING_LENGTH(dest);
             q = (char *)&dest[1];
         } else {
             if (i == 0)
@@ -354,6 +362,7 @@ static void longstring_replace(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(dest);
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     p = getstring(argv[2]);
@@ -406,6 +415,7 @@ static void longstring_right(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(2);
         src = (int64_t *)ptr2;
+        ERROR_ON_LONGSTRING_LENGTH(src);
         p = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(2);
     nbr = i = getint(argv[4], 0, 0x7FFFFFFF);  // fixed in PicoMite 8d44510
@@ -456,6 +466,7 @@ void longstring_trim(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(dest);
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     // fixed in PicoMite ee680d4
@@ -479,6 +490,7 @@ void longstring_ucase(const char *tp) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(dest);
         q = (char *)&dest[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     i = dest[0];
@@ -511,7 +523,8 @@ static void cmd_longstring_aes128(const char *tp) {
         else aes_random_iv(iv);
     }
     int64_t *src = NULL, *dest = NULL;
-    parseintegerarray(argv[2], &src, 2, 1, NULL, false);
+    const int card2 = parseintegerarray(argv[2], &src, 2, 1, NULL, false);
+    if (src[0] < 0 || src[0] > (int64_t) (card2 - 1) * 8) error_throw_ex(kError, "Invalid long string");
     if (src[0] % 16) error_throw_ex(kError, "input must be multiple of 16 elements long");
     if (src[0] < -ivadd) error_throw_ex(kError, "input must be at least 16 elements long");
     const int card3 = parseintegerarray(argv[4], &dest, 3, 1, NULL, false);
@@ -556,7 +569,8 @@ static void cmd_longstring_base64(const char *p) {
     if (argc != 3) ERROR_ARGUMENT_COUNT;
     int64_t *dest = NULL, *src = NULL;
     const int capacity = (parseintegerarray(argv[2], &dest, 2, 1, NULL, true) - 1) * 8;
-    parseintegerarray(argv[0], &src, 1, 1, NULL, false);
+    const int card = parseintegerarray(argv[0], &src, 1, 1, NULL, false);
+    if (src[0] < 0 || src[0] > (int64_t) (card - 1) * 8) error_throw_ex(kError, "Invalid long string");
     const unsigned need = encode ? b64e_size(src[0]) : b64d_size(src[0]);
     if ((unsigned) capacity < need) error_throw_ex(kError, "Array too small");
     const unsigned char *in = (const unsigned char *) &src[1];

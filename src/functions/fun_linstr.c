@@ -64,6 +64,7 @@ void fun_linstr(void) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         dest = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(dest);
         str = (char *)&dest[0];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base);

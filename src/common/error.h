@@ -220,6 +220,13 @@ void error_clear_callback();
         if ((vartbl[VarIndex].type & T_INT) && vartbl[VarIndex].dims[0] > 0 \
                 && (const char *) (ptr) != vartbl[VarIndex].val.s) ERROR_SYNTAX; \
     } while (0)
+// The length in the first element has to fit the array findvar() found: any program
+// can write a number there, and the characters would be read and written past the end.
+#define ERROR_ON_LONGSTRING_LENGTH(a) \
+    do { \
+        if ((a)[0] < 0 || (a)[0] > (int64_t) (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8) \
+            error_throw_ex(kError, "Invalid long string"); \
+    } while (0)
 #define ERROR_ARG_NOT_INTEGER_ARRAY(i)    error_throw_ex(kError, "Argument % must be an integer array", i)
 #define ERROR_ARG_NOT_NUMBER(i)           error_throw_ex(kError, "Argument % must be a number", i)
 #define ERROR_ARG_NOT_NUMBER_ARRAY(i)     error_throw_ex(kError, "Argument % must be a number array", i)

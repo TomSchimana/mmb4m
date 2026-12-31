@@ -60,6 +60,7 @@ void fun_lgetstr(void) {
         if (vartbl[VarIndex].dims[1] != 0) ERROR_INVALID_VARIABLE;
         if (vartbl[VarIndex].dims[0] <= 0) ERROR_ARG_NOT_INTEGER_ARRAY(1);
         src = (int64_t *)ptr1;
+        ERROR_ON_LONGSTRING_LENGTH(src);
         s = (char *)&src[1];
     } else ERROR_ARG_NOT_INTEGER_ARRAY(1);
     j = (DimUpper(vartbl[VarIndex].dims[0]) - mmb_options.base) * 8;
