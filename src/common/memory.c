@@ -94,7 +94,7 @@ static unsigned int MBitsGet(void *addr);
 static void MBitsSet(void *addr, int bits);
 static int MemSize(void* addr);
 static void *getheap(int size);
-static void *GetSystemMemory(int size);
+static void *GetSystemMemory(int size, int clear);
 
 static void *memory_allocate_aligned(size_t size) {
 #if defined(_WIN32)
@@ -224,13 +224,17 @@ void *GetMemory(size_t msize) {
 // PicoMite's core/Memory.c do: a buffer is pushed on top, and the clear pops from
 // the top, so neither walks the whole table on every command.
 void *GetTempMemory(int NbrBytes) {
+    return GetTempMemoryPart(NbrBytes, NbrBytes);
+}
+
+void *GetTempMemoryPart(int NbrBytes, int clear) {
     assert(memory_initialised);
     if (StrTmpIndex >= MAXTEMPSTRINGS) {
         ON_FAILURE_ERROR_EX(kOutOfTemporaryBuffers, NULL);
         return NULL;
     }
     StrTmpLocalIndex[StrTmpIndex] = LocalIndex;
-    StrTmp[StrTmpIndex] = GetSystemMemory(NbrBytes);
+    StrTmp[StrTmpIndex] = GetSystemMemory(NbrBytes, clear);
     TempMemoryIsChanged = true;
     return StrTmp[StrTmpIndex++];
 }
@@ -395,7 +399,7 @@ static void *getheap(int size) {
 // for temporary memory: variables and arrays come from the top down, so the search
 // for a temporary buffer does not have to pass them. The bottom page stays unused,
 // as in getheap().
-static void *GetSystemMemory(int size) {
+static void *GetSystemMemory(int size, int clear) {
     unsigned int n = 0, k;
     char *addr;
     k = (size + PAGESIZE - 1)/PAGESIZE;                             // nbr of pages rounded up
@@ -409,7 +413,7 @@ static void *GetSystemMemory(int size) {
                     MBitsSet(addr, PUSED);
                 }
                 memory_note_taken(n);
-                memset(addr, 0, size);                              // zero the memory
+                memset(addr, 0, clear);                             // zero the memory
                 return (void *)addr;
             }
         } else

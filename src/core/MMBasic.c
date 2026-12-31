@@ -883,6 +883,19 @@ static __attribute__((noinline, cold)) bool index_in_part(const struct s_vartbl 
     return vartbl_in_part(var, i, offset);
 }
 
+char *text_of_call(const char *name, const char *args) {
+    skipspace(args);
+    const char *end = args;
+    for (bool quoted = false; *end && (quoted || *end != '\''); end++) {  // no comment, and not the number of the line
+        if (*end == '"') quoted = !quoted;
+    }
+    while (end > args && end[-1] == ' ') end--;
+    const bool wrap = *args == '(' && getclosebracket(args) + 1 < end;
+    char *text = GetTempMemory(strlen(name) + (end - args) + 4);
+    sprintf(text, wrap ? "%s(%.*s)" : "%s %.*s", name, (int) (end - args), args);
+    return text;
+}
+
 /** Is this argument, a name to its end, a() with nothing in the brackets? */
 bool is_whole_array(const char *arg) {
     const char *end = arg + strlen(arg);
@@ -1057,19 +1070,19 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     struct s_args {
         union u_argval val[MAX_ARG_COUNT];
         int type[MAX_ARG_COUNT];
-        struct s_vartbl *var[MAX_ARG_COUNT];                        // the caller's variable
+        struct s_vartbl *var[MAX_ARG_COUNT];                        // the caller's variable; what follows is not cleared
 
         // Arguments provided by caller.
-        char buf1[STRINGSIZE];
+        char buf1[ARGBUF_SIZE];
         char *v1[MAX_ARG_COUNT];
         int c1;
 
         // Parameters in sub/fun definition.
-        char buf2[STRINGSIZE];
+        char buf2[ARGBUF_SIZE];
         char *v2[MAX_ARG_COUNT];
         enum ParamConvention convention[MAX_ARG_COUNT];
         int c2;
-    } *args = GetTempMemory(sizeof(struct s_args));
+    } *args = GetTempMemoryPart(sizeof(struct s_args), offsetof(struct s_args, buf1));
 
     // now split up the arguments in the caller.
     CurrentLinePtr = caller_state.line_ptr;                         // report errors at the caller

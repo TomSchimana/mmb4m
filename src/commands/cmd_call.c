@@ -57,11 +57,10 @@ void cmd_call(void) {
     const char *q = skipexpression(cmdline);
     if (*q == ',') q++;
     int i = FindSubFun(cmd, kSub);  // find a subroutine.
-    cstring_cat(cmd, " ", STRINGSIZE);
-    cstring_cat(cmd, q, STRINGSIZE);
-    // MMPrintString(p);PRet();
     if (i >= 0) {  // >= 0 means it is a user defined command
-        DefinedSubFun(false, cmd, i, NULL, NULL, NULL, NULL);
+        const char *text = text_of_call(cmd, q);
+        ClearSpecificTempMemory(cmd);  // each level of a SUB that calls itself has only the one
+        DefinedSubFun(false, text, i, NULL, NULL, NULL, NULL);
     } else {
         ERROR_SUB_NOT_FOUND;
     }

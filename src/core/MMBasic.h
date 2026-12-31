@@ -355,6 +355,9 @@ char *findline(int, int);
 const char *findlabel(const char *labelptr);
 const char *skipvar(const char *p, int noerror);
 const char *skipexpression(const char *p);
+
+/** The text of a call for CALL: the name and the arguments, in one pair of brackets, as "F (3), 4" would be F(3). */
+char *text_of_call(const char *name, const char *args);
 const char *GetNextCommand(const char *p, const char **CLine, const char *EOFMsg);
 const char *IfInlineCommand(const char *p);
 int FunctionType(char *p);

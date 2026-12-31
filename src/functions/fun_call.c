@@ -61,11 +61,11 @@ void fun_call(void) {
     q = skipexpression(q);
     if (*q == ',') q++;
     int i = FindSubFun(fun, kFunction);  // find a function.
-    cstring_cat(fun, " ", STRINGSIZE);
-    cstring_cat(fun, q, STRINGSIZE);
     targ = T_NOTYPE;
     if (i >= 0) {  // >= 0 means it is a user defined function
-        DefinedSubFun(true, fun, i, &f, &i64, &s, &targ);
+        const char *text = text_of_call(fun, q);
+        ClearSpecificTempMemory(fun);  // each level of a FUNCTION that calls itself has only the one
+        DefinedSubFun(true, text, i, &f, &i64, &s, &targ);
     } else {
         ERROR_FUNCTION_NOT_FOUND;
     }

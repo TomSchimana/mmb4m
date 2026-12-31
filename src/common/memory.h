@@ -68,6 +68,9 @@ void memory_log(void);
 
 void *GetMemory(size_t msize);
 void *GetTempMemory(int NbrBytes);
+
+/** As GetTempMemory(), but only the first bytes are 0, for what is taken often. */
+void *GetTempMemoryPart(int NbrBytes, int clear);
 void *GetTempStrMemory(void);
 void ClearTempMemory(void);
 void ClearSpecificTempMemory(void *addr);
