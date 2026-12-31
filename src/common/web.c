@@ -59,6 +59,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "mqtt.h"
 #include "options.h"
 #include "web.h"
+#include "../core/thread.h"
 
 #define MOST_OF_A_REQUEST  65536
 #define CLOSING_MS         1000
@@ -333,11 +334,16 @@ static void take_request(Visitor *v) {
     }
 }
 
-void web_hold_requests(int64_t ms) {
+/** One that has ended may only have closed its sending side, or be gone: then it would keep its place. */
+static void hold_requests(int64_t ms, bool ended_too) {
     for (int i = 0; visitors_ready && i < WEB_CONNECTIONS; ++i) {
         Visitor *v = visitors + i;
-        if ((v->waits || v->read) && !v->ended) v->since_ms += ms;
+        if ((v->waits || v->read) && (ended_too || !v->ended)) v->since_ms += ms;
     }
+}
+
+void web_hold_requests(int64_t ms) {
+    hold_requests(ms, false);
 }
 
 /** Returns the number of a connection whose request the program has left alone for too long, or 0. */
@@ -391,6 +397,11 @@ void web_background(void) {
     mqtt_background();
     take_datagrams();
     accept_visitors();
+    // A FUNCTION in an {expression} of a page: the program is answering, and the others wait for that.
+    static int64_t last_ms = 0;
+    const int64_t now_ms = net_now_ms();
+    if (last_ms && thread_is_on_a_page()) hold_requests(now_ms - last_ms, true);
+    last_ms = now_ms;
     const int late = look_after_visitors();
     if (late) net_fail("No response to request from connection no. %d", late);
 }

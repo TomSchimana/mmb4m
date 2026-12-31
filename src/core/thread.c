@@ -667,6 +667,14 @@ void thread_interrupt_own(const char *routine) {
     owned[k].id = cur->id;
 }
 
+bool thread_is_on_a_page(void) {
+    if (undeclared_is_zero) return true;
+    for (int i = 0; cur && i <= MAX_THREADS; ++i) {
+        if (threads[i] != cur && alive(threads[i]) && threads[i]->undeclared_is_zero) return true;
+    }
+    return false;
+}
+
 bool thread_interrupt_may(const char *routine) {
     if (!cur) return true;
     const Thread *o = owner_of(routine);

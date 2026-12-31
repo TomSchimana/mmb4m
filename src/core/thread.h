@@ -89,6 +89,9 @@ void thread_poll(int64_t until_ns);
 /** Notes that the running thread set up this interrupt routine. */
 void thread_interrupt_own(const char *routine);
 
+/** Is a page of WEB TRANSMIT PAGE in work, here or in a thread that waits for its turn ? */
+bool thread_is_on_a_page(void);
+
 /** Can this interrupt be taken now, by the running thread or the one it belongs to ? */
 bool thread_interrupt_may(const char *routine);
 
