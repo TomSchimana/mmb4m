@@ -614,6 +614,8 @@ static MmResult path_mkdir_internal(const char *path) {
         result = path_is_directory(path) ? kOk : kNotADirectory;
     } else {
         result = file_mkdir(path);
+        // Another MMBasic, started at the same moment, may have made it since.
+        if (result == EEXIST && path_is_directory(path)) result = kOk;
     }
 
     RETURN_RESULT(result);
