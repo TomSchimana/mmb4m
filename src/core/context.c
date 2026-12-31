@@ -60,6 +60,7 @@ struct s_Context {
     VarPart *parts;         // The part of an array that a parameter has.
     char **data;            // A copy of each one's data, or NULL.
     size_t *bytes;
+    uint32_t *sums;         // Of a structure's TYPE; not for CHAIN, which leaves the variables as they are.
     int count;
     int free_idx;
     VarHashValue hashmap[VARS_HASHMAP_SIZE];
@@ -89,6 +90,7 @@ void context_free(Context **context) {
     }
     free((*context)->data);
     free((*context)->bytes);
+    free((*context)->sums);
     free((*context)->vars);
     free((*context)->parts);
     free(*context);
@@ -114,7 +116,8 @@ MmResult context_save(Context **context, bool globals_only) {
     c->parts = (VarPart *) calloc((size_t) varcnt + 1, sizeof(VarPart));
     c->data = (char **) calloc((size_t) varcnt + 1, sizeof(char *));
     c->bytes = (size_t *) calloc((size_t) varcnt + 1, sizeof(size_t));
-    if (!c->vars || !c->parts || !c->data || !c->bytes) {
+    c->sums = (uint32_t *) calloc((size_t) varcnt + 1, sizeof(uint32_t));
+    if (!c->vars || !c->parts || !c->data || !c->bytes || !c->sums) {
         context_free(context);
         return kOutOfMemory;
     }
@@ -128,6 +131,7 @@ MmResult context_save(Context **context, bool globals_only) {
         c->vars[i] = vartbl[i];
         c->parts[i] = vartbl_parts[i];
         c->bytes[i] = context_data_size(&vartbl[i]);
+        if (!globals_only && (vartbl[i].type & T_STRUCT)) c->sums[i] = struct_type_sum(vartbl[i].size);
         if (c->bytes[i] == 0) continue;
         c->data[i] = (char *) malloc(c->bytes[i]);
         if (!c->data[i]) {
@@ -165,7 +169,8 @@ MmResult context_restore(const Context *c) {
     for (int i = 0; fits && i < c->count; i++) {
         if (!(c->vars[i].type & T_STRUCT)) continue;
         fits = c->vars[i].size < struct_type_count
-                && (!c->bytes[i] || context_data_size(&c->vars[i]) == c->bytes[i]);
+                && (!c->bytes[i] || context_data_size(&c->vars[i]) == c->bytes[i])
+                && (!c->sums[i] || struct_type_sum(c->vars[i].size) == c->sums[i]);  // fixed in CMM2V1.5 f429d9e
     }
     mmb_options.base = base;
     if (!fits) return mmresult_ex(kError, "The TYPEs are not those of the saved structures");

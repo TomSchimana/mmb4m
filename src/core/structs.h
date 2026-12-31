@@ -96,6 +96,9 @@ MmResult struct_prepare(void);
 
 const StructType *struct_type(int index);
 
+/** A sum of what the members of a type are and where. */
+uint32_t struct_type_sum(int index);
+
 /** Finds a type by its name, any case; -1 if there is none. */
 int struct_type_find(const char *name);
 

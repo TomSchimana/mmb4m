@@ -117,6 +117,19 @@ const StructType *struct_type(int index) {
     return &types[index];
 }
 
+uint32_t struct_type_sum(int index) {
+    const StructType *t = struct_type(index);
+    uint32_t sum = 2166136261u;
+    for (int i = 0; i < t->member_count; i++) {
+        const StructMember *m = &t->members[i];
+        for (const char *c = m->name; *c; c++) sum = (sum ^ (unsigned char) *c) * 16777619u;
+        const uint32_t what[] = { m->type, m->type == T_STRUCT ? struct_type_sum(m->size) : m->size,
+                                  (uint32_t) m->offset, (uint32_t) m->elements };
+        for (size_t k = 0; k < sizeof(what) / sizeof(what[0]); k++) sum = (sum ^ what[k]) * 16777619u;
+    }
+    return sum;
+}
+
 int struct_type_find(const char *name) {
     for (int i = 0; i < struct_type_count; i++) {
         if (cstring_casecmp(types[i].name, name) == 0) return i;
