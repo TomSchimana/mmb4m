@@ -50,6 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "logger.h"
 #include "prompt.h"
 #include "streamio.h"
+#include "utf8_columns.h"
 #include "serial.h"
 #include "utility.h"
 
@@ -62,6 +63,8 @@ MmResult (*streamio_0_write_fn)(const char *buf, size_t *sz) = NULL;
 // counts from; it used the console's cursor.
 int streamio_print_fnbr = 0;
 
+static Utf8Columns file_columns[MAXOPENFILES + 1];
+
 /** Moves the column of a file or serial port past what was written to it. */
 static void streamio_advance_column(int fnbr, const char *buf, size_t sz) {
     int column = file_table[fnbr].column;
@@ -69,10 +72,11 @@ static void streamio_advance_column(int fnbr, const char *buf, size_t sz) {
         const unsigned char ch = (unsigned char) buf[i];
         if (ch == '\r' || ch == '\n') {
             column = 0;
+            file_columns[fnbr].missing = 0;
         } else if (ch == '\t') {
             column = (column / 8 + 1) * 8;  // the next tab stop, as a terminal shows it
-        } else if ((ch & 0xC0) != 0x80) {   // not the continuation of a UTF-8 character
-            column++;
+        } else {
+            column += utf8_columns(&file_columns[fnbr], ch);
         }
     }
     file_table[fnbr].column = column;
@@ -99,6 +103,7 @@ MmResult streamio_close(int fnbr) {
         streamio_printer_fnbr = 0;
         remove(streamio_printer_path);
     }
+    file_columns[fnbr].missing = 0;
     file_table[fnbr].column = 0;  // the next file opened as fnbr starts in column 0
 
     switch (file_table[fnbr].type) {

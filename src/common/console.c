@@ -47,6 +47,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdio.h>
 
 #include "console.h"
+#include "utf8_columns.h"
 #include "console_private.h"
 #include "error.h"
 #include "interrupt.h"
@@ -127,6 +128,9 @@ MmResult console_cursor_up(int count) {
     RETURN_RESULT_EX(kOk, "self.x=%d, self.y=%d", self.x, self.y);
 }
 
+static Utf8Columns written;          // the character being written
+static int written_x, written_y;     // and where it began
+
 /** Moves the tracked cursor by a character that was written. */
 static void console_track_cursor(char c) {
     bool printable = false; // Is 'c' a printable character?
@@ -135,10 +139,21 @@ static void console_track_cursor(char c) {
         printable = true;
     } else {
         if (isprint(c) || (unsigned char) c >= 0xC0) {
-            // A UTF-8 character is counted as one column, at its first byte;
-            // the bytes that follow it, 0x80 to 0xBF, take none. A wide one
-            // such as CJK takes two on screen and is still counted as one.
+            // A UTF-8 character is counted at its first byte, a wide one again at its last.
             printable = true;
+            (void) utf8_columns(&written, (unsigned char) c);
+            written_x = self.x;
+            written_y = self.y;
+        } else if ((unsigned char) c >= 0x80) {
+            const int more = utf8_columns(&written, (unsigned char) c);
+            if (more > 0) {
+                const bool fits = written_x + 2 <= self.width;  // or all of it is on the next line
+                self.x = fits ? written_x + 2 : 2;
+                self.y = fits ? written_y : written_y + 1;
+            } else if (more < 0) {
+                self.x = written_x;
+                self.y = written_y;
+            }
         } else {
             switch (c) {
                 case '\b':
