@@ -57,6 +57,7 @@ extern int parsefloatrarray(const char *tp, MMFLOAT **a1float, int argno, int di
 // Base64, for MATH(BASE64) and LONGSTRING BASE64.
 unsigned b64e_size(unsigned in_size);
 unsigned b64d_size(unsigned in_size);
+unsigned b64_count(const unsigned char *in, unsigned in_len);  // without the line ends and blanks
 unsigned b64_encode(const unsigned char *in, unsigned in_len, unsigned char *out);
 unsigned b64_decode(const unsigned char *in, unsigned in_len, unsigned char *out);
 

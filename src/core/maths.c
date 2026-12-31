@@ -2461,6 +2461,14 @@ static unsigned b64_int(unsigned ch) {
 unsigned b64e_size(unsigned in_size) { return 4 * ((in_size + 2) / 3); }
 unsigned b64d_size(unsigned in_size) { return (3 * in_size) / 4; }
 
+static bool b64_skipped(unsigned char c) { return c == '\r' || c == '\n' || c == ' ' || c == '\t'; }  // files have line ends in it
+
+unsigned b64_count(const unsigned char *in, unsigned in_len) {
+    unsigned n = 0;
+    for (unsigned i = 0; i < in_len; i++) n += !b64_skipped(in[i]);
+    return n;
+}
+
 unsigned b64_encode(const unsigned char *in, unsigned in_len, unsigned char *out) {
     unsigned j = 0, k = 0, s[3] = { 0 };
     for (unsigned i = 0; i < in_len; i++) {
@@ -2488,6 +2496,7 @@ unsigned b64_encode(const unsigned char *in, unsigned in_len, unsigned char *out
 unsigned b64_decode(const unsigned char *in, unsigned in_len, unsigned char *out) {
     unsigned j = 0, k = 0, s[4];
     for (unsigned i = 0; i < in_len; i++) {
+        if (b64_skipped(in[i])) continue;
         s[j++] = b64_int(in[i]);
         if (j == 4) {
             out[k + 0] = ((s[0] & 255) << 2) + ((s[1] & 0x30) >> 4);
@@ -2558,7 +2567,7 @@ void fun_math(void){
 					in[i] = instr[i + 1];
 				}
 			}
-			const unsigned need = encode ? b64e_size(card) : b64d_size(card);
+			const unsigned need = encode ? b64e_size(card) : b64d_size(b64_count(in, card));
 			if(!outstr && card2 < (int) need) error_throw_legacy("Output array too small");
 			if(outstr && need > outmax) error_throw_legacy("Output exceeds string size");
 			unsigned char *out = GetTempMemory(b64e_size(card + 1) + 4);

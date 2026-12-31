@@ -571,7 +571,7 @@ static void cmd_longstring_base64(const char *p) {
     const int capacity = (parseintegerarray(argv[2], &dest, 2, 1, NULL, true) - 1) * 8;
     const int card = parseintegerarray(argv[0], &src, 1, 1, NULL, false);
     if (src[0] < 0 || src[0] > (int64_t) (card - 1) * 8) error_throw_ex(kError, "Invalid long string");
-    const unsigned need = encode ? b64e_size(src[0]) : b64d_size(src[0]);
+    const unsigned need = encode ? b64e_size(src[0]) : b64d_size(b64_count((const unsigned char *) &src[1], src[0]));
     if ((unsigned) capacity < need) error_throw_ex(kError, "Array too small");
     const unsigned char *in = (const unsigned char *) &src[1];
     unsigned char *out = (unsigned char *) &dest[1];
