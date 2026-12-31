@@ -90,6 +90,8 @@ static int gui_highest = 0;                             // no control has a high
 static bool gui_active = false;
 static uint32_t gui_pages = 1;
 static bool gui_open_waits = false;  // the keypad or list opens after the interrupt routine
+static MmSurfaceId gui_open_on = GRAPHICS_NONE;  // where it is drawn, and the background of its keys
+static MmGraphicsColour gui_open_back;
 
 static int key_down = -1;       // the key of the keypad that is touched
 static bool key_alt = false;    // the keypad's other keys
@@ -114,6 +116,10 @@ static void keyboard_open(void);
 static void keyboard_touch(void);
 static void keyboard_release(void);
 static void keyboard_close(bool cancel);
+static void keys_erase(bool is_text);
+static void keyboard_draw(void);
+static void keyboard_draw_key(int key, bool pressed);
+static void format_draw_keys(int pressed);
 static void format_open(void);
 static void format_touch(void);
 static void format_release(void);
@@ -692,8 +698,36 @@ static bool is_shown(int n) {
     return gui_is_on_page(n) && !(gui_controls[n]->state & GUI_HIDDEN);
 }
 
+static bool covering = false;  // all are drawn, and what is open after them
+
+/** Over a control that was drawn under it. */
+static void draw_open_again(void) {
+    if (!gui_open_ref || gui_open_waits || covering) return;
+    const MmSurface *s = gui_surface(gui_controls[gui_open_ref]);
+    if (!s || s->id != gui_open_on) return;  // the program writes to another page
+    const GuiType type = gui_controls[gui_open_ref]->type;
+    if (type == kGuiListbox) {
+        list_draw(gui_open_ref);
+    } else {
+        const int pressed = key_down;
+        const MmGraphicsColour back = graphics_bcolour;
+        graphics_bcolour = gui_open_back;
+        keys_erase(type == kGuiTextbox);  // the gaps between the keys too
+        graphics_bcolour = back;
+        if (type == kGuiFormatbox) {
+            format_draw_keys(pressed);
+        } else {
+            keyboard_draw();
+            if (pressed >= 0) keyboard_draw_key(pressed, true);
+        }
+        key_down = pressed;
+    }
+}
+
 void gui_update(int n) {
-    if (is_shown(n)) gui_draw(n);
+    if (!is_shown(n)) return;
+    gui_draw(n);
+    if (n != gui_open_ref) draw_open_again();
 }
 
 void gui_redraw(int n) {
@@ -741,7 +775,9 @@ void gui_set_state(int n, int state) {
     const bool was_shown = is_shown(n);
     c->state |= state;
     // Hidden it is drawn once more, in the colour of the background.
-    if (was_shown) gui_draw(n);
+    if (!was_shown) return;
+    gui_draw(n);
+    if (n != gui_open_ref) draw_open_again();
 }
 
 void gui_hide_all(void) {
@@ -761,12 +797,14 @@ void gui_clear_state(int n, int state) {
 }
 
 void gui_cover_all(bool covered) {
+    covering = true;
     for (int n = 1; n <= gui_highest; ++n) {
         GuiControl *c = gui_controls[n];
         if (!c || (covered && n == gui_open_ref)) continue;
         c->state = covered ? c->state | GUI_COVERED : c->state & ~GUI_COVERED;
         gui_update(n);
     }
+    covering = false;
 }
 
 void gui_show_pages(uint32_t pages) {
@@ -781,6 +819,7 @@ void gui_show_pages(uint32_t pages) {
         gui_draw(n);
         c->state &= ~GUI_HIDDEN;
     }
+    draw_open_again();
     gui_pages = pages;
     for (int n = 1; n <= gui_highest; ++n) {
         if (gui_controls[n] && !(before & (1u << gui_controls[n]->page))) gui_update(n);
@@ -1392,6 +1431,9 @@ static bool spinbox_step(GuiControl *c) {
 static void open_now(void) {
     const GuiType type = gui_controls[gui_open_ref]->type;
     gui_open_waits = false;
+    const MmSurface *s = gui_surface(gui_controls[gui_open_ref]);
+    gui_open_on = s ? s->id : GRAPHICS_NONE;
+    gui_open_back = graphics_bcolour;
     if (type == kGuiListbox) {
         list_open(gui_open_ref);
     } else if (type == kGuiFormatbox) {
@@ -1613,6 +1655,7 @@ static void message_draw_button(const GuiMessage *m, int i, bool up) {
 MmResult gui_message_draw(GuiMessage *m) {
     MmSurface *s = graphics_current;
     if (!s) return kGraphicsInvalidWriteSurface;
+    if (!gui_open_waits) gui_cancel();  // the message would lie over an open keypad or list
     gui_cover_all(true);
     const int w = font_width(graphics_font), h = font_height(graphics_font);
     size_t longest = 0, button = 0;
@@ -1655,4 +1698,5 @@ void gui_message_erase(const GuiMessage *m) {
         draw_end();
     }
     gui_cover_all(false);
+    if (gui_open_ref) gui_cover_all(true);  // a keypad opens after this interrupt routine
 }
