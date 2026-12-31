@@ -880,6 +880,7 @@ MmResult graphics_sprite_create(MmSurfaceId id, int width, int height) {
     // sprite; a return value of 0 has a special meaning for some of the SPRITE() functions.
     if (id == 0) return kGraphicsInvalidSpriteIdZero;
 
+    if (graphics_surface_exists(id)) return kGraphicsSurfaceAlreadyExists;  // and keeps its pixels
     MmResult result = graphics_surface_create(id, kGraphicsInactiveSprite, width, height);
     DIAGNOSTIC_IGNORE_ARRAY_BOUNDS
     MmSurface *s = &graphics_surfaces[id];
@@ -1121,12 +1122,14 @@ static inline void graphics_set_pixel_safe(MmSurface *surface, int x, int y, MmG
 }
 
 MmResult graphics_draw_pixel(MmSurface *surface, int x, int y, MmGraphicsColour colour) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     graphics_set_pixel_safe(surface, x, y, colour);
     surface->dirty = true;
     return kOk;
 }
 
 MmResult graphics_get_pixel(MmSurface *surface, int x, int y, MmGraphicsColour *colour) {
+    if (!surface) return kGraphicsInvalidReadSurface;
     y = graphics_row(surface, y);
     if (x >= 0 && y >= 0 && x < surface->width && y < surface->height) {
         *colour = surface->pixels[y*surface->width + x];
@@ -1203,6 +1206,7 @@ static bool in_sector(int dx, int dy, int from, int to) {
 // The PicoMite's ARC, a row at a time (2541ccb).
 MmResult graphics_draw_arc(MmSurface *surface, int x, int y, int r1, int r2, int arcrad1,
                            int arcrad2, MmGraphicsColour colour) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     const int from = arcrad1 % 360, to = from + (arcrad2 - arcrad1);
     for (int dy = -r2; dy <= r2; ++dy) {
         const int64_t square = (int64_t) dy * dy;
@@ -1298,6 +1302,7 @@ MmResult graphics_draw_aa_line(MmSurface *surface, MMFLOAT x0, MMFLOAT y0, MMFLO
 MmResult graphics_draw_bitmap(MmSurface *surface, int x1, int y1, int width, int height, int scale,
                               MmGraphicsColour fcolour, MmGraphicsColour bcolour,
                               const unsigned char* bitmap) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     const int hres = surface->width;
     const int vres = surface->height;
     y1 = graphics_row(surface, y1);  // Of its top row: a bitmap is never upside down.
@@ -1333,6 +1338,7 @@ MmResult graphics_draw_bitmap(MmSurface *surface, int x1, int y1, int width, int
 
 MmResult graphics_draw_box(MmSurface *surface, int x1, int y1, int x2, int y2, int width,
                            MmGraphicsColour colour, MmGraphicsColour fill) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     MmResult result = kOk;
 
     // Make sure the coordinates are in the right sequence.
@@ -1450,19 +1456,26 @@ MmResult graphics_draw_circle(MmSurface *surface, int x, int y, int radius, int 
     int A, B;
     int asp;
     MMFLOAT aspect2;
+    // Mirrored it is the same, and one wider than any surface would leave the integers and the memory below.
+    aspect = fabs(aspect);
+    if (radius > 0 && !(aspect * radius <= 1000000.0)) aspect = 1000000.0 / radius;
     if (w > 1) {
         if (fill >= 0) {  // thick border with filled centre
             graphics_draw_circle(surface, x, y, radius, 0, colour, colour, aspect);
+            // A border as thick as the radius, or as the half width, leaves no centre.
             aspect2 = ((aspect * (MMFLOAT)radius) - (MMFLOAT)w) / ((MMFLOAT)(radius - w));
-            graphics_draw_circle(surface, x, y, radius - w, 0, fill, fill, aspect2);
+            if (radius > w && aspect2 >= 0) graphics_draw_circle(surface, x, y, radius - w, 0, fill, fill, aspect2);
         } else {  // thick border with empty centre
             int r1 = radius - w, r2 = radius, xs = -1, xi = 0, i, j, k, m = 0, ll = radius;
             if (aspect > 1.0) ll = (int)((MMFLOAT)radius * aspect);
+            if (((int64_t) ll / 16 + 2) * ((int64_t) r2 * 2 + 1) * 4 > INT_MAX) return kOutOfMemory;
             int ints_per_line = RoundUptoInt((ll * 2) + 1) / 32;
             uint32_t* br = (uint32_t*)GetTempMemory(((ints_per_line + 1) * ((r2 * 2) + 1)) * 4);
             graphics_draw_filled_circle(x, y, r2, r2, 1, ints_per_line, br, aspect, aspect);
             aspect2 = ((aspect * (MMFLOAT)r2) - (MMFLOAT)w) / ((MMFLOAT)r1);
-            graphics_draw_filled_circle(x, y, r1, r2, 0, ints_per_line, br, aspect, aspect2);
+            if (r1 > 0 && aspect2 >= 0) {
+                graphics_draw_filled_circle(x, y, r1, r2, 0, ints_per_line, br, aspect, aspect2);
+            }
             x = (int)((MMFLOAT)x + (MMFLOAT)r2 * (1.0 - aspect));
             for (j = 0; j < r2 * 2 + 1; j++) {
                 for (i = 0; i < ints_per_line; i++) {
@@ -1578,6 +1591,7 @@ MmResult graphics_draw_circle(MmSurface *surface, int x, int y, int radius, int 
 
 MmResult graphics_draw_line(MmSurface *surface, int x1, int y1, int x2, int y2, int width,
                             MmGraphicsColour colour) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     if (y1 == y2) {
         return graphics_draw_rectangle(surface, x1, y1, x2, y2 + width - 1, colour);  // horiz line
     }
@@ -1613,6 +1627,7 @@ MmResult graphics_draw_line(MmSurface *surface, int x1, int y1, int x2, int y2, 
 
 MmResult graphics_draw_rbox(MmSurface *surface, int x1, int y1, int x2, int y2, int radius,
                             MmGraphicsColour colour, MmGraphicsColour fill) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     // Make sure the coordinates are in the right sequence.
     if (x1 > x2) SWAP(int, x1, x2);
     if (y1 > y2) SWAP(int, y1, y2);
@@ -1666,7 +1681,7 @@ MmResult graphics_draw_bezier(MmSurface *surface, int n, const int64_t *x, const
     // The PicoMite's PlotBezier() (graphics/Draw.c): the Bernstein form in 8.24 fixed point, so
     // that the same pixels are set, stepped three times the diagonal of the control points' box.
     enum { SHIFT = 24, ONE = 1 << SHIFT, HALF = 1 << (SHIFT - 1), MAX_POINTS = 16 };
-    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
     if (n < 2 || n > MAX_POINTS) return kInternalFault;
 
     int64_t min_x = x[0], max_x = x[0], min_y = y[0], max_y = y[0];
@@ -1719,8 +1734,8 @@ MmResult graphics_draw_bezier(MmSurface *surface, int n, const int64_t *x, const
 
 MmResult graphics_combine_pixels(MmSurface *src, MmSurface *dst, int x, int y, int w, int h,
                                  MmGraphicsColour colour, GraphicsPixelOp op) {
-    if (src->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
-    if (dst->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (!src || src->type == kGraphicsNone) return kGraphicsInvalidReadSurface;
+    if (!dst || dst->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
 
     const int64_t right = min((int64_t) x + w, min(src->width, dst->width));
     const int64_t bottom = min((int64_t) y + h, min(src->height, dst->height));
@@ -1757,7 +1772,7 @@ static inline bool graphics_fill_here(const FillState *f, int x, int y) {
 
 MmResult graphics_fill(MmSurface *surface, int x, int y, MmGraphicsColour colour,
                        MmGraphicsColour border) {
-    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
     const int w = surface->width, h = surface->height;
     if (x < 0 || y < 0 || x >= w || y >= h) return kOk;
     y = graphics_row(surface, y);
@@ -1829,7 +1844,7 @@ MmResult graphics_fill(MmSurface *surface, int x, int y, MmGraphicsColour colour
 
 MmResult graphics_triangle_save(MmSurface *surface, MmSurfaceId id, int x0, int y0, int x1, int y1,
                                 int x2, int y2) {
-    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
 
     // The part of the triangle's box that is on the surface, one pixel when there is none.
     const int left = min(max(0, min(x0, min(x1, x2))), surface->width - 1);
@@ -1865,7 +1880,7 @@ MmResult graphics_triangle_save(MmSurface *surface, MmSurfaceId id, int x0, int 
 }
 
 MmResult graphics_triangle_restore(MmSurface *surface, MmSurfaceId id) {
-    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
     MmSurface *buffer = &graphics_surfaces[id];
     if (buffer->type != kGraphicsBuffer || !buffer->background) {
         return mmresult_ex(kError, "Buffer was not made by TRIANGLE SAVE");
@@ -1883,7 +1898,7 @@ MmResult graphics_triangle_restore(MmSurface *surface, MmSurfaceId id) {
 
 MmResult graphics_draw_rectangle(MmSurface *surface, int x1, int y1, int x2, int y2,
                                  MmGraphicsColour colour) {
-    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
     y1 = graphics_row(surface, y1);
     y2 = graphics_row(surface, y2);
 
@@ -1909,6 +1924,7 @@ MmResult graphics_draw_rectangle(MmSurface *surface, int x1, int y1, int x2, int
 
 MmResult graphics_draw_triangle(MmSurface *surface, int x0, int y0, int x1, int y1, int x2, int y2,
                                 MmGraphicsColour colour, MmGraphicsColour fill) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     if (x0 * (y1 - y2) + x1 * (y2 - y0) + x2 * (y0 - y1) == 0) {
         // points are co-linear i.e zero area
         if (y0 > y1) {
@@ -2125,6 +2141,7 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
             && src_surface->height == h && dst_surface->height == h) {
         RETURN_RESULT(graphics_copy_internal(src_surface, dst_surface));
     }
+    if (w <= 0 || h <= 0) RETURN_RESULT(kOk);
     src_y = graphics_top_row(src_surface, src_y, h);
     dst_y = graphics_top_row(dst_surface, dst_y, h);
 
@@ -2155,13 +2172,13 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
         w = max(0, w + src_x);
         src_x = 0;
     }
-    if (src_x + w >= src_surface->width) w = max(0, src_surface->width - src_x);
+    if (w >= src_surface->width - src_x) w = max(0, src_surface->width - src_x);
 
     if (src_y < 0) {
         h = max(0, h + src_y);
         src_y = 0;
     }
-    if (src_y + h >= src_surface->height) h = max(0, src_surface->height - src_y);
+    if (h >= src_surface->height - src_y) h = max(0, src_surface->height - src_y);
 
     if (dst_x < 0) {
         w = max(0, w + dst_x);
@@ -2171,7 +2188,7 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
         }
         dst_x = 0;
     }
-    if (dst_x + w >= dst_surface->width) w = max(0, dst_surface->width - dst_x);
+    if (w >= dst_surface->width - dst_x) w = max(0, dst_surface->width - dst_x);
 
     if (dst_y < 0) {
         h = max(0, h + dst_y);
@@ -2181,7 +2198,7 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
         }
         dst_y = 0;
     }
-    if (dst_y + h >= dst_surface->height) h = max(0, dst_surface->height - dst_y);
+    if (h >= dst_surface->height - dst_y) h = max(0, dst_surface->height - dst_y);
 
     // LOG_DEBUG(
     //     "src_x=%d, src_y=%d, dst_x=%d, dst_y=%d, w=%d, h=%d, src_id=%d, dst_id=%d, "
@@ -2306,6 +2323,7 @@ MmResult graphics_blit(int src_x, int src_y, int dst_x, int dst_y, int w, int h,
 
 MmResult graphics_blit_memory_compressed(MmSurface *surface, char *data, int x, int y, int w, int h,
                                          int transparent) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     unsigned count = 0;
     int colour = -1;
     for (int yy = y; yy < y + h; ++yy) {
@@ -2329,6 +2347,7 @@ MmResult graphics_blit_memory_compressed(MmSurface *surface, char *data, int x, 
 
 MmResult graphics_blit_memory_rgb332(MmSurface *surface, const uint8_t *data, int x, int y, int w, int h,
                                      int transparent) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     unsigned count = 0;
     int value = 0;
     for (int64_t yy = y; yy < (int64_t) y + h; ++yy) {
@@ -2353,6 +2372,7 @@ MmGraphicsColour graphics_rgb332_colour(int n) {
 
 MmResult graphics_blit_memory_uncompressed(MmSurface *surface, char *data, int x, int y, int w,
                                            int h, int transparent) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     unsigned count = 0;
     int colour;
     for (int yy = y; yy < y + h; ++yy) {
@@ -2383,7 +2403,7 @@ MmResult graphics_blit_memory_uncompressed(MmSurface *surface, char *data, int x
 
 MmResult graphics_draw_rgb121(MmSurface *surface, const uint8_t *image, int stride, int src_x,
                               int src_y, int x, int y, int w, int h, int transparent) {
-    if (surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
+    if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidWriteSurface;
     if (x <= -w || y <= -h) return kOk;
     const int first_x = max(0, -x), last_x = (int) min((int64_t) surface->width - x, w);
     const int first_y = max(0, -y), last_y = (int) min((int64_t) surface->height - y, h);
@@ -2489,6 +2509,7 @@ MmResult graphics_blit_resize(MmSurface *src, int src_x, int src_y,
 }
 
 MmResult graphics_cls(MmSurface *surface, MmGraphicsColour colour) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     if (graphics_mode == 1) screen_colours_tiles_reset();
     surface->cursor_x = 0;
     surface->cursor_y = 0;
@@ -2515,6 +2536,7 @@ MmResult graphics_copy(MmSurface *src, MmSurface *dst, MmGraphicsColour transpar
 MmResult graphics_draw_char(MmSurface *surface,  int *x, int *y, uint32_t font,
                             MmGraphicsColour fcolour, MmGraphicsColour bcolour, char c,
                             TextOrientation orientation) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     if (graphics_y_up) {
         // Text looks the same whichever way y counts: only the point it hangs at is another.
         *y = graphics_row(surface, *y);
@@ -2722,6 +2744,7 @@ GraphicsTextEnd graphics_text_end = { 0, 0 };
 MmResult graphics_draw_string(MmSurface *surface, int x, int y, uint32_t font, TextHAlign jh,
                               TextVAlign jv, TextOrientation jo, MmGraphicsColour fcolour,
                               MmGraphicsColour bcolour, const char *s) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     if (graphics_y_up) {
         // As in graphics_draw_char().
         y = graphics_row(surface, y);
@@ -2916,9 +2939,11 @@ static inline MmResult graphics_scroll_right(MmSurface *surface, int x, MmGraphi
 }
 
 MmResult graphics_scroll(MmSurface *surface, int x, int y, MmGraphicsColour fill) {
-    if (surface->type == kGraphicsNone) return kGraphicsInvalidSurface;
-    // TODO: Sanity check x.
-    // TODO: Sanity check y.
+    if (!surface || surface->type == kGraphicsNone) return kGraphicsInvalidSurface;
+    // Again: a FUNCTION in a later argument can have changed the surface or its size.
+    if (abs(x) > surface->width || abs(y) > surface->height) {
+        return mmresult_ex(kError, "Scroll is larger than the surface");
+    }
 
     MmResult result = kOk;
 
@@ -3346,6 +3371,7 @@ static MmResult graphics_draw_filled_polygon_internal(MmSurface *surface, int n,
 
 MmResult graphics_draw_filled_polygon(MmSurface *surface, int n, float *px, float *py,
                                       MmGraphicsColour c, MmGraphicsColour f) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     assert(f >= 0);
     assert(px[0] == px[n - 1]);
     assert(py[0] == py[n - 1]);
@@ -3381,6 +3407,7 @@ MmResult graphics_draw_filled_polygon(MmSurface *surface, int n, float *px, floa
 
 MmResult graphics_draw_polyline(MmSurface *surface, int n, float *px, float *py,
                                 MmGraphicsColour c) {
+    if (!surface) return kGraphicsInvalidWriteSurface;
     MmResult result = kOk;
     for (int i = 0; SUCCEEDED(result) && i < n - 1; ++i) {
         result = graphics_draw_line(graphics_current, roundf(px[i]), roundf(py[i]),
