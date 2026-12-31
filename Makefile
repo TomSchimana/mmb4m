@@ -43,14 +43,14 @@ endif
 
 # A comment after a := assignment lands inside the value, trailing spaces and
 # all, so the reasons go above the lines rather than beside them.
-# Big Sur is the oldest macOS with Apple Silicon; High Sierra is the oldest we
-# support at all.
+# Big Sur is the oldest macOS with Apple Silicon, and the oldest Apple's C++ library
+# supports on Intel.
 ifeq ($(ARCH),silicon)
     MACH := arm64
     MACOS_MIN := 11.0
 else ifeq ($(ARCH),intel)
     MACH := x86_64
-    MACOS_MIN := 10.13
+    MACOS_MIN := 11.0
 else ifneq ($(ARCH),linux)
     $(error ARCH must be silicon or intel, not '$(ARCH)')
 endif
@@ -116,7 +116,13 @@ DEPS    := $(OBJECTS:.o=.d)
 # configuration does: without it every assert() stays live and the interpreter
 # logs at Info level, writing mmb4l.log into the working directory on every run.
 COMMON_FLAGS := $(PLATFORM) -I src $(SDL_FLAGS) \
-                -funsigned-char -w -O2 $(LTO) -DNDEBUG -MMD -MP $(VERSION_FLAGS)
+                -funsigned-char -O2 $(LTO) -DNDEBUG -MMD -MP $(VERSION_FLAGS)
+
+# The compiler's warnings, as upstream's own build has them, but for the code of
+# others: that is taken as it is.
+WARNINGS := -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
+            -Wno-unused-function
+$(BUILD)/src/third_party/%.o: WARNINGS := -w
 
 .PHONY: all clean distclean help
 .DEFAULT_GOAL := all
@@ -139,12 +145,12 @@ endif
 $(BUILD)/%.c.o: %.c | $(SDL_DEP)
 	@mkdir -p $(dir $@)
 	@echo "  CC     $<"
-	$(Q)$(CC_C) -c $< $(COMMON_FLAGS) -o $@
+	$(Q)$(CC_C) -c $< $(COMMON_FLAGS) $(WARNINGS) -o $@
 
 $(BUILD)/%.cpp.o: %.cpp | $(SDL_DEP)
 	@mkdir -p $(dir $@)
 	@echo "  CXX    $<"
-	$(Q)$(CC_CXX) -c $< $(COMMON_FLAGS) -o $@
+	$(Q)$(CC_CXX) -c $< $(COMMON_FLAGS) $(WARNINGS) -o $@
 
 $(SDL_CONFIG):
 	@echo "=== building SDL2 $(SDL_VERSION) statically for $(MACH) ==="
