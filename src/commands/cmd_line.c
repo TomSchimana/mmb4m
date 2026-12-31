@@ -190,7 +190,7 @@ static MmResult cmd_line_default(const char *p) {
         int y1 = getinteger(argv[2]);
         int x2 = getinteger(argv[4]);
         int y2 = getinteger(argv[6]);
-        int w = (argc > 7 && *argv[8]) ? getint(argv[8], 1, 100) : 1;
+        int w = (argc > 7 && *argv[8]) ? getint(argv[8], -100, 100) : 1;
         MmGraphicsColour colour = (argc == 11) ? graphics_get_colour(argv[10], RGB_BLACK) : graphics_fcolour;
         return graphics_draw_line(graphics_current, x1, y1, x2, y2, w, colour);
     } else {
@@ -202,14 +202,14 @@ static MmResult cmd_line_default(const char *p) {
         if (argc > 7 && *argv[8]) {
             getargaddress(argv[8], &wptr, &wfptr, &nw);
             if (nw == 1) {
-                w = getint(argv[8], 0, 100);
+                w = getint(argv[8], -100, 100);
                 // fixed in PicoMite 6aa8870
                 if (w == 0) return kOk;  // width 0 draws nothing
             } else if (nw > 1) {
                 if (nw > 1 && nw < n) n = nw;  // adjust the dimensionality
                 for (int i = 0; i < nw; i++) {
                     w = (wfptr == NULL ? wptr[i] : (int)wfptr[i]);
-                    if (w < 0 || w > 100) ERROR_INVALID_INTEGER_RANGE(w, 0, 100);
+                    if (w < -100 || w > 100) ERROR_INVALID_INTEGER_RANGE(w, -100, 100);
                 }
             }
         }

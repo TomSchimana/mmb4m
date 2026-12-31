@@ -1589,15 +1589,58 @@ MmResult graphics_draw_circle(MmSurface *surface, int x, int y, int radius, int 
     return kOk;
 }
 
+/** The steps of a line on which its coordinate, from + step * by, is between low and high. */
+static void line_steps_inside(double from, double by, double low, double high, double *first, double *last) {
+    if (by == 0.0) {
+        if (from < low || from > high) *last = -1.0;
+        return;
+    }
+    const double a = (low - from) / by, b = (high - from) / by;
+    *first = max(*first, ceil(min(a, b)));
+    *last = min(*last, floor(max(a, b)));
+}
+
+/**
+ * A line that is wider than 1, from the line to one side
+ * of it, or with a negative width to both. Only the part on the surface is walked.
+ */
+static MmResult graphics_draw_wide_line(MmSurface *surface, int x1, int y1, int x2, int y2, int width,
+                                        MmGraphicsColour colour) {
+    const float side = abs(width);
+    const float start = width < 0 ? -(side / 2.0f) : 0.0f;
+    const float end = width < 0 ? side / 2.0f : side;
+    const double dx = (double) x2 - x1, dy = (double) y2 - y1;
+    const double length = sqrt(dx * dx + dy * dy);
+    const double nx = length > 0.0 ? dx / length : 1.0;  // a point is a line to the right
+    const double ny = length > 0.0 ? dy / length : 0.0;
+
+    double first = 0.0, last = floor(length);
+    line_steps_inside(x1, nx, -side - 1.0, surface->width + side + 1.0, &first, &last);
+    line_steps_inside(y1, ny, -side - 1.0, surface->height + side + 1.0, &first, &last);
+    for (double i = first; i <= last; ++i) {
+        const float x = (float) (x1 + i * nx), y = (float) (y1 + i * ny);
+        for (float j = start; j <= end; j += 0.25f) {
+            graphics_set_pixel_safe(surface, (int) roundf(x - j * (float) ny),
+                                    (int) roundf(y + j * (float) nx), colour);
+        }
+    }
+    surface->dirty = true;
+    return kOk;
+}
+
 MmResult graphics_draw_line(MmSurface *surface, int x1, int y1, int x2, int y2, int width,
                             MmGraphicsColour colour) {
     if (!surface) return kGraphicsInvalidWriteSurface;
-    if (y1 == y2) {
+    if (width == 0) return kOk;
+    if (y1 == y2 && width > 0) {
         return graphics_draw_rectangle(surface, x1, y1, x2, y2 + width - 1, colour);  // horiz line
     }
-    if (x1 == x2) {
+    if (x1 == x2 && width > 0) {
         return graphics_draw_rectangle(surface, x1, y1, x2 + width - 1, y2, colour);  // vert line
     }
+    // fixed in PicoMite 6aa8870
+    // A width counts for a slanted line too.
+    if (abs(width) > 1) return graphics_draw_wide_line(surface, x1, y1, x2, y2, width, colour);
     int dx, dy, sx, sy, err, e2;
     dx = abs(x2 - x1);
     sx = x1 < x2 ? 1 : -1;
