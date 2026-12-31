@@ -1,60 +1,62 @@
-[← Documentation](README.md)
-
 # The network
 
-`WEB` works as on the Colour Maximite 2 and the PicoMite, and the network is the one your computer already has. There is no `OPTION WIFI` and no password in your program. The commands are described in the [manual of the Colour Maximite 2](manuals.md); this page shows how to start and what is different here.
+Fetch pages, talk to servers and other computers, over the connection your computer already has.
 
-## Fetch something
+![The weather of a town in the terminal, fetched from the web](images/example-weather.webp)
 
 ```basic
-DIM answer%(2000), nl$ = CHR$(13) + CHR$(10)
+DIM INTEGER answer(2000)
+nl$ = CHR$(13) + CHR$(10)
 WEB OPEN TLS CLIENT "wttr.in", 443
-WEB TCP CLIENT REQUEST "GET /Berlin?format=3 HTTP/1.0" + nl$ + "Host: wttr.in" + nl$ + nl$, answer%()
+WEB TCP CLIENT REQUEST "GET /Berlin?format=3 HTTP/1.0" + nl$ + "Host: wttr.in" + nl$ + nl$, answer()
 WEB CLOSE TCP CLIENT
-LONGSTRING PRINT answer%()
+LONGSTRING PRINT answer()
 ```
 
-`TLS` is what `https` uses, `TCP` is a connection without encryption. As on the devices the server isn't checked at first. `WEB TLS CA "cacert.pem"` changes that, with a [list of certificates](https://curl.se/docs/caextract.html) you download once.
+There is no `OPTION WIFI` to set and no password in the program.
 
-## A web server of your own
+## How a request works
+
+1. `WEB OPEN TLS CLIENT` connects. `TLS` is the encrypted connection that `https` uses, on port 443. `WEB OPEN TCP CLIENT` with port 80 is the plain one.
+2. `WEB TCP CLIENT REQUEST` sends the text and puts the answer into a [long string](strings.md#longer-than-255-characters). The empty line at the end belongs to it, the server waits for it.
+3. The answer begins with a few lines about itself. An empty line follows, then the content.
+
+This takes the content out of an answer:
 
 ```basic
-OPTION TCP SERVER PORT 8080
-DIM request%(1000), visits%
-WEB TCP INTERRUPT visitor
-DO : PAUSE 100 : LOOP
-
-SUB visitor
-  LOCAL c%
-  FOR c% = 1 TO MM.INFO(MAX CONNECTIONS)
-    IF MM.INFO(TCP REQUEST c%) THEN
-      WEB TCP READ c%, request%()
-      INC visits%
-      WEB TRANSMIT PAGE c%, "index.html"
-    ENDIF
-  NEXT
-END SUB
+DIM INTEGER answer(100), body(100)
+nl$ = CHR$(13) + CHR$(10)
+LONGSTRING APPEND answer(), "HTTP/1.0 200 OK" + nl$ + "Content-Type: text/plain" + nl$ + nl$ + "Sunny, 21 C"
+start = LINSTR(answer(), nl$ + nl$) + 4
+LONGSTRING MID body(), answer(), start, LLEN(answer()) - start + 1
+LONGSTRING PRINT body()
 ```
 
-Write `<h1>Visitor {visits%}</h1>` into `index.html`, run the program and open `http://localhost:8080`. Other computers in your network use the address `PRINT MM.INFO$(IP ADDRESS)` shows.
-
-The server listens while your program uses it. macOS may ask whether `mmbasic` may accept connections. Everybody in your network can reach the page, so end the program when you are done.
-
-## Files, messages and the time
-
-`WEB TFTP GET` and `WEB TFTP PUT` copy files from and to a TFTP server. A Colour Maximite 2 or a PicoMite with WiFi is one, so this brings a program to it:
-
-```basic
-WEB TFTP PUT "192.168.1.50", "game.bas"
+```text
+Sunny, 21 C
 ```
 
-`WEB MQTT` talks to a broker, as smart homes have one. `WEB UDP` sends short messages between programs, `WEB PING` asks whether another computer is there.
+For JSON go on with [`JSON$`](csv-and-json.md#read-json). [Today's weather](example-weather.md) is a whole program.
 
-`WEB NTP` sets MMBasic's date and time from a time server. Your computer's clock stays as it is.
+> [!WARNING]
+> The certificate of the server is not checked at first. `WEB TLS CA "cacert.pem"` turns that on, with a [list of certificates](https://curl.se/docs/caextract.html) you download once. Do it before you send a password or a key.
+
+## Other ways to talk
+
+| Command | For |
+| --- | --- |
+| `WEB PING "192.168.1.20"` | asks whether a computer is there |
+| `WEB UDP SEND` | short messages between programs, without a connection |
+| `WEB MQTT` | a broker, as smart homes have one |
+| `WEB NTP` | the time from a time server, for MMBasic only |
+| `WEB TFTP PUT`, `GET` | files to and from [a PicoMite or a Maximite](moving-programs.md) |
+
+`MM.INFO$(IP ADDRESS)` is the address of your computer in its network.
+
+To answer requests yourself, make a [web server](web-server.md).
 
 ## What is different here
 
-- `OPTION TCP SERVER PORT` and `OPTION UDP SERVER PORT` work in a program too and need no restart. On Linux, ports below 1024 are for the administrator.
-- `WEB CONNECT` checks whether there is a network and never changes it. A name and a password after it are ignored.
-- `WEB SCAN` lists WiFi networks on Linux, with NetworkManager. On a Mac it stops with an error, as macOS keeps the names to itself.
-- `OPTION TELNET CONSOLE`, `OPTION TFTP` and `OPTION WIFI` stop with `Not supported on this platform`.
+- **WiFi.** `WEB CONNECT` only checks whether there is a network. A name and a password behind it are ignored.
+- **Scan.** `WEB SCAN` lists WiFi networks on Linux, with NetworkManager. On a Mac it stops with an error, as macOS keeps the names to itself.
+- **Not there.** `OPTION TELNET CONSOLE`, `OPTION TFTP` and `OPTION WIFI` stop with `Not supported on this platform`.

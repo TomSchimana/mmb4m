@@ -1,120 +1,52 @@
-[← Documentation](README.md)
+# The editor
 
-# Editing programs
-
-```basic
-EDIT "myprogram.bas"
-EDIT
-```
-
-`EDIT` opens MMBasic's own full-screen editor, the one both devices have, in the terminal. Without a filename it edits the current program file, the one `LOAD` or `RUN` set.
-
-`LIST`, `EDIT` and `RUN` read the file from disk first, so what you see and what runs is always what is in the file. A change made in another window is picked up by the next command, and MMBasic never holds a copy that differs from the file.
-
-## Not the same as on a PicoMite
-
-A PicoMite holds the program itself in flash memory, and there `EDIT` and `EDIT "prog.bas"` work on two different things: the copy in flash, and a file on the SD card. F2 runs the program only in the first case.
-
-MMB4M works the way a Colour Maximite 2 does. There is no second copy anywhere: "the current program" is a filename, set by `LOAD`, `RUN` or `EDIT "prog.bas"`, and the editor always edits that file.
-
-- `EDIT` without a filename and without a current program answers `Error: Nothing to edit`, and the editor does not open. A CMM2 says exactly the same.
-- F2 saves and runs, whether the editor was opened with a filename or without.
-
-So a program written for a PicoMite that relies on the flash copy behaves differently here. One written on a CMM2 does not.
-
-The key list stands at the bottom of the screen.
-
-```
-ESC        leave the editor, keeping the file as it was
-F1         save and leave the editor
-F2         save and run the program
-F3         find, Shift+F3 or F6 finds again
-F4         start marking; then DEL deletes, F4 cuts, F5 copies, F10 writes to a file
-F5         paste
-F7         replace, F8 replaces again
-F9         read a file in
-F10        write the clipboard to a file
-F12        indent the program
-```
-
-F12 leaves the lines inside a `/* */` comment as they are.
-
-Text you paste from another program goes in at the cursor in one piece, with its indents and line breaks.
-
-You edit the real file, and F1 writes it. `SAVE "other.bas"` writes a copy of the program under another name.
-
-## Using your own editor instead
-
-`OPTION EDITOR` exists only here. A Colour Maximite 2 or a PicoMite has no choice of editor.
+Write a program in the terminal, run it with one key, and land on the line where it stopped.
 
 ```basic
-OPTION EDITOR VIM
-OPTION EDITOR "nvim +${line} ${file}"
-OPTION EDITOR VSCODE
-OPTION EDITOR NANO
-OPTION EDITOR INTERNAL
+EDIT "hello.bas"
 ```
 
-The names that matter on a Mac are `INTERNAL`, `VIM`, `NANO`, `VSCODE` and `SUBLIME`; `ATOM`, `CODE`, `GEANY`, `GEDIT`, `LEAFPAD`, `VI` and `XED` are known too, most of them Linux editors. `DEFAULT` means `INTERNAL`, on Linux too. An editor that is not in the list is given as a string, which is run as a shell command: `${file}` becomes the filename, already quoted, and `${line}` the line to put the cursor on.
+A file that does not exist is made when you save. Write its name with `.bas`. `EDIT` alone opens the current program, the one you loaded or ran last.
 
-- **vim** ships with macOS: `OPTION EDITOR VIM`.
-- **nvim** from Homebrew, `brew install neovim`, then the string above.
-- **VS Code** is reached through its `code` command, which the app does not install by itself: "Shell Command: Install 'code' command in PATH" in VS Code, then `OPTION EDITOR VSCODE`.
-- **nano**: see below; the one that ships with macOS is not GNU nano.
+![The editor with a short program in several colours, and the list of its keys at the bottom](images/editor.webp)
 
-MMBasic starts the editor through `sh` with the `PATH` of the terminal you started it from, and never reads `.zshrc`, so shell aliases do not apply.
+## The keys
 
-The setting is kept: it goes into `mmbasic.options` in MMBasic's directory, see [Running MMB4M](running.md), the moment you set it and holds for every later start. `OPTION RESET EDITOR` puts the internal editor back. `Error: Editor could not be run` means the kept setting names a program the shell cannot find; `mmbasic --status` says which.
+| Key | What it does |
+| --- | --- |
+| **F1** | saves and leaves |
+| **F2** | saves and runs |
+| **Esc** | leaves without saving |
+| **F3** | finds a text, `Shift-F3` or `F6` finds the next |
+| **F7** | replaces what `F3` has found, `F6` and `F8` go on with the next |
+| **F4** | begins to mark, then the arrows |
+| **F5** | pastes |
+| **F9** | reads a file in at the cursor |
+| **F10** | writes the marked part or the clipboard to a file |
+| **F12** | indents the whole program |
 
-With an external editor, MMBasic takes the file back when you close the editor. No key runs the program from there. If you rename the file while saving, MMBasic does not notice and keeps the old name as the current program file.
+While something is marked, `F4` cuts it, `F5` copies it and `Del` removes it.
 
-## nano with the MMBasic keys
+A key that does not arrive is probably taken by your terminal or your desktop. On a Mac hold `fn` with the function keys, or turn them on in **System Settings → Keyboard**.
 
-The `nano` that ships with macOS is pico: `/usr/bin/nano` is a symlink to `pico` and reads no configuration. `OPTION EDITOR NANO` on a stock Mac opens pico. For GNU nano:
+## Paste from elsewhere
 
-```sh
-brew install nano
-```
+Text from a browser or another program goes in with the terminal's own paste, `Cmd-V` or `Ctrl-Shift-V`. It arrives in one piece with its indents and line breaks.
 
-`nano --version` shows which one is on the `PATH`: GNU nano prints a version, pico opens an empty buffer.
+## Write, run, repair
 
-`resources/mmbasic.nanorc` gives GNU nano 4.8 and later the key layout of the MMBasic editor and syntax colouring for BASIC. Copy it into MMBasic's directory, see [Running MMB4M](running.md):
+1. `EDIT "hello.bas"`
+2. Write, then press **F2**.
+3. When the program stops with an error, type `EDIT`. The cursor is on that line.
 
-```sh
-mkdir -p ~/.config/mmbasic
-cp resources/mmbasic.nanorc ~/.config/mmbasic/
-```
+If the error is in an included file, `EDIT` opens that one. `EDIT CURRENT` opens the main program.
 
-If you have a `~/.mmbasic/`, copy it there instead. `resources/mmbasic.syntax.nanorc` holds the colouring alone, for a nano set up your own way.
+## The program is the file
 
-```
-Ctrl+A              help
-Ctrl+Q or F1        leave the editor
-Ctrl+S or F2        save
-Ctrl+O or F7        insert another file here
+There is no copy in memory. `LIST`, `EDIT` and `RUN` read the file each time, so a change made in another window counts at once. `SAVE "other.bas"` writes a copy under another name.
 
-Ctrl+B              first line
-Ctrl+E              last line
-Ctrl+J              go to line
-Ctrl+P / Ctrl+N     previous / next word
-Ctrl+L              where the cursor is
+When you save over a file, the old version stays beside it as `hello.bas.bak`.
 
-Ctrl+K              delete the line or the selection
-Ctrl+C / Ctrl+X     copy / cut
-Ctrl+V              paste
-Ctrl+Space or F4    start or end a selection
+A PicoMite is different there, it keeps the program in its own memory. A Colour Maximite 2 works as here.
 
-Ctrl+F              find
-Ctrl+G or F3        find next
-Ctrl+H              replace
-Ctrl+Z / Ctrl+Y     undo / redo
-
-Alt+A               show or hide the key list at the bottom
-Alt+L               show the cursor position permanently
-```
-
-Everything else stays nano's own. Tab indents, Shift+Tab unindents, Alt+3 comments a selection.
-
-## When the error is in an include file
-
-`EDIT` after an error opens the file the error came from, which may be a `.INC` rather than your `.BAS`. `EDIT CURRENT` opens the main program.
+Rather use an editor you know? [Your own editor](your-own-editor.md) sets it up.

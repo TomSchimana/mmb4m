@@ -1,93 +1,71 @@
-[← Documentation](README.md)
+# Run programs and use the prompt
 
-# Running MMB4M
-
-```sh
-mmbasic prog.bas a b c    # run and exit, arguments in MM.CMDLINE$
-mmbasic -i prog.bas       # run, then stay at the prompt
-mmbasic -d ~/basic        # start in that directory
-mmbasic -s "Colour Maximite 2" prog.bas
-mmbasic -l Debug          # log level: None, Debug, Info, Warning, Error
-mmbasic -v                # version and copyright
-mmbasic -h                # the options, and topics to read more about
-mmbasic -h devices        # the machines for -s
-mmbasic --status          # the editor, the folder and the options you have changed
-```
-
-`-s` takes one of these devices: `MMB4M`, the default on a Mac, `MMB4L`, the default on Linux, `MMB4W` for MMBasic for Windows, `CMM2` for the Colour Maximite 2, `PicoCalc`, `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB` and `GameMite`. `mmbasic -h devices` lists them too. The other topics are `prompt`, `editor`, `run`, `files` and `tips`. What simulating a device brings back is on [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
-
-Nothing is logged unless you ask. `-l Info` or `-l Debug` writes `mmb4l.log` into MMBasic's directory, described below. `MMDIR` in your environment does the same as `-d`.
-
-A program with a space in its name goes in quotes, `mmbasic "my game.bas"`. MMBasic for Windows' form `mmbasic prog.bas,text` works too.
-
-Programs open files by bare name, relative to the working directory.
-
-## The first launch on a Mac
-
-macOS marks every download and refuses to run a marked file without an Apple developer certificate. This version has none:
+Start a program from your shell, or work at MMBasic's prompt and try things out line by line.
 
 ```sh
-xattr -dr com.apple.quarantine mmbasic
+mmbasic hello.bas
 ```
 
-Once per download. `chmod +x` is not needed, the executable bit survives unzipping.
+That runs the program and returns to the shell. You may leave out `.bas`. Without a file name MMBasic opens its prompt.
 
-Notarisation would remove the step for everyone. It needs an Apple Developer account and a Developer ID certificate instead of the current ad-hoc signature.
+[![A session at the prompt: a calculation, a file list, and a program that runs](images/running.webp)](recordings/running.cast)
 
-## Putting it on the PATH
+## From the shell
 
-`mmbasic` works from any directory once the file sits somewhere your shell looks.
+| Type | What happens |
+| --- | --- |
+| `mmbasic` | the prompt |
+| `mmbasic game.bas` | runs the program and ends |
+| `mmbasic -i game.bas` | runs it and stays at the prompt |
+| `mmbasic report.bas May 2026` | runs the program and ends, with `May 2026` in `MM.CMDLINE$` |
+| `mmbasic -d ~/basic` | starts in that folder |
+| `mmbasic -s CMM2 game.bas` | runs as a [Colour Maximite 2](cmm2.md) |
+| `mmbasic --status` | shows your options, the editor and the folder in use |
+| `mmbasic --help tips` | one of several help topics |
 
-```sh
-mkdir -p ~/bin && mv mmbasic ~/bin/
-```
-
-`~/bin` is not on the `PATH` by default; `export PATH="$HOME/bin:$PATH"` in `~/.zshrc` puts it there.
-
-If you build it yourself, link instead of copy and a rebuild takes effect at once:
-
-```sh
-ln -sfn "$PWD/bin/mmbasic" ~/bin/mmbasic
-```
-
-## Your settings
-
-MMBasic keeps its own things in one directory, `~/.config/mmbasic/`, or under `$XDG_CONFIG_HOME` if you set that: `mmbasic.options` holds the options you set and kept, `mmbasic.history` the lines you typed at the prompt, and the nano configuration and an `AUTORUN.BAS` (see [Options](options.md)) live there too if you put them there. `LIBRARY SAVE` keeps the library there as `library.bas`, `VAR SAVE` the variables as `variables`, and the flash slots are `flash1.bas` to `flash3.bas`, with the data of `FLASH DISK LOAD` in `flash1.bin` to `flash3.bin`. The folders `A`, `B` and `C` are the drives `A:/`, `B:/` and `C:/`, where a program written for a device keeps its files. The folder `tts` has the voices of `PLAY TTS`, if you [added them](speech.md). The token for `GIT` is in `git-token`, see [Differences](differences.md). If you have a `~/.mmbasic/`, MMBasic uses that instead. `OPTION RESET ALL` puts every option back; deleting the directory starts you from nothing.
+A name with a space goes in quotes, `mmbasic "my game.bas"`.
 
 ## At the prompt
 
-`QUIT` leaves. Ctrl-C does not: it stops the running program and gives you the prompt back.
+| Type | What happens |
+| --- | --- |
+| `RUN "game.bas"` | loads and runs a program, `RUN` alone runs it again |
+| `EDIT "game.bas"` | opens the [editor](editor.md) |
+| `LIST` | shows the program page by page |
+| `FILES` | lists the folder, `FILES "*.bas"` only programs |
+| `CHDIR "games"` | goes to another folder |
+| `3 * 4` | calculates, and `+ 5` goes on from there |
+| `!ls` | runs a command of the shell |
+| `LIST VARIABLES` | names and types of the variables of the last program |
+| `NEW` | forgets program and variables |
+| `QUIT` | leaves MMBasic |
 
-Tab completes a filename as far as it can, and rings the bell when it cannot.
+**Tab** completes a file name. The **arrow keys** bring back what you typed before, also from earlier sessions.
 
-`!` runs a shell command, short for `SYSTEM`. `!ls` lists the directory. `!cd foo` is the exception and becomes `CHDIR "foo"`, because every other `SYSTEM` command runs in a forked process where a directory change would be thrown away.
+`Ctrl-C` stops a running program and gives you the prompt back. It does not leave MMBasic.
 
-What follows `!` is passed on as it stands. Variables and expressions in it are not evaluated.
+## Look at a stopped program
 
-An expression typed at the prompt prints its result, as `CALC` does, and a line that starts with an operator goes on from it: `3 * 4`, then `+ 5`. It can start with a variable or a function too, as in `x + 3` or `SIN(x) * 2`. A subroutine of that name is called instead.
+After a stop the variables are still there. `PRINT score` shows one, and you can set it to something else. When you stopped the program with `Ctrl-C`, `CONTINUE` lets it go on.
 
-## Files
+## Keys of your own
 
-`FM` opens the file manager, as on the PicoMite: two panels to open, run, edit, copy, move, rename and delete files, described in the [FM manual](https://github.com/UKTailwind/PicoMite/blob/main/docs/FM_User_Manual.md). It shows folders, not the drives `A:`, `B:` and `C:`, and has no track lists and no MIDI. Before a file is replaced it asks: Y replaces it, N leaves it, A replaces all the rest, Esc stops.
-
-`ZMODEM SEND file$` and `ZMODEM RECEIVE` move files between MMBasic and a terminal program that speaks ZMODEM, such as Tera Term, and `XMODEM` does the same for one that speaks XMODEM.
-
-## Help
-
-`HELP` and `HELP topic` show the pages of `help.txt`, read from MMBasic's directory, described above, or else from beside the program. The download does not include the file; it is [docs/help.txt](https://github.com/UKTailwind/PicoMite/blob/main/docs/help.txt) of the PicoMite repository.
-
-## Programs that run themselves
-
-A `.bas` file can start with a shebang:
+A function key can type for you:
 
 ```basic
-#!/usr/local/bin/mmbasic
-PRINT "Hello"
+OPTION F5 "FILES" + CHR$(13)
 ```
 
-```sh
-chmod 755 hello.bas
-./hello.bas
-```
+`CHR$(13)` is Enter. The key is kept for the next start.
 
-The path must be absolute and must be where `mmbasic` really is, which `which mmbasic` prints. The line above assumes `/usr/local/bin`. The file needs Unix line endings; with CRLF the shell says `bad interpreter: No such file or directory`.
+## The file manager
+
+`FM` shows two panels with folders. Open, run, edit, copy, move, rename and delete from there, with the keys it lists at the bottom. Before it replaces a file it asks.
+
+![The file manager with two lists of files side by side](images/file-manager.webp)
+
+`Tab` changes the panel, `Enter` opens a folder or runs a program, and `Esc` leaves.
+
+## Look something up
+
+`HELP PRINT` shows the entry of a command from the PicoMite's reference. You add that file once: download [help.txt](https://github.com/UKTailwind/PicoMite/blob/main/docs/help.txt) and put it into [MMBasic's folder](your-files.md).

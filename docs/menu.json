@@ -1,0 +1,102 @@
+[
+  {
+    "group": "start",
+    "pages": [
+      "what-mmb4m-is",
+      "install",
+      "first-program",
+      "concepts",
+      "questions"
+    ]
+  },
+  {
+    "group": "daily",
+    "pages": [
+      "running",
+      "editor",
+      "finding-errors",
+      "variables",
+      "strings",
+      "decisions-and-loops",
+      "subs-and-functions",
+      "arrays",
+      "records",
+      "files",
+      "csv-and-json",
+      "databases",
+      "dates-and-time",
+      "graphics",
+      "drawing",
+      "text-and-fonts",
+      "images",
+      "sprites",
+      "animation",
+      "tile-maps",
+      "turtle-and-3d",
+      "window-controls",
+      "sound",
+      "speech",
+      "keyboard-and-mouse",
+      "controllers",
+      "terminal",
+      "shell",
+      "network",
+      "web-server",
+      "printing-and-serial",
+      "moving-programs",
+      "git",
+      "cmm2",
+      "picomite"
+    ]
+  },
+  {
+    "group": "customize",
+    "pages": [
+      "options",
+      "your-own-editor",
+      "faster-programs",
+      "programs-as-commands",
+      "libraries",
+      "start-by-itself"
+    ]
+  },
+  {
+    "group": "reference",
+    "pages": [
+      "commands",
+      "functions",
+      "mm-info",
+      "added-by-mmb4m",
+      "tips",
+      "troubleshooting",
+      "known-issues",
+      "compatibility",
+      "differences",
+      "limits",
+      "your-files",
+      "update-and-uninstall",
+      "manuals",
+      "building",
+      "credits"
+    ]
+  },
+  {
+    "group": "examples",
+    "pages": [
+      "example-quiz",
+      "example-clock",
+      "example-snake",
+      "example-paint",
+      "example-tree",
+      "example-chart",
+      "example-notes-database",
+      "example-shell-tool",
+      "example-tidy",
+      "example-weather",
+      "example-web-server",
+      "example-melody",
+      "example-reading-aloud",
+      "example-cmm2"
+    ]
+  }
+]

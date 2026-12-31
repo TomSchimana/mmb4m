@@ -1,45 +1,68 @@
-[← Documentation](README.md)
-
 # Speech
+
+Let a program talk, in English at once and in six languages with voices you add.
+
+![A program reads a story and shows each line while it speaks](images/example-reading-aloud.webp)
 
 ```basic
 PLAY TTS "Hello, I am your computer."
+DO WHILE MM.INFO$(SOUND) = "TTS"
+  PAUSE 10
+LOOP
 ```
 
-Your program goes on while it speaks. `MM.INFO$(SOUND)` is `TTS` until it's done. Wait for that before you send the next text.
+The program goes on while it speaks. The loop waits until it has finished.
 
 ## The voice that is always there
 
-SAM, the Software Automatic Mouth from 1982, speaks English. Speed, pitch, mouth and throat change it, and `PLAY TTS PHONETIC` takes phonemes.
+It is SAM, the Software Automatic Mouth from 1982. It speaks English, and four numbers change it, for speed, pitch, mouth and throat:
 
 ```basic
 PLAY TTS "And I can sound like this.", 92, 60, 190, 190
 ```
 
+`PLAY TTS PHONETIC` takes the sounds of a word in place of its letters, for words it says wrong.
+
+A larger first number is slower, a larger second one is deeper. Without them they are 72, 64, 128 and 128.
+
 ## Voices in six languages
 
-The Colour Maximite 2 also speaks UK and US English, German, French, Spanish and Italian, with the voices of PicoTTS. MMB4M can too. They're a download of their own, you add them once.
+The voices of PicoTTS, which the Colour Maximite 2 also has, speak UK and US English, German, French, Spanish and Italian. You add them once:
 
-Get [mmb4m-voices.zip](https://github.com/TomSchimana/mmb4m/releases/latest/download/mmb4m-voices.zip) (5 MB), unpack it and copy its folder `tts` into MMBasic's directory:
+1. Download [mmb4m-voices.zip](https://github.com/TomSchimana/mmb4m/releases/latest/download/mmb4m-voices.zip), **5 MB**, and unpack it.
+2. Copy its folder `tts` into MMBasic's folder:
 
-```sh
-mkdir -p ~/.config/mmbasic
-cp -R tts ~/.config/mmbasic/
-```
+   ```sh
+   mkdir -p ~/.config/mmbasic
+   cp -R tts ~/.config/mmbasic/
+   ```
 
-`mmbasic --help voices` shows the folder on your computer, and [Running MMB4M](running.md) says more about it. Each voice is two files, so you can leave out the ones you don't want. The same files are in the folder [tts](../tts) of the repository.
+`mmbasic --help voices` shows where the folder is on your computer. Each voice is two files, so you can leave out the ones you do not want.
 
 ```basic
 PLAY TTS VOICE "de"
 PLAY TTS "Guten Tag, ich spreche Deutsch."
 PLAY TTS FILE "story.txt"
-PLAY TTS CLOSE
 ```
 
-`VOICE` picks the voice for what follows, `gb`, `us`, `de`, `fr`, `es` or `it`. With these voices a text you send while another is spoken waits its turn. `FILE` reads a text file out. `CLOSE` stops and gives the memory back. A subroutine named behind the text is called when it has been spoken:
+`VOICE` holds for everything that follows, with `gb`, `us`, `de`, `fr`, `es` or `it`. A speed and a pitch in percent can stand behind it, `PLAY TTS VOICE "gb", 90, 110`. `FILE` reads a text file out.
+
+## One text after the other
+
+With these voices a new text waits until the one before is finished. With SAM you wait yourself, with the loop at the top, or the program stops with `Sound output in use`.
+
+## Do something at the end
+
+A `SUB` named behind the text runs when it has been spoken. With the added voices it follows the text, `PLAY TTS "That was all.", Finished`. With SAM it follows the four numbers, which may be empty:
 
 ```basic
-PLAY TTS "That was all.", finished
+PLAY TTS "That was all.", , , , , Finished
+DO : PAUSE 10 : LOOP UNTIL over
+
+SUB Finished
+  PRINT "Done"
+  over = 1
+END SUB
 ```
 
-A number behind the text is SAM's speed, so SAM speaks it. Without any voices SAM speaks everything, and the subroutine comes after his four numbers, `PLAY TTS "That was all.", , , , , finished`.
+`PLAY STOP` breaks off, and `PLAY TTS CLOSE` also gives the memory of the voice back.

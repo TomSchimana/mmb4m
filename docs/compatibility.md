@@ -1,31 +1,42 @@
-[← Documentation](README.md)
-
 # Compatibility
 
-MMB4M tries to run every MMBasic program written for a PicoMite or a Colour Maximite 2. Four rules decide what a program finds here.
+Find out whether a program from a PicoMite or a Colour Maximite 2 runs here, and how to start it.
 
-## What both devices share works everywhere
+Four rules decide it.
 
-Without `-s`, MMB4M understands the language the PicoMite and the Colour Maximite 2 have in common, and what it adds itself, see [What MMB4M adds](commands.md). A program that keeps to that runs as it is.
+## What both machines have works everywhere
 
-## What belongs to one device comes with -s
+The language the two share, and what [MMB4M adds](added-by-mmb4m.md), needs nothing special:
 
-Some things exist on one device only and make no sense elsewhere, or get in the way there. Screen modes are the oldest example: `MODE` is there when MMB4M is started as a device that has modes, and not otherwise.
+```sh
+mmbasic prog.bas
+```
 
-Commands work the same way. `CC` exists only on the Colour Maximite 2, `LCD` and `PIO` only on the PicoMite. As commands they would stop any other program that uses `cc` or `lcd` as a variable name. So they are commands only when MMB4M runs as their device, and ordinary names everywhere else.
+## What belongs to one machine
+
+Some commands exist on one machine only, such as `PAGE` on the Colour Maximite 2 or `RESOLUTION` on a PicoMite. They are there when you start as that machine:
 
 ```sh
 mmbasic -s CMM2 prog.bas
 mmbasic -s PicoMiteVGA prog.bas
 ```
 
-What each device brings back is on [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
+| Look for these words | Start with |
+| --- | --- |
+| `PAGE`, `MODE 1, 8`, `CLASSIC`, `NUNCHUK` | `-s CMM2` |
+| `MODE 2`, `FRAMEBUFFER`, `TILE` | `-s PicoMiteVGA` |
+| `RESOLUTION` | `-s PicoMiteHDMI` |
+| a screen of 320 by 320 | `-s PicoCalc` |
+| `MODE` in a program for Windows | `-s MMB4W` |
+| `GRAPHICS WINDOW`, `CONSOLE`, `SYSTEM` | nothing |
 
-## Hardware is recognised, not run
+A name such as `lcd` or `cc` is free without `-s`, so it can be a variable or a `SUB` of yours.
 
-A Mac has no pins and no buses. The commands, functions and options for them, such as `I2C`, `SPI`, `PWM`, `SETPIN pin, AIN`, `OPTION LCDPANEL` or `MM.INFO(PIN ...)`, stop with `Not supported on this platform`. So do the loadable programs of version 8 (`RUN "name.app"`, `USER`) and `CSUB` and `CFUNCTION` code. A name that only one board has, such as `BACKLIGHT` or `DAC`, is still free for a subroutine or variable of your own when you start without that board's `-s`.
+[Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md) say what each brings.
 
-A program can catch that error and carry on without the hardware:
+## Hardware is known, but not there
+
+`I2C`, `SPI`, `PWM`, `SETPIN` and the like stop with `Not supported on this platform`. A program can catch that and go on without its sensor:
 
 ```basic
 ON ERROR SKIP
@@ -33,6 +44,24 @@ I2C OPEN 100, 1000
 IF MM.ERRNO THEN PRINT "No I2C here, the sensor is left out."
 ```
 
-## Names that are taken
+```text
+No I2C here, the sensor is left out.
+```
 
-The commands of version 8 take their names. A variable or subroutine called `map`, `frame`, `tile`, `type` or `var` must be renamed.
+## Some names are taken
+
+Newer commands take their names. A `SUB` called `map`, `frame`, `tile`, `type` or `var` in an old program needs another name, and so do most arrays. A plain variable may keep it.
+
+## One program for both sides
+
+`MM.DEVICE$` says where a program runs. It is `MMB4M` on a Mac, `MMB4L` on Linux, and the machine's name with `-s`:
+
+```basic
+IF MM.DEVICE$ = "MMB4M" OR MM.DEVICE$ = "MMB4L" THEN
+  GRAPHICS WINDOW 0, 640, 480
+  GRAPHICS WRITE 0
+ENDIF
+CIRCLE MM.HRES / 2, MM.VRES / 2, 50
+```
+
+What stays different is on [Differences](differences.md).

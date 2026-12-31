@@ -1,29 +1,51 @@
-[← Documentation](README.md)
-
 # PicoMite programs
 
-Most of the PicoMite's language works in every mode. Commands such as `DO UNTIL`, `TRIM$` or the `ARRAY` commands need nothing special. What a PicoMite program needs `-s` for is the screen and the graphics that belong to the device.
+Run programs for a PicoMite, a PicoCalc or a Game*Mite on your computer, with their screens.
 
 ```sh
-mmbasic -s PicoMiteVGA prog.bas
+mmbasic -s PicoMiteVGA game.bas
 ```
 
-The devices are `PicoMiteVGA`, `PicoMiteHDMI`, `PicoMiteVGAUSB`, `PicoCalc` and `GameMite`, see [Running MMB4M](running.md). Give the device on the command line rather than with `OPTION SIMULATE` inside the program, so the program runs as that device from its first line.
+Much of a PicoMite's language works without `-s`. You need it for the screen.
+
+```basic
+MODE 2
+FOR i = 0 TO 15
+  BOX (i MOD 4) * 80, (i \ 4) * 50 + 20, 74, 44, 1, RGB(WHITE), RGB(255 * (i AND 1), 85 * ((i \ 2) AND 3), 255 * (i \ 8))
+NEXT
+TEXT 160, 228, "MODE 2", "CM", 1, 1, RGB(WHITE)
+```
+
+![Sixteen boxes in the sixteen colours of a PicoMite](images/picomite.webp)
+
+| Device | What it is |
+| --- | --- |
+| `PicoMiteVGA` | `MODE 1` is 640 by 480, `MODE 2` is 320 by 240 |
+| `PicoMiteVGAUSB` | the same with a USB keyboard |
+| `PicoMiteHDMI` | also `RESOLUTION`, up to 1280 by 720 |
+| `PicoCalc` | a screen of 320 by 320 |
+| `GameMite` | a screen of 320 by 240, its buttons on a controller |
 
 ## What comes back
 
-`MODE`, which opens a window: `MODE 1` gives 640 by 480. A pixel can have any colour in it, where the device has two, coloured by `TILE`. The drawing commands, `FRAMEBUFFER`, `MAP`, `TILE`, `PLAY`, `KEYDOWN` and `WII`. `PicoMiteHDMI` also has `RESOLUTION` with all of the PicoMite's sizes: 640x480, 720x400, 720x576, 800x480, 800x600, 848x480, 1024x600, 1024x768 and 1280x720. `MODE` then gives the modes of that size. On `PicoMiteVGA` and `PicoMiteHDMI`, `OPTION DEFAULT MODE n` sets the mode every program starts in as that device, and is kept; each device keeps its own.
+- **Screen.** `MODE`, `FRAMEBUFFER`, `MAP`, `TILE` and the drawing commands. `PRINT` writes on the screen and in the terminal.
+- **Keys.** `KEYDOWN` for keys that are held. Enter gives `CHR$(13)`.
+- **Nunchuk.** `WII NUNCHUCK OPEN` reads a controller as one.
+- **Name.** `MM.DEVICE$` is the machine's.
 
-The commands only a PicoMite has, such as `LCD`, `PIO` or `KEYPAD`, are commands in these modes only; elsewhere their names are free for variables, see [Compatibility](compatibility.md).
+`OPTION DEFAULT MODE 2` at the prompt sets the mode every program begins with. Each machine keeps its own.
 
-`MM.DEVICE$` and `MM.INFO$(DEVICE)` report the simulated device, which is what most programs check. `MM.INFO$(DEVICE X)` still reports the real one. `PicoCalc` reports `PicoMite` as the device and `PicoCalc` as the platform. `OPTION PLATFORM name$` sets the platform's name for the device you are running as.
+`PicoCalc` calls itself `PicoMite`, as the real one does, and has its name in `MM.INFO$(PLATFORM)`.
 
-Enter gives a program reading `INKEY$` a `CHR$(13)`. `OPTION CRLF` changes it.
+## What to change
 
-## What does not
+| In the program | Do this |
+| --- | --- |
+| `GAMEPAD` | use [`DEVICE GAMEPAD`](controllers.md) |
+| `PAGE` | the program is for a [Colour Maximite 2](cmm2.md) |
+| `SETPIN`, `I2C`, `SPI`, `PIO` | stop with an error, see [Compatibility](compatibility.md#hardware-is-known-but-not-there) |
+| `CSUB` | cannot run, it is code for the machine's processor |
 
-`PAGE`, which a PicoMite does not have either. A program that uses it was written for a Colour Maximite 2.
+In `MODE 1` a pixel can have any colour here, where the machine has two per tile.
 
-The `GAMEPAD` commands. Controllers are read with `DEVICE GAMEPAD` here, see [What MMB4M adds](commands.md). `WII NUNCHUCK OPEN` and `DEVICE(NUNCHUCK ...)` read one as a Nunchuk.
-
-Everything a Mac does differently in general, from pins and flash memory to `CSUB` and timing, is on [Differences](differences.md).
+[Moving programs](moving-programs.md) brings yours over by WiFi, cable or SD card.

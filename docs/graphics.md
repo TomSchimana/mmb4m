@@ -1,122 +1,86 @@
-[← Documentation](README.md)
+# Windows and surfaces
 
-# Graphics
-
-There are no screen modes. A program opens a window and draws into it, and that window is a real macOS window, movable and closable.
+Open a window, draw into it and react when somebody closes it.
 
 ```basic
-GRAPHICS WINDOW 0, 640, 480, , , "My program"
+GRAPHICS WINDOW 0, 640, 480, , , "My first window"
 GRAPHICS WRITE 0
-CLS
-CIRCLE 320, 240, 100
+CLS RGB(20, 20, 60)
+CIRCLE 320, 240, 100, 5, 1, RGB(WHITE), RGB(RED)
+TEXT 320, 400, "Press a key", "CM", 4, 1, RGB(WHITE), -1
+DO : PAUSE 10 : LOOP UNTIL INKEY$ <> ""
 ```
 
-Drawing commands go to the surface `GRAPHICS WRITE` selected. Until one is selected they stop the program with `Invalid graphics write surface`.
+![A dark blue window with a red disc in a white ring, and the words Press a key below it](images/graphics.webp)
 
-## Three kinds of surface
+`GRAPHICS WINDOW` opens the window with the number 0. `GRAPHICS WRITE 0` sends everything you draw from then on into it. Without that line a drawing command stops with `Invalid graphics write surface`.
 
-A **window** is what you see. `GRAPHICS WINDOW id, width, height`, with ids from 0 to 255.
+## Places in the window
 
-A **buffer** is off-screen. `GRAPHICS BUFFER id, width, height`. Drawing a frame into a buffer and copying it to the window when it is complete avoids flicker.
+`0, 0` is the corner at the **top left**. The first number goes to the right, the second down. `MM.HRES` and `MM.VRES` are the width and height.
 
-A **sprite** is a small image with transparency, made with `GRAPHICS SPRITE` or `SPRITE READ` and moved with the `SPRITE` commands.
+`OPTION Y_AXIS UP` counts from the bottom instead, until the program ends.
 
-Every drawing command works on all three, and `BLIT` moves pixels between any of them.
+## Size and place
 
-```basic
-GRAPHICS BUFFER 1, 640, 480
-GRAPHICS WRITE 1
-' draw the frame
-GRAPHICS COPY 1 TO 0
-```
-
-`GRAPHICS COPY src TO dst [, when] [, transparent]`. Pass `1` as the last argument, `GRAPHICS COPY 1 TO 0, , 1`, and black pixels on the source are left out. Surfaces of different sizes can be copied to each other. The source lands at the top left, clipped if it is bigger, leaving the rest untouched if it is smaller.
-
-## Solid bodies
-
-`DRAW3D` turns and draws bodies made of flat faces, as on the PicoMite and the Colour Maximite 2, and hides what lies behind. It works in every mode. This cube turns until a key is pressed:
-
-```basic
-OPTION BASE 0
-GRAPHICS WINDOW 0, 320, 240
-GRAPHICS BUFFER 1, 320, 240
-GRAPHICS WRITE 1
-DIM v(2, 7) = (-1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1, -1,-1,1, 1,-1,1, 1,1,1, -1,1,1)
-DIM INTEGER n(5) = (4,4,4,4,4,4)
-DIM INTEGER f(23) = (0,1,2,3, 5,4,7,6, 4,0,3,7, 1,5,6,2, 3,2,6,7, 4,5,1,0)
-DIM INTEGER c(1) = (RGB(WHITE), RGB(BLUE)), edge(5), fill(5) = (1,1,1,1,1,1)
-DIM q(4)
-MATH SCALE v(), 40, v()
-DRAW3D CREATE 1, 8, 6, 1, v(), n(), f(), c(), edge(), fill()
-DRAW3D CAMERA 1, 300
-DO
-  MATH Q_CREATE RAD(a), 1, 1, 0, q()
-  DRAW3D ROTATE q(), 1
-  CLS
-  DRAW3D SHOW 1, 0, 0, 500
-  GRAPHICS COPY 1 TO 0
-  INC a, 2
-  PAUSE 20
-LOOP WHILE INKEY$ = ""
-```
-
-`v` holds the corners, `n` how many each face has, `f` which ones. `edge` and `fill` say which of the colours in `c` a face has.
-
-## Images
-
-`LOAD IMAGE`, `LOAD PNG`, `LOAD JPG` and `LOAD GIF` draw a file on the surface. An animated GIF goes on in the background until the program ends, the next `LOAD GIF` starts, or `LOAD GIF` comes without a name. It stays on the surface it was loaded on.
-
-`IMAGE RESIZE` and `IMAGE ROTATE` take a part of the picture and draw it larger, smaller or turned, `IMAGE WARP_H` and `IMAGE WARP_V` lay it into a trapezoid, such as a wall seen from the side. `IMAGE RESIZE_FAST` and `IMAGE ROTATE_FAST` are quicker and coarser.
-
-```basic
-IMAGE RESIZE 0, 0, 100, 100, 200, 0, 300, 300
-IMAGE ROTATE 0, 0, 100, 100, 200, 320, 45
-```
-
-`SPRITE LOADBMP` and `SPRITE LOADPNG` make a sprite from a file.
-
-`LOAD FONT "tiny.fnt"` puts a font in the place of font 8 until the program ends. The file looks like a `DefineFont #8` block in a program, and may have comments and blank lines.
-
-## Saving the screen
-
-`SAVE PNG "name.png"` saves the surface, `SAVE IMAGE` a bitmap, with a palette when it has up to 256 colours. After `OPTION PRINTSCREEN ON`, Print Screen and Ctrl-\ save the screen as `SCREEN_yyyymmdd_hhmmss.png` in the current directory, a `.bmp` under a PicoMite simulation. `OPTION PRINTSCREEN FORMAT` chooses.
-
-## Which way y counts
-
-y counts from the top. `OPTION Y_AXIS UP` counts it from the bottom until the program ends, as on the Colour Maximite 2. Text and images are not turned over by it, but what `IMAGE ROTATE`, `IMAGE WARP_H`, `IMAGE WARP_V`, `BLIT FLASH` and `BLIT MEMORY` draw is.
-
-## Placing and scaling a window
-
-```basic
+```text
 GRAPHICS WINDOW id, width, height [, x] [, y] [, title$] [, scale] [, interrupt]
 ```
 
-Leave `x` and `y` out, or pass -1, and the window is centred. `scale` multiplies the pixel size, which is how a 320x240 program fills a modern display. A window that would not fit is scaled down automatically, in whole steps above 2 and in steps of 0.05 below.
+- **Place.** Leave `x` and `y` out, and the window is centred.
+- **Scale.** `GRAPHICS WINDOW 0, 320, 240, , , "Big pixels", 3` shows each pixel as a block of three by three. A window that does not fit the screen is made smaller.
+- **Several.** Each window has a number from 0 to 255. Buffers and [sprites](sprites.md) take theirs from the same row.
 
-## Reacting to the window
+`GRAPHICS LIST` at the prompt shows what is open, `GRAPHICS DESTROY 0` closes one and `GRAPHICS DESTROY ALL` every one.
+
+## Draw where nobody sees it
+
+A buffer is a surface that is not on the screen. Draw a whole picture there and copy it to the window at once, and nothing flickers:
 
 ```basic
-GRAPHICS WINDOW 0, 640, 480, , , "Demo", 2, my_events
+GRAPHICS WINDOW 0, 320, 240
+GRAPHICS BUFFER 1, 320, 240
+GRAPHICS WRITE 1
+FOR x = 0 TO 300 STEP 4
+  CLS
+  BOX x, 100, 20, 40, 1, RGB(WHITE), RGB(ORANGE)
+  GRAPHICS COPY 1 TO 0
+  PAUSE 10
+NEXT
+```
 
-SUB my_events(window_id%, event_id%)
-  IF event_id% = WINDOW_EVENT_CLOSE THEN QUIT
+`GRAPHICS COPY 1 TO 0, , 1` leaves black pixels out, so what is in the window shows through. [Animation](animation.md) goes on from here.
+
+## When the window is closed
+
+Without more code the program ends. A `SUB` of your own can save something first:
+
+```basic
+GRAPHICS WINDOW 0, 320, 240, , , "Close me", 2, WindowEvent
+GRAPHICS WRITE 0
+DO : PAUSE 50 : LOOP UNTIL INKEY$ <> ""
+
+SUB WindowEvent(id%, event%)
+  IF event% = WINDOW_EVENT_CLOSE THEN
+    PRINT "Goodbye"
+    END
+  ENDIF
 END SUB
 ```
 
-The constants are defined for you: `WINDOW_EVENT_CLOSE`, `WINDOW_EVENT_FOCUS_GAINED`, `WINDOW_EVENT_FOCUS_LOST`, `WINDOW_EVENT_MINIMISED`, `WINDOW_EVENT_MAXIMISED`, `WINDOW_EVENT_RESTORED`. Without a handler, closing the window ends the program.
+`WINDOW_EVENT_FOCUS_LOST`, `FOCUS_GAINED`, `MINIMISED`, `MAXIMISED` and `RESTORED` are the others. They are good for pausing a game. These names have a value only in this `SUB`.
 
-`GRAPHICS LIST` shows what exists, `GRAPHICS DESTROY id` or `GRAPHICS DESTROY ALL` clears up.
+## PRINT stays in the terminal
 
-## PRINT does not draw
+`PRINT` does not write into a window you opened. `TEXT` does, see [text and fonts](text-and-fonts.md). After `OPTION CONSOLE BOTH` `PRINT` writes into both.
 
-`PRINT` writes to the terminal, always, even with a window open and selected, and even while simulating a Colour Maximite 2. `TEXT` puts text on a surface.
+## Save what you drew
 
-On a Colour Maximite 2 the two are the same thing.
+```basic
+GRAPHICS WINDOW 0, 320, 240
+GRAPHICS WRITE 0
+CIRCLE 160, 120, 80, 1, 1, RGB(WHITE), RGB(GREEN)
+SAVE PNG "circle.png"
+```
 
-## HRES and VRES
-
-With no surface selected they describe the terminal in pixels of a nominal 8x12 character cell: an 80 by 40 terminal reports 640 by 480. `MM.INFO(HRES C)` and `MM.INFO(VRES C)` give characters. With a surface selected they describe the surface.
-
-## MODE and PAGE
-
-Both come back when you start the interpreter as a Colour Maximite 2, and `MODE` also as a PicoMite. See [Colour Maximite 2 programs](cmm2.md) and [PicoMite programs](picomite.md).
+`SAVE IMAGE` writes a BMP file. After `OPTION PRINTSCREEN ON` the Print Screen key or `Ctrl-\` saves the window while a program runs.

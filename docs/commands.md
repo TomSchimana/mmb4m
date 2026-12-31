@@ -1,92 +1,184 @@
-[← Documentation](README.md)
+# All commands
 
-# What MMB4M adds
+Every command in one place, grouped by what you want to do, with a line on what it is for.
 
-A Mac has a terminal, an operating system and USB controllers, and MMBasic for Linux brought commands for all three. This page lists what works here and not on a Colour Maximite 2 or a PicoMite. The [MMBasic for Linux README](https://github.com/thwill1000/mmb4l#readme) has the full syntax for most of it.
+The full syntax is in the [manuals](manuals.md), and at the prompt [`HELP`](running.md#look-something-up) shows it. Functions have [a page of their own](functions.md).
 
-## The console
+## Variables and data
 
-```basic
-CONSOLE FOREGROUND BRIGHT YELLOW
-PRINT "warning"
-CONSOLE RESET
-```
+| Command | What it does |
+| --- | --- |
+| `DIM` | makes variables and arrays, with type and first value. See [Variables](variables.md) |
+| `LOCAL`, `STATIC` | variables of one `SUB`. A static one keeps its value |
+| `CONST` | a value that never changes |
+| `LET` | sets a variable, and may be left out |
+| `INC` | adds to a number or a text |
+| `CAT` | adds to a text |
+| `ERASE`, `REDIM` | removes a variable, changes the size of an array |
+| `TYPE`, `END TYPE` | describes a [record](records.md) |
+| `STRUCT` | copies, sorts, searches, loads and saves records |
+| `DATA`, `READ`, `RESTORE` | values in the program and how to read them |
+| `VAR SAVE`, `RESTORE`, `CLEAR` | keeps variables for the next start |
+| `SAVE CONTEXT`, `LOAD CONTEXT` | puts all variables aside and brings them back |
+| `BIT(`, `BYTE(`, `MID$(` | changes one part of a variable, on the left of `=`. `LMID(` does it for a long string |
+| `FLAG(`, `FLAGS` | 64 switches in one number |
 
-`CONSOLE FOREGROUND`, `BACKGROUND`, `INVERSE` and `RESET` set colour. Eight colours, 0 to 7, black to white, and `BRIGHT` gives the second eight.
+## Arrays and calculation
 
-`CONSOLE SETCURSOR`, `GETCURSOR`, `HOME` and `HIDECURSOR` move and hide the cursor, in character coordinates from the top left. `CONSOLE GETSIZE` reads the terminal size into two variables. A terminal has no fixed size, unlike the screen of either device.
+| Command | What it does |
+| --- | --- |
+| `ARRAY SET`, `ADD`, `INSERT`, `SLICE` | works on whole [arrays](arrays.md) |
+| `SORT` | sorts an array, and tells the old places if you want |
+| `MATH` | adds, scales, multiplies matrices, turns vectors, FFT, statistics, random numbers and more |
+| `RANDOMIZE` | begins a new row of random numbers |
+| `NN` | runs a small neural network |
+| `LONGSTRING` | text of more than 255 characters: `APPEND`, `COPY`, `MID`, `REPLACE`, `TRIM`, `PRINT` and others |
 
-`CONSOLE CLEAR` clears and homes the cursor. `CONSOLE BELL` rings the bell.
+## Decisions and loops
 
-`PRINT @(x, y) expr` prints at a position counted in pixels of a nominal 8x12 character cell, `PRINT @C(x, y)` at a position counted in characters. `@(x)` stays on the current line. `@(x, [y], mode)` says how that one `PRINT` draws: 1 without background, 2 reversed, 5 in the background colour without background; 0, 3, 4, 6 and 7 as usual. `@C` needs both coordinates.
+| Command | What it does |
+| --- | --- |
+| `IF`, `ELSEIF`, `ELSE`, `ENDIF` | [decides](decisions-and-loops.md) |
+| `SELECT CASE`, `CASE`, `CASE ELSE`, `END SELECT` | decides between many |
+| `FOR`, `NEXT` | counts |
+| `DO`, `LOOP`, `WHILE`, `UNTIL`, `WEND` | repeats |
+| `EXIT DO`, `EXIT FOR` | leaves a loop |
+| `CONTINUE DO`, `CONTINUE FOR` | goes to the next round |
+| `GOTO`, `GOSUB`, `RETURN` | jumps to a label, for old programs |
 
-## The operating system
+## Subroutines and parts of a program
 
-```basic
-SYSTEM "ls -l", output$
-SETENV "MY_VAR", "value"
-PRINT MM.INFO$(ENVVAR "HOME")
-```
+| Command | What it does |
+| --- | --- |
+| `SUB`, `END SUB`, `EXIT SUB` | your own [command](subs-and-functions.md) |
+| `FUNCTION`, `END FUNCTION`, `EXIT FUNCTION` | your own function |
+| `CALL` | calls one whose name is in a string |
+| `EXECUTE` | runs a string as a line of program |
+| `#INCLUDE`, `#DEFINE` | puts a file in, replaces a word before the start |
+| `LIBRARY` | [subroutines for every program](libraries.md) |
+| `THREAD` | runs a `SUB` beside the main program |
+| `CSUB`, `CFUNCTION` | code for a machine's processor, which is only skipped here |
 
-`SYSTEM cmd$` runs a shell command and can capture its output into a string or a long string. `SETENV` and `SYSTEM GETENV` read and write environment variables. At the prompt `!cmd` is short for `SYSTEM`.
+## Run, stop and find errors
 
-Each `SYSTEM` runs in its own process, so anything it changes about the working directory is gone when it ends. `!cd` is turned into `CHDIR` for that reason.
+| Command | What it does |
+| --- | --- |
+| `RUN`, `CHAIN` | starts a program, or goes on with one and keeps the variables |
+| `END`, `QUIT` | ends the program, leaves MMBasic. Both take an exit code |
+| `ON ERROR SKIP`, `IGNORE`, `ABORT`, `CLEAR` | what happens [at an error](finding-errors.md) |
+| `ERROR` | raises an error of your own |
+| `TRACE`, `TRON`, `TROFF` | shows the lines that run |
+| `BREAKPOINT`, `MMDEBUG` | stops where you want, prints only while you search |
+| `LOG` | writes to the log |
+| `WATCHDOG` | starts MMBasic and [`AUTORUN.BAS`](start-by-itself.md#start-again-when-it-hangs) again when the program hangs |
+| `CPU RESTART`, `CPU SLEEP` | begins MMBasic afresh, waits |
 
-## Ending a program
+## Text in the terminal
 
-`QUIT [code%]` leaves MMB4M and hands the code to the shell, 0 to 255. `END [code%]` ends the program and returns to the prompt, where `MM.INFO(EXITCODE)` holds the code. Run non-interactively, `END` behaves like `QUIT`.
+| Command | What it does |
+| --- | --- |
+| `PRINT`, `?` | writes |
+| `INPUT`, `LINE INPUT` | asks for [values or a line](keyboard-and-mouse.md) |
+| `CONSOLE` | colour, place, size and title of [the terminal](terminal.md) |
+| `FRAME` | panels and boxes |
+| `CURSOR` | shows or hides the cursor |
+| `SETTITLE` | the title of the terminal window |
 
-You get 0 for a clean end, 130 after Ctrl-C and 1 after an unhandled error.
+## Windows and drawing
 
-`ERROR [msg$ [, errno%]]` raises an error deliberately. `MM.ERRMSG$` and `MM.ERRNO` carry it. Numbers 1 to 255 are C library `errno` values and 256 means unclassified. Everything from 257 to 1023 can change between releases, so use 1024 upwards for your own.
+| Command | What it does |
+| --- | --- |
+| `GRAPHICS` | [windows and buffers](graphics.md): `WINDOW`, `BUFFER`, `WRITE`, `COPY`, `CLS`, `TITLE`, `LIST`, `DESTROY` |
+| `CLS` | clears |
+| `COLOUR`, `COLOR` | sets the drawing and the background colour |
+| `LINE`, `BOX`, `RBOX`, `CIRCLE`, `ARC`, `TRIANGLE`, `POLYGON`, `BEZIER`, `PIXEL` | [shapes](drawing.md) |
+| `FILL` | fills an area with colour |
+| `TEXT`, `FONT`, `DEFINEFONT` | [text in a window](text-and-fonts.md) |
+| `TURTLE` | draws with [a pen that you steer](turtle-and-3d.md) |
+| `DRAW3D` | solid bodies |
+| `RAY` | the view through a maze |
+| `MANDELBROT` | draws the Mandelbrot set |
+| `GUI` | [buttons and controls](window-controls.md) |
+| `KEYBOARD` | a keyboard in the window |
 
-## Game controllers
+## Pictures and figures
 
-```basic
-DEVICE GAMEPAD OPEN 1, on_button
-IF DEVICE(GAMEPAD 1, B) AND &b1 THEN PRINT "R"
-```
+| Command | What it does |
+| --- | --- |
+| `LOAD PNG`, `JPG`, `GIF`, `IMAGE`, `FONT` | loads [a picture](images.md) or a font |
+| `SAVE PNG`, `JPG`, `IMAGE` | saves what is drawn |
+| `IMAGE` | resizes, turns and slants |
+| `BLIT` | copies an area |
+| `SPRITE` | [figures](sprites.md) that move over a background |
+| `TILEMAP` | [a world made of tiles](tile-maps.md) |
 
-Up to four controllers, ids 1 to 4, read through SDL. `DEVICE GAMEPAD OPEN`, `CLOSE`, `RUMBLE`, `RUMBLE TRIGGERS`, `LED`, `INTERRUPT ENABLE` and `INTERRUPT DISABLE`, and the function `DEVICE(GAMEPAD id, funct)` where `B` returns a bitmap of the digital buttons and `LX`, `LY`, `RX`, `RY`, `L` and `R` the analog axes and triggers. `H` is the d-pad, `T` the type of the controller, `GX` to `GZ` and `AX` to `AZ` its motion sensors, if it has them.
+## Screen of a machine
 
-A Colour Maximite 2 has none of this and reads Wii controllers over I2C, see [Colour Maximite 2 programs](cmm2.md). A PicoMite reads USB controllers with its own `GAMEPAD` commands and the same `DEVICE(GAMEPAD ...)` function, with different subcommands: `COLOUR` and `HAPTIC` there against `LED` and `RUMBLE` here.
+These need `-s`, see [Compatibility](compatibility.md). `WII`, `CAMERA`, `LCD`, `KEYPAD`, `RTC`, `PIO`, `CAN`, `DAC` and other names of a single board are commands only with its `-s`, too.
 
-`MM.INFO$(GAMEPAD id%)` gives SDL's identification string for an attached controller, and the empty string when none is attached.
+| Command | What it does |
+| --- | --- |
+| `MODE`, `RESOLUTION` | size and colours of the screen |
+| `PAGE` | pages of a Colour Maximite 2 |
+| `FRAMEBUFFER` | the buffers of both machines |
+| `MAP`, `TILE` | changes colours, colours tiles |
 
-If opening reports a `Gamepad error` about a missing mapping, SDL does not know that controller. Generate a mapping with the [gamepad tool](https://www.generalarcade.com/gamepadtool/) and put it in `SDL_GAMECONTROLLERCONFIG` before starting MMB4M.
+## Sound
 
-Untested on a Mac.
+| Command | What it does |
+| --- | --- |
+| `PLAY` | [tones, files and instruments](sound.md): `TONE`, `SOUND`, `WAV`, `MP3`, `FLAC`, `MODFILE`, `MIDI`, `BBC`, `OPL` and others |
+| `PLAY TTS` | [speaks](speech.md) |
 
-## Smaller things
+## Files
 
-`CHR$(UTF8 ...)` builds UTF-8 characters, which a terminal can show and neither device's screen can. `RUN` takes expressions where other platforms take literals. `PEEK(DATAPTR)` and `POKE DATAPTR` save and restore the `DATA` read position. `XMODEM SEND` and `RECEIVE` also take an open serial port.
+| Command | What it does |
+| --- | --- |
+| `OPEN`, `CLOSE`, `SEEK`, `FLUSH` | [reads and writes](files.md) |
+| `FILES`, `CHDIR`, `MKDIR`, `RMDIR` | folders |
+| `DRIVE` | the drive of a machine, with `-s` |
+| `COPY`, `RENAME`, `KILL`, `MKFILE` | files |
+| `FM` | [the file manager](running.md#the-file-manager) |
+| `LOAD DATA`, `SAVE DATA` | a piece of memory |
+| `SQL` | [a database](databases.md) |
+| `XMODEM`, `ZMODEM` | [sends and receives](moving-programs.md) over a cable |
 
-## What the interpreter knows about itself
+## Time and events
 
-`MM.INFO(ARCH)` answers `macOS arm64` or `macOS x86_64`, on Linux `Linux x86_64` or `Linux aarch64`. `MM.INFO$(DEVICE)` answers `MMB4M` on a Mac and `MMB4L` on Linux, or the simulated device when started with `-s`. `MM.INFO$(DEVICE X)` gives the real device even while simulating another one. A program written for MMBasic for Linux asks for `MMB4L`: if it has that name in a string and not `MMB4M`, it gets `MMB4L` on a Mac too.
+| Command | What it does |
+| --- | --- |
+| `PAUSE` | waits, in milliseconds |
+| `TIMER =`, `DATE$ =`, `TIME$ =` | sets a clock of MMBasic. See [Dates and time](dates-and-time.md) |
+| `SETTICK` | calls a `SUB` again and again |
+| `ON KEY` | calls a `SUB` at a key |
+| `IRETURN` | the end of an old interrupt |
+| `SYNC` | keeps an exact rhythm |
 
-`MM.VER` is an integer here, not a float, so a comparison against a decimal fails. It carries MMB4M's own version, as `MM.INFO(VERSION)` does, not the version of the MMBasic for Linux release underneath; the changelog records that.
+## Devices and system
 
-`MM.INFO$(ENVVAR name$)` reads an environment variable and `MM.INFO$(OPTION x)` any option's current value.
+| Command | What it does |
+| --- | --- |
+| `DEVICE GAMEPAD` | [controllers](controllers.md) |
+| `CONTROLLER`, `MOUSE` | the same as on the machines |
+| `SYSTEM`, `SETENV` | [the shell](shell.md) |
+| `WEB` | [the network](network.md) |
+| `GIT` | [GitHub](git.md) |
+| `LOCATION`, `ASTRO`, `STAR`, `SLEW` | a place on earth, and what stands in its sky |
+| `OPTION` | [settings](options.md) |
+| `POKE`, `MEMORY` | writes, copies and packs memory |
+| `FLASH`, `RAM` | slots for programs and pictures |
 
-### The program and the process
+## At the prompt
 
-`MM.INFO$(CURRENT)` gives the full path of the running program, and `NONE` after `NEW`.
+| Command | What it does |
+| --- | --- |
+| `EDIT`, `LIST`, `LOAD`, `SAVE`, `NEW` | [the current program](running.md) |
+| `AUTOSAVE` | takes a program you paste |
+| `HELP` | looks something up |
+| `CLEAR` | forgets the variables |
+| `CALC` | calculates |
+| `REM`, `'` | a remark |
 
-`MM.INFO$(LINE)` gives the number of the line being executed, `LIBRARY` for a line of the library, and `UNKNOWN` where there is no line.
+## Hardware of the boards
 
-`MM.INFO(CALLDEPTH)` counts how deep the call nesting is, 0 outside any `SUB` or `FUNCTION`.
-
-`MM.INFO(PID)` is the process id the shell sees. `MM.INFO(CPUTIME)` is the CPU time this process has used, in nanoseconds. `MM.INFO(FAST TIME)` also counts in nanoseconds here, where MMBasic for Windows counts ticks of its own clock.
-
-### Errors
-
-`MM.INFO(ERRNO)` and `MM.INFO$(ERRMSG)` carry the last error; `ERRMSG` is the message alone, as `MM.ERRMSG$` is, and the line is `MM.ERRLINE`. With a number after it, `MM.INFO$(ERRMSG 2)` gives the standard message for that error number, for 1 to 255 the C library texts.
-
-### Files
-
-`MM.INFO(EXISTS path$)` is 1 if a file, directory or device of that name exists. `MM.INFO(EXISTS SYMLINK path$)` asks whether it is a symbolic link, which neither device has. Both spell the first one `EXISTS FILE` or `EXISTS DIR`.
-
-### Where PRINT left the cursor
-
-`MM.INFO(HPOS)` and `MM.INFO(VPOS)` give the position after the last `PRINT`, counted in pixels of a nominal 8x12 character cell. `MM.INFO(HPOS C)` and `MM.INFO(VPOS C)` give characters. Drawing does not change them, see [graphics](graphics.md).
+`ADC`, `BITSTREAM`, `BLUETOOTH`, `HUMID`, `I2C`, `I2C2`, `INTERRUPT`, `IR`, `ONEWIRE`, `PIN(`, `PORT(`, `PULSE`, `PWM`, `SERVO`, `SETPIN`, `SPI`, `SPI2`, `STEPPER`, `TEMPR START`, `TMC22XX`, `UPDATE FIRMWARE` and `WS2812` are known and stop with `Not supported on this platform`. `GAMEPAD` is there as [`DEVICE GAMEPAD`](controllers.md). See [Differences](differences.md#hardware).

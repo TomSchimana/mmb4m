@@ -1,0 +1,15 @@
+<!doctype html>
+<title>Dashboard</title>
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="refresh" content="30;url=/">
+<style>
+  body {{ font: 18px sans-serif; background: #14203a; color: #eef; margin: 2em auto; max-width: 36em; padding: 0 1em; }
+  div {{ background: #22315a; border-radius: 12px; padding: 1em; margin: 1em 0; }
+  b {{ font-size: 2em; display: block; }
+</style>
+<h1>{TIME$}</h1>
+<div>Load of the computer <b>{load$}</b></div>
+<div>Free on the disk <b>{free$} GB</b></div>
+<div>Last note <b>{note$}</b>
+  <form action="/note"><input name="is"> <input type="submit" value="Send"></form></div>
+<p>Pages shown so far: {visits}</p>
