@@ -154,7 +154,7 @@ static void cmd_circle_default(void) {
         for (int i = 0; i < n; i++) {
             x = (xfptr == NULL ? xptr[i] : (int)xfptr[i]);
             y = (yfptr == NULL ? yptr[i] : (int)yfptr[i]);
-            r = (rfptr == NULL ? rptr[i] : (int)rfptr[i]) - 1;
+            r = (rfptr == NULL ? rptr[i] : (int)rfptr[i]);  // fixed in PicoMite d59989f
             if (nw > 1) w = (wfptr == NULL ? wptr[i] : (int) wfptr[i]);
             if (nc > 1) colour = graphics_colour_at(cptr, cfptr, i);
             if (nf > 1) fill = graphics_colour_at(fptr, ffptr, i);
