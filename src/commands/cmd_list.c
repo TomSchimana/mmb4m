@@ -351,8 +351,9 @@ static MmResult cmd_list_csubs(const char *p) {
     if (!parse_is_end(p2)) return kUnexpectedText;
     if (!CurrentFile[0]) return mmresult_ex(kError, "Nothing to list");
 
-    // Make sure we are looking at the latest (on disk) version of the program.
-    ON_FAILURE_RETURN(program_load_file(CurrentFile));
+    // Make sure we are looking at the latest (on disk) version of the program,
+    // but not in the program itself: loading it would take its variables away.
+    if (!CurrentLinePtr) ON_FAILURE_RETURN(program_load_file(CurrentFile));
 
     program_list_csubs(all);
 
@@ -367,8 +368,9 @@ static MmResult cmd_list_flash(const char *p) {
     if (!parse_is_end(p2)) return kUnexpectedText;
     if (!CurrentFile[0]) return mmresult_ex(kError, "Nothing to list");
 
-    // Make sure we are looking at the latest (on disk) version of the program.
-    ON_FAILURE_RETURN(program_load_file(CurrentFile));
+    // Make sure we are looking at the latest (on disk) version of the program,
+    // but not in the program itself: loading it would take its variables away.
+    if (!CurrentLinePtr) ON_FAILURE_RETURN(program_load_file(CurrentFile));
 
     ListProgram(ProgMemory, all);
     display_puts("\r\n");

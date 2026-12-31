@@ -101,7 +101,7 @@ static void cmd_system_getenv(const char *p) {
             &&  (vartbl[VarIndex].dims[0] == 0)) {
         // Capture value in STRING variable.
         buf = value_var_ptr + 1;
-        buf_sz = STRINGSIZE - 1;
+        buf_sz = vartbl[VarIndex].size;
     } else if ((vartbl[VarIndex].type & T_INT)
             && (vartbl[VarIndex].dims[0] > 0)
             && (vartbl[VarIndex].dims[1] == 0)) {
@@ -168,6 +168,7 @@ void cmd_system_setenv(const char *p) {
                 && (vartbl[VarIndex].dims[0] > 0)
                 && (vartbl[VarIndex].dims[1] == 0)) {
             int64_t sz = *((int64_t *) var_ptr);
+            ERROR_ON_LONGSTRING_LENGTH((int64_t *) var_ptr);
             char *value = GetTempMemory(sz + 1);
             memcpy(value, var_ptr + 8, sz);
             value[sz] = 0;
@@ -266,7 +267,7 @@ static void cmd_system_execute(const char *p) {
                 && (vartbl[VarIndex].dims[0] == 0)) {
             // Capture output in STRING variable.
             buf = output_var_ptr + 1;
-            buf_sz = STRINGSIZE - 1;
+            buf_sz = vartbl[VarIndex].size;
         } else if ((vartbl[VarIndex].type & T_INT)
                 && (vartbl[VarIndex].dims[0] > 0)
                 && (vartbl[VarIndex].dims[1] == 0)) {
