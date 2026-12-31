@@ -2913,7 +2913,11 @@ void *findvar(const char *p, int action) {
                 char *s = NULL;
                 int targ = T_NOTYPE;
                 evaluate(index[i], &f, &in, &s, &targ, false);      // get the value and type of the argument
-                if (targ & T_STR) dnbr = MAXDIM;                    // force an error to be thrown later (with the correct message)
+                if (targ & T_STR) {
+                    dnbr = MAXDIM;                                  // force an error to be thrown later (with the correct message)
+                    // fixed in PicoMite 9a9f201
+                    if (action & V_DIM_VAR) in = -1;                // or below, as DIM makes any size
+                }
                 if (targ & T_NBR) in = FloatToInt32(f);             // a FUNCTION's type has T_IMPLIED set too
                 if (in > DIMTYPE_MAX) {
                     error("Array bound exceeds maximum: %", DIMTYPE_MAX);

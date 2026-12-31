@@ -146,6 +146,27 @@ static const char *declaration_in_numbers(const char *arg, int type) {
     return out;
 }
 
+/** In a declaration, the next AS, '=' or comment from p, or the end of the text. */
+static char *declaration_end(char *p) {
+    // fixed in PicoMite c016053
+    // Only an AS or '=' outside brackets ends the LENGTH expression:
+    // LENGTH CHOICE(wide = 1, 80, 40) has a comparison inside one. A
+    // function token opens a bracket.
+    int depth = 0;
+    while (*p != 0 && *p != '\'') {
+        if (*p == '"') {                                            // a string's bytes are not tokens
+            tokentbl_read_text((const char **) &p);
+            continue;
+        }
+        const FunctionToken funtok = tokentbl_peek(p);
+        if (depth == 0 && (funtok == tokenAS || funtok == tokenEQUAL)) break;
+        if (funtok == '(' || (tokentype(funtok) & T_FUN)) depth++;
+        else if (funtok == ')' && depth > 0) depth--;
+        p += tokensize(funtok);
+    }
+    return p;
+}
+
 // define a variable
 // DIM [AS INTEGER|FLOAT|STRING] var[(d1 [,d2,...]] [AS INTEGER|FLOAT|STRING] [, ..., ...]
 // LOCAL also uses this function the routines only differ in that LOCAL can only be used in a sub/fun
@@ -176,23 +197,9 @@ void cmd_dim(void) {
         for(i = 0; i < argc; i += 2) {
             p = (char *) skipvar(argv[i], false);                   // point to after the variable
             const char *name_end = p;
-            FunctionToken funtok = INVALID_TOKEN;
-            // fixed in PicoMite c016053
-            // Only an AS or '=' outside brackets ends the LENGTH expression:
-            // LENGTH CHOICE(wide = 1, 80, 40) has a comparison inside one. A
-            // function token opens a bracket.
-            int depth = 0;
-            while (*p != 0 && *p != '\'') {                         // skip over a LENGTH keyword if there and see if we can find "AS"
-                if (*p == '"') {                                    // a string's bytes are not tokens
-                    tokentbl_read_text((const char **) &p);
-                    continue;
-                }
-                funtok = tokentbl_peek(p);
-                if (depth == 0 && (funtok == tokenAS || funtok == tokenEQUAL)) break;
-                if (funtok == '(' || (tokentype(funtok) & T_FUN)) depth++;
-                else if (funtok == ')' && depth > 0) depth--;
-                p += tokensize(funtok);
-            }
+            p = declaration_end(p);                                 // skip over a LENGTH keyword if there and see if we can find "AS"
+            const FunctionToken funtok = tokentbl_peek(p);
+            const char *name = argv[i];
             chSave = *p; chPosit = p; *p = 0;                       // save the char then terminate the string so that LENGTH is evaluated correctly
             if (funtok == tokenAS) {                                // are we using Microsoft syntax (eg, AS INTEGER)?
                 if(ImpliedType & T_IMPLIED) error_throw_legacy("Type specified twice");
@@ -201,6 +208,20 @@ void cmd_dim(void) {
                 p = after ? after : (char *) CheckIfTypeSpecified(p, &type, true);  // and get the type
                 if(!(type & T_IMPLIED)) {
                     error_throw_legacy(struct_type_count ? "Structure type not found" : "Variable type");
+                }
+                // fixed in PicoMite 9a9f201
+                // AS STRING LENGTH n, as in a TYPE: findvar() reads the length behind the name.
+                skipspace(p);
+                if ((type & T_STR) && checkstring(p, "LENGTH")) {
+                    char *to = declaration_end(p);
+                    const size_t n = strlen(argv[i]), length = (size_t) (to - p);
+                    char *text = (char *) GetTempMemory(n + length + 2);
+                    memcpy(text, argv[i], n);
+                    text[n] = ' ';
+                    memcpy(text + n + 1, p, length);
+                    name = text;
+                    name_end = text + n;
+                    p = to;
                 }
             }
 
@@ -233,7 +254,7 @@ void cmd_dim(void) {
                 StaticVar = true;
             }
             // A name alone, as most are, has no numbers.
-            const char *declaration = (*name_end || name_end[-1] == ')') ? declaration_in_numbers(argv[i], type) : argv[i];
+            const char *declaration = (*name_end || name_end[-1] == ')') ? declaration_in_numbers(name, type) : name;
             if (FAILED(cstring_cpy(VarName, declaration, sizeof(VarName)))) ERROR_LINE_LENGTH;
 
             vartbl_owner = owner;
