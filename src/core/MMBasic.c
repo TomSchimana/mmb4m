@@ -3546,6 +3546,10 @@ void ClearVars(int level) {
 
     if (level != 0) return;
 
+    // fixed in PicoMite 42071fa
+    // Without its variables a program that has stopped cannot go on.
+    ContinuePoint = NULL;
+
     assert(varcnt == 0);
     assert(vartbl_free_idx == 0);
 
