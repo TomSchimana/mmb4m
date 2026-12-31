@@ -370,7 +370,9 @@ void ExecuteProgram(const char *p) {
                 cmdline = compiled->cmdline;
                 nextstmt = compiled->next;
             } else {
-                nextstmt = cmdline = p + sizeof(CommandToken);
+                // A SUB is called by its name, which can be one letter: two bytes on is the next statement then.
+                // fixed in PicoMite 9c1aeb9
+                nextstmt = cmdline = p + (p[0] >= C_BASETOKEN) * sizeof(CommandToken);
                 skipspace(cmdline);
                 skipelement(nextstmt);
             }
@@ -3305,8 +3307,10 @@ void makeargs(const char **p, int maxargs, char *argbuf, char *argv[], int *argc
         }
 
         if (expect_cmd) {
+            // Two bytes for a command, but a SUB can be one letter, and the element end behind it.
+            const bool token = tp[0] >= C_BASETOKEN;
             *op++ = *tp++;
-            *op++ = *tp++;
+            if (token) *op++ = *tp++;
             expect_cmd = false;
         } else {
             funtok = tokentbl_read(&tp);
