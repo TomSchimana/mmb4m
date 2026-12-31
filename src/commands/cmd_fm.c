@@ -442,7 +442,7 @@ static void fm_draw_panel(int index) {
         path += length - room + 2;
         while (((unsigned char) *path & 0xC0) == 0x80) path++;
     }
-    snprintf(header, sizeof(header), " %s%s%s%s%s", cut ? ".." : "", path,
+    snprintf(header, sizeof(header), " %s%.*s%s%s%s", cut ? ".." : "", PATH_MAX - 1, path,
              strcmp(panel->filter, "*") ? " [" : "",
              strcmp(panel->filter, "*") ? panel->filter : "",
              strcmp(panel->filter, "*") ? "]" : "");
@@ -511,7 +511,7 @@ static bool fm_ask(const char *question, char *out, size_t out_sz) {
         char line[PATH_MAX + 80];
         const size_t room = fm.width > (int) strlen(question) + 4
                 ? (size_t) fm.width - strlen(question) - 4 : 1;
-        snprintf(line, sizeof(line), "%s %s_", question, out + (n > room ? n - room : 0));
+        snprintf(line, sizeof(line), "%.70s %.*s_", question, PATH_MAX - 1, out + (n > room ? n - room : 0));
         fm_draw_status(line);
         (void) display_flush();
         const int ch = fm_key();

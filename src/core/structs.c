@@ -652,8 +652,9 @@ void struct_list(const char *p) {
     for (int i = 0; i < struct_type_count; i++) {
         if (only >= 0 && i != only) continue;
         const StructType *t = struct_type(i);
-        snprintf(buf, sizeof(buf), "TYPE %s\r\n", t->name);
-        display_puts(buf);
+        display_puts("TYPE ");
+        display_puts(t->name);
+        display_puts("\r\n");
         for (int k = 0; k < t->member_count; k++) {
             const StructMember *m = &t->members[k];
             snprintf(buf, sizeof(buf), "    %s", m->name);

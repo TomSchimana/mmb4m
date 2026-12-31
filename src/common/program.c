@@ -737,7 +737,7 @@ static MmResult program_handle_define_directive(const char *p) {
 }
 
 static MmResult program_handle_include_directive(const char *p) {
-    char *q;
+    const char *q;
     if ((q = strchr(p, '"')) == 0) return kSyntax;
     q++;
     if ((q = strchr(q, '"')) == 0) return kSyntax;

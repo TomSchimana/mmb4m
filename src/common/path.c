@@ -600,7 +600,7 @@ MmResult path_get_parent(const char *path, char *parent_path, size_t sz) {
 }
 
 const char *path_get_extension(const char *path) {
-    char *p = strrchr(path, '.');
+    const char *p = strrchr(path, '.');
     return p ? p : path + strlen(path);
 }
 

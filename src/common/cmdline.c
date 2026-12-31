@@ -654,7 +654,7 @@ static void status_warning(const char *message) {
 }
 
 static void status_editor(const char *editor) {
-    char text[PATH_MAX + 64];
+    char text[PATH_MAX + STRINGSIZE + 32];
     char where[PATH_MAX];
     const char *command = editor;
     for (const OptionsEditor *e = options_editors; e->name; ++e) {

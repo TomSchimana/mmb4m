@@ -996,7 +996,7 @@ static void cmd_exec_star(int day, int month, int year, int hour, int minute, in
       star = getCelestialPosition(BODY_SATURN, T, latitude, sidereal);
     else if (checkstring(cmd, "URANUS"))
       star = getCelestialPosition(BODY_URANUS, T, latitude, sidereal);
-    else if (checkstring(cmd, "NEPTUNE"))
+    else  // NEPTUNE, one of them has matched
       star = getCelestialPosition(BODY_NEPTUNE, T, latitude, sidereal);
     localRA(star, altitude, azimuth, latitude, sidereal);
     if (argc == 7)

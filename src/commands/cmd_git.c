@@ -680,7 +680,7 @@ static void git_read_token(void) {
 }
 
 static void git_local_name(char *out, const char *path) {
-    snprintf(out, MAX_PATH, "%s/%s", git.dir, path);
+    if (snprintf(out, MAX_PATH, "%s/%s", git.dir, path) >= MAX_PATH) git_fail("The name is too long");
 }
 
 /** Can a file of the repository be here? None may be beside the folder, nor be GIT's own record or git's. */
