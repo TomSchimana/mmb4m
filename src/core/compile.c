@@ -1182,7 +1182,7 @@ static bool run_call(const Call *c, bool is_function, Value *v, int *type) {
     }
     strcpy(CurrentSubFunName, d->name);
     if (!is_function) {
-        nextstmt = d->body;
+        CurrentLinePtr = nextstmt = d->body;
         error_clear_callback();
         return true;
     }
@@ -1202,6 +1202,7 @@ static bool run_call(const Call *c, bool is_function, Value *v, int *type) {
     error_clear_callback();
     const uint8_t page = in_page;
     if (page) in_page = IN_PAGE_ANSWERED;  // the names here are the program's
+    CurrentLinePtr = d->body;
     ExecuteProgram(d->body);
     if (page) in_page = page;
     mmb_regex_pattern = regex_pattern;

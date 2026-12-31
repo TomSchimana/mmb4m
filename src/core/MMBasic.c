@@ -1310,7 +1310,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     // exit from the sub is via cmd_return which will decrement LocalIndex
     if(!isfun) {
         skipelement(p);
-        nextstmt = p;                                               // point to the body of the subroutine
+        CurrentLinePtr = nextstmt = p;                              // point to the body of the subroutine, which may be in its line
         error_clear_callback();
         return;
     }
@@ -1353,6 +1353,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
         LocalIndex++;
         skipelement(p);
         error_clear_callback();
+        CurrentLinePtr = p;
         ExecuteProgram(p);
         if (mmb_profiling) profile_sub_leave(gosubindex);
         *sa = pvar;
@@ -1384,6 +1385,7 @@ void DefinedSubFun(int isfun, const char *cmd, int index, MMFLOAT *fa, MMINTEGER
     error_clear_callback();
     const uint8_t page = in_page;
     if (page) in_page = IN_PAGE_ANSWERED;                           // the names here are the program's
+    CurrentLinePtr = p;                                             // its body may be in its line
     ExecuteProgram(p);                                              // execute the function's code
     if (page) in_page = page;
     if (mmb_profiling) profile_sub_leave(gosubindex);

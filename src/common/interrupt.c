@@ -87,6 +87,7 @@ static bool interrupt_legacy = false;  // Is the current interrupt using a label
 static const char *interrupt_any_key_addr = NULL;
 static bool interrupt_pause_flag = false;
 static const char *interrupt_return_stmt = NULL;
+static const char *interrupt_return_line = NULL;  // the line it is in
 static SDL_atomic_t interrupt_specific_key;          // Accessed by main + keybuf threads
 static SDL_atomic_t interrupt_specific_key_pressed;  // Accessed by main + keybuf threads
 static const char *interrupt_specific_key_addr = NULL;
@@ -203,6 +204,7 @@ static bool handle_interrupt(const char *interrupt_address) {
     mmb_error_state_ptr = &interrupt_error_state;                 // Swap to the interrupt error state
     ON_FAILURE_ERROR_EX(error_init(mmb_error_state_ptr), false);  //   and clear it
     interrupt_return_stmt = nextstmt;                             //   for when IRETURN is executed.
+    interrupt_return_line = CurrentLinePtr;
 
     const CommandToken token = commandtbl_decode(interrupt_address);
     if (token == cmdSUB) {
@@ -221,7 +223,7 @@ static bool handle_interrupt(const char *interrupt_address) {
     }
 
     // Set the next command to be the body of the interrupt routine.
-    nextstmt = interrupt_address;
+    CurrentLinePtr = nextstmt = interrupt_address;
     return true;
 }
 
@@ -287,6 +289,7 @@ static bool handle_window_interrupt() {
     mmb_error_state_ptr = &interrupt_error_state;                 // Swap to the interrupt error state
     ON_FAILURE_ERROR_EX(error_init(mmb_error_state_ptr), false);  //   and clear it
     interrupt_return_stmt = nextstmt;                             //   for when IRETURN is executed
+    interrupt_return_line = CurrentLinePtr;
     if (gosubindex >= MAXGOSUB) ERROR_TOO_MANY_SUBS;
     errorstack[gosubindex] = CurrentLinePtr;
     levelstack[gosubindex] = LocalIndex;
@@ -319,7 +322,7 @@ static bool handle_window_interrupt() {
     // Set the next command to be the body of the interrupt SUB.
     const char *interrupt_addr = window->interrupt_addr;
     skipelement(interrupt_addr);
-    nextstmt = interrupt_addr;
+    CurrentLinePtr = nextstmt = interrupt_addr;
 
     return true;
 }
@@ -430,6 +433,7 @@ void interrupt_return(void) {
     if (interrupt_return_stmt == NULL) ERROR_NOT_AN_INTERRUPT;
     checkend(cmdline);
     nextstmt = interrupt_return_stmt;
+    CurrentLinePtr = interrupt_return_line;
     if (interrupt_legacy && LocalIndex > 0) {
         // If the interrupt routine was not a SUB then clear local variables and decrement
         // LocalIndex. If it was a SUB then leaving the SUB will have handled this.
