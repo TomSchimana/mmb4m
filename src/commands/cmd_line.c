@@ -177,9 +177,11 @@ static MmResult cmd_line_default(const char *p) {
     MMFLOAT *x1fptr = NULL, *y1fptr = NULL, *x2fptr = NULL, *y2fptr = NULL;
 
     getargs(&cmdline, 11, DELIM_COMMA);
-    if (!(argc & 1) || argc < 7) return kArgumentCount;
+    const bool is_picomite = graphics_is_picomite();
+    if (!(argc & 1) || argc < (is_picomite ? 3 : 7)) return kArgumentCount;
     getargaddress(argv[0], &x1ptr, &x1fptr, &n);
     if (n != 1) {
+        if (argc < 7) return kArgumentCount;
         getargaddress(argv[2], &y1ptr, &y1fptr, &n);
         getargaddress(argv[4], &x2ptr, &x2fptr, &n);
         getargaddress(argv[6], &y2ptr, &y2fptr, &n);
@@ -188,8 +190,32 @@ static MmResult cmd_line_default(const char *p) {
     if (n == 1) {
         int x1 = getinteger(argv[0]);
         int y1 = getinteger(argv[2]);
-        int x2 = getinteger(argv[4]);
-        int y2 = getinteger(argv[6]);
+        int x2, y2;
+        if (is_picomite) {
+            // fixed in CMM2 d172eaa0
+            // LINE x1, y1 [, x2] [, y2]: what is left out is the print position, which goes
+            // to x1, y1, and to the end of a line that starts there.
+            // A FUNCTION in an argument can move that position, or take the surface away.
+            x2 = has_arg(4) ? getinteger(argv[4]) : 0;
+            GRAPHICS_NEED_SURFACE();
+            if (!has_arg(4)) {
+                x2 = graphics_current->cursor_x;
+                graphics_current->cursor_x = x1;
+            }
+            y2 = has_arg(6) ? getinteger(argv[6]) : 0;
+            GRAPHICS_NEED_SURFACE();
+            if (!has_arg(6)) {
+                y2 = graphics_current->cursor_y;
+                graphics_current->cursor_y = y1;
+            }
+            if (x1 == graphics_current->cursor_x && y1 == graphics_current->cursor_y) {
+                graphics_current->cursor_x = x2;
+                graphics_current->cursor_y = y2;
+            }
+        } else {
+            x2 = getinteger(argv[4]);
+            y2 = getinteger(argv[6]);
+        }
         int w = (argc > 7 && *argv[8]) ? getint(argv[8], -100, 100) : 1;
         MmGraphicsColour colour = (argc == 11) ? graphics_get_colour(argv[10], RGB_BLACK) : graphics_fcolour;
         return graphics_draw_line(graphics_current, x1, y1, x2, y2, w, colour);

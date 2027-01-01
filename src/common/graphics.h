@@ -738,6 +738,9 @@ MmResult graphics_load_sprite(const char *filename, MmSurfaceId start_sprite_id,
 /** Whether the Colour Maximite 2's colour depth is 8 bits, the one MAP works in. */
 bool graphics_cmm2_is_8_bit(void);
 
+/** Is it a PicoMite that is simulated, OPTION PICOMITE on the Colour Maximite 2 too? */
+bool graphics_is_picomite(void);
+
 /** What the CMM2 has in its MODE n,4 and n,1, set again after features_init(). */
 void graphics_cmm2_set_features(void);
 

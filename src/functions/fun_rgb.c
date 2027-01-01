@@ -50,10 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 static MmResult fun_rgb_parse_colour(const char *p, MmGraphicsColour *colour) {
     // fixed in CMM2 d172eaa0
     // A PicoMite's own colours on each kind of it, HDMI too, and with OPTION PICOMITE.
-    const bool is_picomite = !mmb_features.has_cmd_page
-            && (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi
-                || mmb_features.graphics_type == kGraphicsTypePicomiteLcd
-                || mmb_features.graphics_type == kGraphicsTypePicomiteVga);
+    const bool is_picomite = graphics_is_picomite();
     MmResult result = kOk;
     if (checkstring(p, "WHITE"))
         *colour = RGB_WHITE;

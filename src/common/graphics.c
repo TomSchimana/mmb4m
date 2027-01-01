@@ -660,6 +660,12 @@ static inline bool graphics_is_vga_or_hdmi() {
             || mmb_features.graphics_type == kGraphicsTypePicomiteHdmi;
 }
 
+bool graphics_is_picomite(void) {
+    // The CMM2's modes of 1 and 4 bits have the PicoMiteVGA's graphics type.
+    if (mmb_features.has_cmd_page) return false;
+    return graphics_is_vga_or_hdmi() || mmb_features.graphics_type == kGraphicsTypePicomiteLcd;
+}
+
 MmGraphicsColour graphics_cls_colour(const MmSurface *surface) {
     return graphics_is_vga_or_hdmi()
                     && (surface->id == GRAPHICS_SURFACE_L || surface->id == GRAPHICS_SURFACE_T)

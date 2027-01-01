@@ -83,7 +83,16 @@ static MmResult cmd_pixel_default(const char *p) {
     if (n == 1) {  // just a single point
         const int x = getinteger(argv[0]);
         const int y = getinteger(argv[2]);
-        MmGraphicsColour colour = (argc == 5) ? graphics_get_colour(argv[4], RGB_BLACK) : graphics_fcolour;
+        // fixed in CMM2 d172eaa0
+        // On a PicoMite PIXEL x, y, -1 draws nothing and moves the print position there.
+        const MMINTEGER lowest = graphics_is_picomite() ? -1 : 0;
+        MmGraphicsColour colour = (argc == 5) ? graphics_get_colour(argv[4], lowest) : graphics_fcolour;
+        if (colour == -1) {
+            GRAPHICS_NEED_SURFACE();  // a FUNCTION in an argument can take it away
+            graphics_current->cursor_x = x;
+            graphics_current->cursor_y = y;
+            return kOk;
+        }
         result = graphics_draw_pixel(graphics_current, x, y, colour);
     } else {
         MmGraphicsColour colour = graphics_fcolour;

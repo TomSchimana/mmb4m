@@ -482,7 +482,7 @@ static void *draw3d_alloc(int n, size_t size) {
  *                [, line%()] [, fill%()] */
 static void draw3d_create(const char *p) {
     getargs(&p, 19, DELIM_COMMA);
-    if (argc < 17) error_throw(kArgumentCount);
+    if (argc < 15) error_throw(kArgumentCount);  // fixed in PicoMite 7523390
     const int n = getint(argv[0], 1, MAX_OBJECTS);
     if (objects[n]) error_throw_ex(kError, "Object already exists");
     const int nv = getint(argv[2], INT32_MIN, MAX_ELEMENTS);
@@ -504,7 +504,7 @@ static void draw3d_create(const char *p) {
     const MMINTEGER *facecount = draw3d_array(argv[10], 6, nf, NULL);
     const MMINTEGER *faces = draw3d_array(argv[12], 7, 0, &nfaces);
     const MMINTEGER *colours = draw3d_array(argv[14], 8, 0, &ncolours);
-    const MMINTEGER *line = *argv[16] ? draw3d_array(argv[16], 9, nf, NULL) : NULL;
+    const MMINTEGER *line = has_arg(16) ? draw3d_array(argv[16], 9, nf, NULL) : NULL;
     const MMINTEGER *fill = argc == 19 ? draw3d_array(argv[18], 10, nf, NULL) : NULL;
     if (objects[n]) error_throw_ex(kError, "Object already exists");
 
