@@ -1443,10 +1443,13 @@ static bool command_name_is_variable(int command, const char *after) {
     static const char *const own[] = { "Flags", "Case", "Rem", "Run", "Data" };
     static const char *const arrays[] = { "Git", "NN", "Tile", "Type" };
     const char *name = commandtbl[command].name;
-    if (*after == '$' || *after == '%' || *after == '!') after++;
+    // fixed in PicoMite 08fb9f2
+    // With its type letter a name is a variable or an array, BOX%(1) = 5 and DATA% = 5; a REM stays one.
+    const bool typed = *after == '$' || *after == '%' || *after == '!';
+    if (typed) after++;
     skipspace(after);
     if (*after == '(') {
-        bool is_array = false;
+        bool is_array = typed;
         for (size_t i = 0; i < sizeof(arrays) / sizeof(arrays[0]); i++) {
             is_array |= strcasecmp(name, arrays[i]) == 0;
         }
@@ -1464,7 +1467,7 @@ static bool command_name_is_variable(int command, const char *after) {
     }
     if (*after != '=') return false;
     for (size_t i = 0; i < sizeof(own) / sizeof(own[0]); i++) {
-        if (strcasecmp(name, own[i]) == 0) return false;
+        if ((!typed || command == cmdREM) && strcasecmp(name, own[i]) == 0) return false;
     }
     for (int i = 0; i < tokentbl_size - 1; i++) {
         if (strcasecmp(name, tokentbl[i].name) == 0) return false;
