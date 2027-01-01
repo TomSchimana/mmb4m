@@ -223,24 +223,33 @@ int graphics_legacy_x = 0;
 int graphics_legacy_y = 0;
 
 static const MmGraphicsColour LEGACY_COLOURS[] = {
-    RGB_BLACK, RGB_BLUE, RGB_GREEN, RGB_CYAN, RGB_RED, RGB_MAGENTA, RGB_YELLOW, RGB_WHITE
+    RGB_BLACK, RGB_BLUE, RGB_GREEN, RGB_CYAN, RGB_RED, RGB_MAGENTA, RGB_YELLOW, RGB_WHITE,
+    // only on a PicoMite
+    RGB_MYRTLE, RGB_COBALT, RGB_MIDGREEN, RGB_CERULEAN, RGB_RUST, RGB_FUCHSIA, RGB_BROWN_4BIT, RGB_LILAC
 };
+
+// fixed in CMM2 d172eaa0
+static int graphics_legacy_last(void) {
+    return graphics_is_picomite() ? 15 : 7;
+}
 
 MmGraphicsColour graphics_get_colour(const char *p, MMINTEGER lowest) {
     if (!graphics_legacy) return getint(p, lowest, RGB_WHITE);
-    const int colour = getint(p, lowest < 0 ? -1 : 0, 7);
+    const int colour = getint(p, lowest < 0 ? -1 : 0, graphics_legacy_last());
     return colour < 0 ? -1 : LEGACY_COLOURS[colour];
 }
 
 MmGraphicsColour graphics_get_scroll_colour(const char *p, MMINTEGER lowest) {
-    const MmGraphicsColour colour = getint(p, lowest, graphics_legacy ? 7 : RGB_WHITE);
+    const MmGraphicsColour colour = getint(p, lowest, graphics_legacy ? graphics_legacy_last() : RGB_WHITE);
     return graphics_legacy && colour >= 0 ? LEGACY_COLOURS[colour] : colour;
 }
 
 MmGraphicsColour graphics_colour_at(const MMINTEGER *integers, const MMFLOAT *floats, int n) {
     const MmGraphicsColour colour = floats ? (MmGraphicsColour) floats[n] : integers[n];
     if (!graphics_legacy || colour == -1) return colour;
-    if (colour < 0 || colour > 7) ERROR_INVALID_INTEGER_RANGE((int) colour, 0, 7);
+    if (colour < 0 || colour > graphics_legacy_last()) {
+        ERROR_INVALID_INTEGER_RANGE((int) colour, 0, graphics_legacy_last());
+    }
     return LEGACY_COLOURS[colour];
 }
 
