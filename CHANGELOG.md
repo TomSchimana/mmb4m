@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.7
+
+Not released yet.
+
+### Fixed
+
+- A variable or an array can have a command's name when you write its type letter: `box%(1) = 5`, `DATA% = 5`, `RUN$ = "x"`. The array was taken for the command, `DATA% = 5` left the variable at 0 without a word, and `FLAGS% = 5` set the flags. Without the letter they are the commands, as before.
+- `LIST ALL #1, "other.bas"` to `LPT1:` prints under the name of that file. It had the name of the running program.
+- `DRAW3D CREATE` needs no colours for the lines and the faces.
+- `PLAY TONE` with two different frequencies ends without a click. The right side was cut off in the middle of its wave.
+
+**With `-s` and a PicoMite**
+
+- `RGB(GRAY)`, `RGB(LIGHTGRAY)` and, with `PicoMiteHDMI`, `RGB(BROWN)` are the PicoMite's colours. They were the darker ones of the Colour Maximite 2.
+- `LINE x, y` without its end goes to the print position, and `PIXEL x, y, -1` moves that position. Both were errors.
+- `OPTION LEGACY ON` has the colours 0 to 15. It stopped at 7.
+
 ## 0.9.6
 
 This release corrects faults, most of them older than MMB4M. The largest group is about your own functions: one in an argument no longer disturbs the statement it is in.
