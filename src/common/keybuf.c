@@ -109,7 +109,13 @@ static int keybuf_thread_fn(void *data) {
                 }
                 SDL_Delay(1);
             }
-            if (stop) break;
+            if (stop) {
+                // Not lost for keybuf_hand_over(): there is room, see above.
+                SDL_LockMutex(keybuf_mutex);
+                rx_buf_put(&keybuf_buf, (char) ch);
+                SDL_UnlockMutex(keybuf_mutex);
+                break;
+            }
         }
 
         keybuf_put((char) ch);
@@ -154,6 +160,14 @@ void keybuf_term(void) {
         SDL_WaitThread(keybuf_thread, NULL);
         keybuf_thread = NULL;
     }
+}
+
+int keybuf_hand_over(char *buf, int size) {
+    keybuf_term();
+    SDL_AtomicSet(&keybuf_state, KEYBUF_STOPPED);  // it may have ended before it was asked to
+    int count = 0;
+    for (int ch; count < size && (ch = keybuf_getc_binary()) != -1;) buf[count++] = (char) ch;
+    return count;
 }
 
 void keybuf_clear(void) {

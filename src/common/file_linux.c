@@ -219,7 +219,8 @@ MmResult file_open(const char *path, const char *mode, int fnbr) {
     // Seek to end to ensure correct position returned by first call to ftell()
     if (*mode == 'x' || *mode == 'a') {
         errno = 0;
-        if (FAILED(fseek(f, 0, SEEK_END))) {
+        // A pipe has no end to go to, and what is written goes there anyway.
+        if (FAILED(fseek(f, 0, SEEK_END)) && !(*mode == 'a' && errno == ESPIPE)) {
             MmResult result = errno ? errno : mmresult_ex(kError, "Failed to seek to end of file");
             fclose(f);
             RETURN_RESULT(result);

@@ -119,6 +119,14 @@ void keybuf_set_lossless(bool lossless);
 int keybuf_getc_binary(void);
 
 /**
+ * Stops reading stdin for good, for a file that reads it from here on. The
+ * console is at its end then.
+ *
+ * @return  the number of bytes that were read already and are now in buf.
+ */
+int keybuf_hand_over(char *buf, int size);
+
+/**
  * Has all piped or redirected input been read and consumed ?
  * Always returns false when stdin is a terminal.
  *

@@ -42,9 +42,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 *******************************************************************************/
 
+#include <sys/stat.h>
+
 #include "../common/cstring.h"
 #include "../common/error.h"
+#include "../common/file_private.h"
 #include "../common/gps.h"
+#include "../common/keybuf.h"
 #include "../common/mmb4l.h"
 #include "../common/parse.h"
 #include "../common/path.h"
@@ -61,6 +65,25 @@ static void cmd_open_printer(const char *name, char *arg) {
     if (mmb_option_error_continue) error_clear_message();
     const int fnbr = parse_file_number(arg, false);
     ON_FAILURE_ERROR(fnbr == -1 ? kFileInvalidFileNumber : printer_open(name, fnbr));
+}
+
+/**
+ * After OPEN "/dev/stdin" FOR INPUT the file alone reads the standard input: the
+ * keyboard thread stops, and what it has read already comes first. Not in a
+ * terminal, and not for a file of the shell on Linux, which is opened anew there.
+ */
+static void cmd_open_take_stdin(const char *filename, int fnbr) {
+    if ((strcmp(filename, "/dev/stdin") != 0 && strcmp(filename, "/dev/fd/0") != 0) || keybuf_isatty()) return;
+    FILE *f = file_table[fnbr].file_ptr;
+#if !defined(__APPLE__)
+    struct stat st;
+    if (fstat(fileno(f), &st) == 0 && S_ISREG(st.st_mode)) return;
+#endif
+    char read_already[STRINGSIZE * 2];
+    int n = keybuf_hand_over(read_already, sizeof(read_already));
+    while (n > 0) {
+        if (ungetc((unsigned char) read_already[--n], f) == EOF) ON_FAILURE_ERROR(kError);
+    }
 }
 
 static void cmd_open_file(int argc, char **argv) {
@@ -96,6 +119,7 @@ static void cmd_open_file(int argc, char **argv) {
         result = streamio_open(filename, mode, fnbr);
     }
     ON_FAILURE_ERROR(result);
+    if (*mode == 'r') cmd_open_take_stdin(filename, fnbr);
 }
 
 static void cmd_open_gps(int argc, char **argv) {
