@@ -10,6 +10,7 @@ Not released yet.
 - `LIST ALL #1, "other.bas"` to `LPT1:` prints under the name of that file. It had the name of the running program.
 - `DRAW3D CREATE` needs no colours for the lines and the faces.
 - `PLAY TONE` with two different frequencies ends without a click. The right side was cut off in the middle of its wave.
+- In the editor, `F3` and then `Esc`, or a text that isn't there, no longer ends the editor at the next key. In a longer program the cursor was lost.
 
 **With `-s` and a PicoMite**
 
