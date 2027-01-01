@@ -143,6 +143,7 @@ static float audio_phase_ac[2][MAXSOUNDS] = {0};
 static float audio_phase_m[2][MAXSOUNDS] = {0};
 static int audio_sound_volume[2][MAXSOUNDS] = {0};
 static uint64_t audio_tone_duration;
+static uint64_t audio_tone_fade;  // frames at its end over which a tone fades
 
 /** The waveform of PLAY LOAD SOUND, for PLAY SOUND type U. */
 static const uint16_t *audio_user_table = NULL;
@@ -684,6 +685,12 @@ static void audio_render_frame(float frame[2]) {
     // free of shared mutable state.
     if (audio_state == P_TONE && audio_tone_duration > 0) {
         audio_tone_duration--;
+        // fixed in UKTailwind/MMBasic-for-Windows dc4c15a (tools/patches.py, ToneFade)
+        // Its length is whole waves of the left side: the right one stopped where it was, a click.
+        if (audio_tone_duration < audio_tone_fade) {
+            const float level = (float)audio_tone_duration / (float)audio_tone_fade;
+            for (int c = LEFT_CHANNEL; c <= RIGHT_CHANNEL; ++c) frame[c] *= level;
+        }
     }
 }
 
@@ -1630,6 +1637,7 @@ MmResult audio_play_tone(float f_left, float f_right, int64_t duration, const ch
         audio_phase_m[RIGHT_CHANNEL][0] = f_right / (float)AUDIO_SAMPLE_RATE * 4096.0f;
 
         audio_tone_duration = play_duration;
+        audio_tone_fade = play_duration / 4 < FADE_FRAMES ? play_duration / 4 : FADE_FRAMES;
 
         result = audio_configure(AUDIO_SAMPLE_RATE, 2);
     }
