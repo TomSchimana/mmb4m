@@ -63,6 +63,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 
 static char printer_options[STRINGSIZE];
+static char printer_title[STRINGSIZE];  // what LIST ALL listed first, or ""
 
 bool printer_is_name(const char *name) {
     return cstring_ncasecmp(name, "LPT1:", 5) == 0;
@@ -125,8 +126,16 @@ MmResult printer_open(const char *name, int fnbr) {
     ON_FAILURE_RETURN(streamio_open(path, "wb", fnbr));
     ON_FAILURE_RETURN(cstring_cpy(streamio_printer_path, path, sizeof(streamio_printer_path)));
     ON_FAILURE_RETURN(cstring_cpy(printer_options, name + 5, sizeof(printer_options)));
+    printer_title[0] = '\0';
     streamio_printer_fnbr = fnbr;
     return kOk;
+}
+
+// fixed in PicoMite 91f6068
+void printer_listed(int fnbr, const char *filename) {
+    if (fnbr != streamio_printer_fnbr || printer_title[0]) return;
+    const char *name = strrchr(filename, '/');
+    snprintf(printer_title, sizeof(printer_title), "%s", name ? name + 1 : filename);
 }
 
 static MmResult printer_print(FILE *text, const char *path) {
@@ -136,7 +145,7 @@ static MmResult printer_print(FILE *text, const char *path) {
     if (path_is_empty(path)) return kOk;
 
     const char *title = strrchr(CurrentFile, '/');
-    title = title ? title + 1 : CurrentFile;
+    title = *printer_title ? printer_title : title ? title + 1 : CurrentFile;
     char command[2 * PATH_MAX] = "lp -t";
     ON_FAILURE_RETURN(printer_cat_quoted(command, *title ? title : "MMBasic", sizeof(command)));
     ON_FAILURE_RETURN(cstring_cat(command, " ", sizeof(command)));

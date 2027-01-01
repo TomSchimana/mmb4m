@@ -56,6 +56,9 @@ bool printer_is_name(const char *name);
 /** OPEN "LPT1:[options]": what is written to fnbr goes to a text file. */
 MmResult printer_open(const char *name, int fnbr);
 
+/** LIST ALL #fnbr of this file: on the printer the first one names the job. */
+void printer_listed(int fnbr, const char *filename);
+
 /**
  * CLOSE of the printer's file: gives the text to lp. If lp fails the text stays.
  * Nothing is printed when the file is closed in another way, as at the end of a program.

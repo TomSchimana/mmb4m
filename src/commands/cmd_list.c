@@ -56,6 +56,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/mmb4l.h"
 #include "../common/mmgetline.h"
 #include "../common/parse.h"
+#include "../common/printer.h"
 #include "../common/program.h"
 #include "../common/streamio.h"
 #include "../common/utility.h"
@@ -517,6 +518,7 @@ static MmResult cmd_list_variables(const char *p) {
 static MmResult list_file_redirected(const char *filename, int to_fnbr) {
     const int fnbr = streamio_find_free();
     ON_FAILURE_RETURN(streamio_open(filename, "rb", fnbr));
+    printer_listed(to_fnbr, filename);
     list_redirect_begin(to_fnbr);
     int last = '\n';
     while (!streamio_eof(fnbr)) {
