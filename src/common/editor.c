@@ -2642,7 +2642,7 @@ MmResult editor_cmd_search_again(Editor *self) {
 static MmResult editor_cmd_search(Editor *self) {
     if (self->mode != kEditMode) return display_bell();
 
-    ON_FAILURE_RETURN(editor_get_input(self, "Find (Use SHIFT-F3 to repeat): "));
+    ON_FAILURE_RETURN(editor_prompt(self, "Find (Use SHIFT-F3 to repeat): "));
     switch (*inpbuf) {
         case '\0':
         case ESC:
