@@ -240,7 +240,7 @@ MmGraphicsColour graphics_get_colour(const char *p, MMINTEGER lowest) {
 }
 
 MmGraphicsColour graphics_get_scroll_colour(const char *p, MMINTEGER lowest) {
-    const MmGraphicsColour colour = getint(p, lowest, graphics_legacy ? graphics_legacy_last() : RGB_WHITE);
+    const MmGraphicsColour colour = getint(p, lowest, graphics_legacy ? (MmGraphicsColour) graphics_legacy_last() : RGB_WHITE);
     return graphics_legacy && colour >= 0 ? LEGACY_COLOURS[colour] : colour;
 }
 
