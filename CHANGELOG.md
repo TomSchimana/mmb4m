@@ -11,6 +11,7 @@ Not released yet.
 - `DRAW3D CREATE` needs no colours for the lines and the faces.
 - `PLAY TONE` with two different frequencies ends without a click. The right side was cut off in the middle of its wave.
 - In the editor, `F3` and then `Esc`, or a text that isn't there, no longer ends the editor at the next key. In a longer program the cursor was lost.
+- `OPEN "/dev/stdin" FOR INPUT` gets everything that comes through a pipe. The beginning was missing, and of a short input nothing was left. On a Mac that went for `< file` too. `OPEN "/dev/stderr" FOR APPEND` works in a pipe too, it was `Illegal seek`.
 
 **With `-s` and a PicoMite**
 
