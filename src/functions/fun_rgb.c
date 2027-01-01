@@ -48,8 +48,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../common/utility.h"
 
 static MmResult fun_rgb_parse_colour(const char *p, MmGraphicsColour *colour) {
-    bool is_picomite = !mmb_features.has_cmd_page
-            && (mmb_features.graphics_type == kGraphicsTypePicomiteLcd
+    // fixed in CMM2 d172eaa0
+    // A PicoMite's own colours on each kind of it, HDMI too, and with OPTION PICOMITE.
+    const bool is_picomite = !mmb_features.has_cmd_page
+            && (mmb_features.graphics_type == kGraphicsTypePicomiteHdmi
+                || mmb_features.graphics_type == kGraphicsTypePicomiteLcd
                 || mmb_features.graphics_type == kGraphicsTypePicomiteVga);
     MmResult result = kOk;
     if (checkstring(p, "WHITE"))
@@ -76,14 +79,10 @@ static MmResult fun_rgb_parse_colour(const char *p, MmGraphicsColour *colour) {
         *colour = RGB_FUCHSIA;
     else if (checkstring(p, "GOLD"))
         *colour = RGB_GOLD;
-    else if (checkstring(p, "GRAY"))
-        *colour = RGB_GRAY;
-    else if (checkstring(p, "GREY"))
-        *colour = RGB_GRAY;
-    else if (checkstring(p, "LIGHTGRAY"))
-        *colour = RGB_LITEGRAY;
-    else if (checkstring(p, "LIGHTGREY"))
-        *colour = RGB_LITEGRAY;
+    else if (checkstring(p, "GRAY") || checkstring(p, "GREY"))
+        *colour = is_picomite ? RGB_GRAY_PICOMITE : RGB_GRAY;
+    else if (checkstring(p, "LIGHTGRAY") || checkstring(p, "LIGHTGREY"))
+        *colour = is_picomite ? RGB_LITEGRAY_PICOMITE : RGB_LITEGRAY;
     else if (checkstring(p, "LILAC"))
         *colour = RGB_LILAC;
     else if (checkstring(p, "MAGENTA"))

@@ -80,6 +80,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define RGB_FUCHSIA       RGB(0xFF, 0x40, 0xFF, 0xFF)
 #define RGB_BROWN_4BIT    RGB(0xFF, 0x80,    0, 0xFF)
 #define RGB_LILAC         RGB(0xFF, 0x80, 0xFF, 0xFF)
+#define RGB_GRAY_PICOMITE      RGB(0x80, 0x80, 0x80, 0xFF)
+#define RGB_LITEGRAY_PICOMITE  RGB(0xD2, 0xD2, 0xD2, 0xFF)
 
 // Additional ANSI colours (Windows Console colour scheme).
 #define RGB_ANSI_DEFAULT         -2
